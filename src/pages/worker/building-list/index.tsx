@@ -1,10 +1,18 @@
-import { View, Text } from '@tarojs/components'
+import { View, Text, ScrollView } from '@tarojs/components'
 import Taro, { useDidShow } from '@tarojs/taro'
 import { useState } from 'react'
+import useStore from '@/lib/store'
 import { listMyBuildings, type MyBuilding } from '@/lib/owner'
-import { SectionCard } from '@/components/common/SectionCard'
+import { WorkerTabBar } from '@/components/worker/WorkerTabBar'
+import { clampPct, getWorkerRoleView } from '@/lib/worker-role'
+
+function rateOf(building: MyBuilding): number {
+  return clampPct((building.reminderCompletionRate ?? 0) * 100)
+}
 
 export default function BuildingList() {
+  const user = useStore((s) => s.user)
+  const role = getWorkerRoleView(user)
   const [items, setItems] = useState<MyBuilding[]>([])
   const [loading, setLoading] = useState(true)
 
@@ -19,37 +27,100 @@ export default function BuildingList() {
     }
   })
 
+  const households = items.reduce((sum, b) => sum + b.unitCount, 0)
+
   return (
-    <View className="min-h-screen bg-neutral-50">
-      <SectionCard title={`我负责的楼栋（${items.length}）`}>
-        {loading ? (
-          <Text className="block py-6 text-center text-neutral-500">加载中…</Text>
-        ) : items.length === 0 ? (
-          <Text className="block py-6 text-center text-neutral-500">
-            等待居委会/业委会主任为您分配责任田
-          </Text>
-        ) : (
-          <View className="flex flex-col gap-3">
-            {items.map((b) => (
-              <View
-                key={b.buildingId}
-                className="p-3 rounded-card border border-neutral-200 bg-white"
-                onClick={() => Taro.navigateTo({ url: `/pages/worker/building-detail/index?id=${b.buildingId}` })}
-              >
-                <View className="flex items-center justify-between">
-                  <Text className="text-base font-semibold">楼栋 #{b.buildingId}</Text>
-                  <Text className="text-xs text-neutral-500">{b.unitCount} 户</Text>
-                </View>
-                {b.reminderCompletionRate !== undefined && (
-                  <Text className="block mt-1 text-xs text-neutral-700">
-                    本月催票完成率 {(b.reminderCompletionRate * 100).toFixed(0)}%
-                  </Text>
-                )}
-              </View>
-            ))}
+    <View className="min-h-screen" style={{ backgroundColor: '#F4F5F7', paddingBottom: '180rpx' }}>
+      <View className="bg-white" style={{ padding: '34rpx 40rpx 28rpx' }}>
+        <View className="flex items-center justify-between">
+          <View>
+            <Text style={{ display: 'block', fontSize: '44rpx', fontWeight: 700, color: '#0B0B0F' }}>
+              责任田
+            </Text>
+            <Text style={{ display: 'block', marginTop: '6rpx', fontSize: '25rpx', color: '#717182' }}>
+              我负责 {items.length} 栋 · 覆盖 {households} 户
+            </Text>
           </View>
-        )}
-      </SectionCard>
+          <View
+            className="flex items-center justify-center"
+            style={{ width: '76rpx', height: '76rpx', borderRadius: '999rpx', backgroundColor: '#F3F3F5' }}
+          >
+            <Text style={{ fontSize: '34rpx', color: '#717182' }}>⌕</Text>
+          </View>
+        </View>
+      </View>
+
+      <ScrollView scrollY>
+        <View style={{ padding: '24rpx 32rpx 210rpx' }}>
+          {loading ? (
+            <Text style={{ display: 'block', padding: '120rpx 0', textAlign: 'center', color: '#9A9AA5' }}>
+              加载中…
+            </Text>
+          ) : items.length === 0 ? (
+            <View className="bg-white" style={{ padding: '64rpx 32rpx', borderRadius: '28rpx', textAlign: 'center' }}>
+              <Text style={{ color: '#9A9AA5' }}>等待居委会/业委会主任为您分配责任田</Text>
+            </View>
+          ) : (
+            <View className="flex flex-col" style={{ gap: '20rpx' }}>
+              {items.map((building) => {
+                const rate = rateOf(building)
+                const alert = rate < 50
+                return (
+                  <View
+                    key={building.buildingId}
+                    onClick={() => Taro.navigateTo({ url: `/pages/worker/building-detail/index?id=${building.buildingId}` })}
+                    className="bg-white"
+                    style={{ padding: '28rpx', borderRadius: '28rpx', border: '1rpx solid rgba(0,0,0,0.05)' }}
+                  >
+                    <View className="flex items-center" style={{ gap: '22rpx' }}>
+                      <View
+                        className="flex items-center justify-center"
+                        style={{ width: '92rpx', height: '92rpx', borderRadius: '24rpx', backgroundColor: role.soft }}
+                      >
+                        <Text style={{ fontSize: '44rpx', color: role.color }}>▦</Text>
+                      </View>
+                      <View className="flex-1">
+                        <View className="flex items-center" style={{ gap: '14rpx' }}>
+                          <Text style={{ fontSize: '32rpx', fontWeight: 700, color: '#0B0B0F' }}>
+                            楼栋 #{building.buildingId}
+                          </Text>
+                          {alert && (
+                            <View style={{ padding: '4rpx 12rpx', borderRadius: '8rpx', backgroundColor: '#FCE8EC' }}>
+                              <Text style={{ color: '#D4183D', fontSize: '21rpx', fontWeight: 600 }}>待处理</Text>
+                            </View>
+                          )}
+                        </View>
+                        <Text style={{ display: 'block', marginTop: '8rpx', fontSize: '24rpx', color: '#717182' }}>
+                          {building.unitCount} 户
+                        </Text>
+                      </View>
+                      <Text style={{ fontSize: '34rpx', color: '#C6C6CE' }}>›</Text>
+                    </View>
+                    <View className="flex items-center justify-between" style={{ marginTop: '24rpx', marginBottom: '12rpx' }}>
+                      <Text style={{ fontSize: '23rpx', color: '#717182' }}>本月催票完成率</Text>
+                      <Text style={{ fontSize: '25rpx', fontWeight: 700, color: alert ? '#D4183D' : role.color }}>
+                        {rate}%
+                      </Text>
+                    </View>
+                    <View style={{ height: '12rpx', borderRadius: '999rpx', backgroundColor: '#EDEDF0', overflow: 'hidden' }}>
+                      <View
+                        style={{
+                          width: `${rate}%`,
+                          height: '12rpx',
+                          borderRadius: '999rpx',
+                          backgroundColor: alert ? '#E8893D' : role.color
+                        }}
+                      />
+                    </View>
+                  </View>
+                )
+              })}
+            </View>
+          )}
+        </View>
+      </ScrollView>
+
+      <WorkerTabBar active="buildings" role={role} />
     </View>
   )
 }

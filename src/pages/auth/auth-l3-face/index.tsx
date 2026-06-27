@@ -1,5 +1,5 @@
 import { View, Text, Button } from '@tarojs/components'
-import Taro, { useRouter } from '@tarojs/taro'
+import Taro from '@tarojs/taro'
 import { useEffect, useState } from 'react'
 import { submitFaceAuth } from '@/lib/face-auth'
 
@@ -18,7 +18,6 @@ const ACTIONS = ['请眨眨眼', '请张张嘴', '请缓慢摇头']
  * MVP 走 mock（lib/face-auth USE_MOCK=true）：1.2s 自动通过，跳过真实活体检测。
  */
 export default function AuthL3Face() {
-  const router = useRouter()
   const [step, setStep] = useState(0) // 0..2 actions, 3+ = scanning
   const [progress, setProgress] = useState(0)
   const [tries, setTries] = useState(0)

@@ -38,13 +38,16 @@ function getCurrentTabIndex(): number {
 
 export default function CustomTabBar() {
   const [active, setActive] = useState(0)
+  const currentActive = getCurrentTabIndex()
+  const activeIndex = currentActive >= 0 ? currentActive : active
 
   useDidShow(() => {
     setActive(getCurrentTabIndex())
   })
 
   function switchTo(item: TabItem, idx: number) {
-    if (idx === active) return
+    if (idx === activeIndex) return
+    setActive(idx)
     Taro.switchTab({ url: item.pagePath })
   }
 
@@ -69,7 +72,7 @@ export default function CustomTabBar() {
         }}
       >
         {TABS.map((t, i) => {
-          const on = i === active
+          const on = i === activeIndex
           return (
             <View
               key={t.pagePath}

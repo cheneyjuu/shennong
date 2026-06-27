@@ -16,8 +16,6 @@ interface Props {
  */
 export function ProgressRing({ value, threshold, label, passed, size = 120 }: Props) {
   const radius = (size - 16) / 2
-  const circumference = 2 * Math.PI * radius
-  const offset = circumference * (1 - Math.min(value, 100) / 100)
   const thresholdAngle = (threshold / 100) * 360 - 90
   const color = passed ? '#2E9E5B' : '#1B4F9C'
 

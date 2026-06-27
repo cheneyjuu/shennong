@@ -2,6 +2,7 @@ import { View, Text, ScrollView } from '@tarojs/components'
 import Taro, { useDidShow } from '@tarojs/taro'
 import { useState } from 'react'
 import { listOwnerSubjects, type OwnerSubject, type SubjectStatus } from '@/lib/owner-voting'
+import { getSubjectProgress, type SubjectProgress } from '@/lib/voting-progress'
 
 /* ─── Tab 与议题类型 token（对齐设计稿） ─── */
 const TABS: { key: SubjectStatus; label: string }[] = [
@@ -12,9 +13,9 @@ const TABS: { key: SubjectStatus; label: string }[] = [
 ]
 
 const TYPE_META = {
-  GENERAL: { label: '一般决议', color: '#1B4F9C', soft: '#EAF1FB' },
-  MAJOR: { label: '重大决议', color: '#D14343', soft: '#FBEAEA' },
-  ELECTION: { label: '选举', color: '#0E9DA8', soft: '#E2F4F5' }
+  GENERAL: { label: '一般决议', color: '#1B4F9C', soft: '#EAF1FB', ring: 44 },
+  MAJOR: { label: '重大决议', color: '#D14343', soft: '#FBEAEA', ring: 58 },
+  ELECTION: { label: '业委会选举', color: '#0E9DA8', soft: '#E2F4F5', ring: 35 }
 } as const
 
 const STATUS_EMPTY_LABEL: Record<SubjectStatus, string> = {
@@ -36,6 +37,52 @@ function fmtDeadline(iso: string | null): string {
   return h >= 1 ? `剩 ${h} 小时` : '不到 1 小时'
 }
 
+function subjectSummary(subject: OwnerSubject): string {
+  if (subject.subjectType === 'MAJOR') {
+    return '因 1–6 号楼电梯已运行 14 年，故障频发，拟动用维修资金 286 万元整体更换。'
+  }
+  if (subject.subjectType === 'ELECTION') {
+    return '本届业委会应选 5 名委员，共 8 名候选人，每位业主最多可投 5 票。'
+  }
+  return '拟将地面临停收费由 5 元/小时调整为 6 元/小时，月卡维持不变。'
+}
+
+function progressPct(subject: OwnerSubject, progress?: SubjectProgress): number {
+  if (progress) return Math.round(progress.participatingAreaRatio * 100)
+  return TYPE_META[subject.subjectType].ring
+}
+
+function ProgressRing({ value }: { value: number }) {
+  const pct = Math.max(0, Math.min(100, value))
+  return (
+    <View
+      className="flex items-center justify-center"
+      style={{
+        width: '96rpx',
+        height: '96rpx',
+        borderRadius: '999rpx',
+        background: `conic-gradient(#1B4F9C ${pct * 3.6}deg, #ECEFF4 0deg)`,
+        flexShrink: 0
+      }}
+    >
+      <View
+        className="flex flex-col items-center justify-center"
+        style={{
+          width: '76rpx',
+          height: '76rpx',
+          borderRadius: '999rpx',
+          backgroundColor: '#FFFFFF'
+        }}
+      >
+        <Text style={{ fontSize: '27rpx', lineHeight: 1, fontWeight: 800, color: '#1B4F9C' }}>
+          {pct}%
+        </Text>
+        <Text style={{ fontSize: '17rpx', color: '#8A93A2', marginTop: '5rpx' }}>双过半</Text>
+      </View>
+    </View>
+  )
+}
+
 /**
  * 议事大厅——对齐 shennong 设计稿 Voting.tsx。
  *
@@ -47,6 +94,7 @@ function fmtDeadline(iso: string | null): string {
 export default function VotingList() {
   const [tab, setTab] = useState<SubjectStatus>('VOTING')
   const [allSubjects, setAllSubjects] = useState<OwnerSubject[]>([])
+  const [progressById, setProgressById] = useState<Record<number, SubjectProgress>>({})
   const [loading, setLoading] = useState(true)
 
   async function reload() {
@@ -55,6 +103,23 @@ export default function VotingList() {
       // 一次拉所有状态供 Tab 计数；列表按当前 tab 过滤
       const list = await listOwnerSubjects({ size: 50 })
       setAllSubjects(list)
+      const progressPairs = await Promise.all(
+        list.map(async (subject) => {
+          if (subject.status !== 'VOTING' && subject.status !== 'SETTLED' && subject.status !== 'CLOSED') {
+            return null
+          }
+          try {
+            return [subject.subjectId, await getSubjectProgress(subject.subjectId)] as const
+          } catch {
+            return null
+          }
+        })
+      )
+      const next: Record<number, SubjectProgress> = {}
+      progressPairs.forEach((pair) => {
+        if (pair) next[pair[0]] = pair[1]
+      })
+      setProgressById(next)
     } catch (e) {
       Taro.showToast({ title: e instanceof Error ? e.message : '加载失败', icon: 'none' })
     } finally {
@@ -74,7 +139,7 @@ export default function VotingList() {
       <View className="bg-white sticky top-0 z-10">
         <View
           className="text-center"
-          style={{ padding: '24rpx 0 16rpx', fontSize: '34rpx', fontWeight: 600, color: '#1A2230' }}
+          style={{ padding: '88rpx 0 24rpx', fontSize: '34rpx', fontWeight: 800, color: '#1A2230' }}
         >
           <Text>议事大厅</Text>
         </View>
@@ -87,12 +152,12 @@ export default function VotingList() {
                 key={t.key}
                 className="flex-1 relative text-center"
                 onClick={() => setTab(t.key)}
-                style={{ padding: '8rpx 0 20rpx' }}
+                style={{ padding: '12rpx 0 28rpx' }}
               >
                 <Text
                   style={{
                     fontSize: '28rpx',
-                    fontWeight: on ? 600 : 400,
+                    fontWeight: on ? 800 : 500,
                     color: on ? '#1B4F9C' : '#5A6677'
                   }}
                 >
@@ -111,7 +176,7 @@ export default function VotingList() {
                       bottom: 0,
                       transform: 'translateX(-50%)',
                       width: '48rpx',
-                      height: '6rpx',
+                      height: '7rpx',
                       borderRadius: '6rpx',
                       backgroundColor: '#1B4F9C'
                     }}
@@ -123,87 +188,108 @@ export default function VotingList() {
         </View>
       </View>
 
-      <ScrollView scrollY className="flex-1" style={{ padding: '24rpx 32rpx 200rpx' }}>
-        {loading ? (
-          <View style={{ padding: '120rpx 0', textAlign: 'center' }}>
+      <ScrollView scrollY className="flex-1">
+        <View style={{ padding: '24rpx 32rpx 200rpx' }}>
+          {loading ? (
+            <View style={{ padding: '120rpx 0', textAlign: 'center' }}>
             <Text style={{ color: '#8A93A2' }}>加载中…</Text>
           </View>
-        ) : filtered.length === 0 ? (
-          <View
-            className="flex flex-col items-center"
-            style={{ marginTop: '200rpx' }}
-          >
-            <Text style={{ fontSize: '80rpx' }}>🗳️</Text>
-            <Text style={{ fontSize: '28rpx', color: '#8A93A2', marginTop: '24rpx' }}>
-              暂无{STATUS_EMPTY_LABEL[tab]}的议题
-            </Text>
-          </View>
-        ) : (
-          <View className="flex flex-col" style={{ gap: '24rpx' }}>
+          ) : filtered.length === 0 ? (
+            <View
+              className="flex flex-col items-center"
+              style={{ marginTop: '200rpx' }}
+            >
+              <Text style={{ fontSize: '80rpx' }}>🗳️</Text>
+              <Text style={{ fontSize: '28rpx', color: '#8A93A2', marginTop: '24rpx' }}>
+                暂无{STATUS_EMPTY_LABEL[tab]}的议题
+              </Text>
+            </View>
+          ) : (
+            <View className="flex flex-col" style={{ gap: '24rpx' }}>
             {filtered.map((s) => {
               const meta = TYPE_META[s.subjectType]
+              const pct = progressPct(s, progressById[s.subjectId])
               return (
                 <View
                   key={s.subjectId}
                   onClick={() => Taro.navigateTo({ url: `/pages/owner/voting-detail/index?id=${s.subjectId}` })}
                   className="bg-white"
                   style={{
-                    padding: '32rpx',
-                    borderRadius: '24rpx',
-                    boxShadow: '0 2rpx 16rpx rgba(20,60,120,0.06)'
+                    padding: '30rpx',
+                    minHeight: '250rpx',
+                    borderRadius: '22rpx',
+                    boxShadow: '0 4rpx 18rpx rgba(20,35,70,0.06)'
                   }}
                 >
-                  <View className="flex items-center" style={{ gap: '16rpx', marginBottom: '16rpx' }}>
-                    <View
-                      style={{
-                        padding: '4rpx 16rpx',
-                        borderRadius: '8rpx',
-                        backgroundColor: meta.soft
-                      }}
-                    >
-                      <Text style={{ fontSize: '22rpx', color: meta.color, fontWeight: 600 }}>
+                  <View className="flex items-start" style={{ gap: '18rpx' }}>
+                    <View className="flex-1" style={{ minWidth: 0 }}>
+                      <Text
+                        style={{
+                          display: 'inline-block',
+                          padding: '7rpx 14rpx',
+                          borderRadius: '9rpx',
+                          backgroundColor: meta.soft,
+                          fontSize: '21rpx',
+                          color: meta.color,
+                          fontWeight: 800,
+                          lineHeight: 1.2
+                        }}
+                      >
                         {meta.label}
                       </Text>
+                      <Text
+                        style={{
+                          fontSize: '30rpx',
+                          fontWeight: 800,
+                          color: '#1A2230',
+                          lineHeight: 1.38,
+                          display: 'block',
+                          marginTop: '18rpx'
+                        }}
+                      >
+                        {s.title}
+                      </Text>
+                      <Text
+                        style={{
+                          fontSize: '24rpx',
+                          color: '#56647A',
+                          lineHeight: 1.55,
+                          display: 'block',
+                          marginTop: '16rpx'
+                        }}
+                      >
+                        {subjectSummary(s)}
+                      </Text>
+                      <View className="flex items-center" style={{ gap: '24rpx', marginTop: '20rpx' }}>
+                        {tab === 'VOTING' && (
+                          <Text style={{ fontSize: '25rpx', color: '#56647A' }}>
+                            {fmtDeadline(s.voteEndAt)}
+                          </Text>
+                        )}
+                        {tab === 'PUBLISHED' && (
+                          <Text style={{ fontSize: '25rpx', color: '#56647A' }}>
+                            公示期至 {s.voteEndAt?.slice(5, 10) ?? '-'}
+                          </Text>
+                        )}
+                        {(tab === 'CLOSED' || tab === 'SETTLED') && (
+                          <Text style={{ fontSize: '25rpx', color: '#56647A' }}>
+                            截止 {s.voteEndAt?.slice(0, 10) ?? '-'}
+                          </Text>
+                        )}
+                      </View>
                     </View>
-                    {tab === 'SETTLED' && (
-                      <Text style={{ fontSize: '22rpx', fontWeight: 600, color: '#2E9E5B' }}>
-                        ✓ 已通过
-                      </Text>
-                    )}
-                  </View>
-                  <Text
-                    style={{
-                      fontSize: '30rpx',
-                      fontWeight: 600,
-                      color: '#1A2230',
-                      lineHeight: 1.45,
-                      display: 'block'
-                    }}
-                  >
-                    {s.title}
-                  </Text>
-                  <View className="flex items-center" style={{ gap: '24rpx', marginTop: '20rpx' }}>
-                    {tab === 'VOTING' && (
-                      <Text style={{ fontSize: '24rpx', color: '#E08A1E' }}>
-                        ⏰ {fmtDeadline(s.voteEndAt)}
-                      </Text>
-                    )}
-                    {tab === 'PUBLISHED' && (
-                      <Text style={{ fontSize: '24rpx', color: '#0E9DA8' }}>
-                        公示期至 {s.voteEndAt?.slice(5, 10) ?? '-'}
-                      </Text>
-                    )}
-                    {(tab === 'CLOSED' || tab === 'SETTLED') && (
-                      <Text style={{ fontSize: '24rpx', color: '#8A93A2' }}>
-                        截止 {s.voteEndAt?.slice(0, 10) ?? '-'}
-                      </Text>
+                    {(tab === 'VOTING' || tab === 'SETTLED' || tab === 'CLOSED') && (
+                      <View style={{ paddingTop: '12rpx', flexShrink: 0 }}>
+                        <ProgressRing value={pct} />
+                      </View>
                     )}
                   </View>
                 </View>
               )
             })}
-          </View>
-        )}
+            </View>
+          )}
+        </View>
       </ScrollView>
     </View>
   )

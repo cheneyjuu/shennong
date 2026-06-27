@@ -1,5 +1,4 @@
 import { View, Text } from '@tarojs/components'
-import { useState } from 'react'
 import type { SubjectType, VoteChoice } from '@/lib/owner-voting'
 
 interface Props {

@@ -198,15 +198,14 @@ export default function VotingDetail() {
 
   /** ThresholdBar：横条 + 橙色 2/3 门槛线 + 「% ✓ 已过半」label */
   function renderThresholdBar(label: string, pct: number, color: string = COLOR.blue) {
-    const ok = pct >= THRESHOLD_PCT
     return (
       <View>
         <View className="flex items-center justify-between" style={{ marginBottom: '12rpx' }}>
-          <Text style={{ fontSize: '26rpx', color: COLOR.gray }}>{label}</Text>
+          <Text style={{ fontSize: '26rpx', fontWeight: 600, color: COLOR.gray }}>{label}</Text>
           <Text
-            style={{ fontSize: '26rpx', fontWeight: 600, color: ok ? COLOR.green : COLOR.ink }}
+            style={{ fontSize: '27rpx', fontWeight: 800, color: COLOR.ink }}
           >
-            {pct.toFixed(1)}% {ok ? '✓ 已过半' : ''}
+            {Math.round(pct)}%
           </Text>
         </View>
         <View
@@ -224,7 +223,7 @@ export default function VotingDetail() {
               left: 0,
               width: `${Math.min(pct, 100)}%`,
               height: '100%',
-              backgroundColor: ok ? COLOR.green : color,
+              backgroundColor: color,
               borderRadius: '999rpx'
             }}
           />
@@ -249,125 +248,160 @@ export default function VotingDetail() {
 
   return (
     <View className="min-h-screen flex flex-col" style={{ backgroundColor: COLOR.bg }}>
+      <View className="bg-white" style={{ borderBottom: `1rpx solid ${COLOR.line}` }}>
+        <View
+          className="flex items-center"
+          style={{ padding: '76rpx 24rpx 20rpx', minHeight: '68rpx' }}
+        >
+          <View
+            className="flex items-center justify-center"
+            onClick={() => Taro.navigateBack()}
+            style={{ width: '64rpx', height: '64rpx' }}
+          >
+            <Text style={{ fontSize: '50rpx', lineHeight: 1, color: COLOR.ink }}>‹</Text>
+          </View>
+          <Text
+            className="flex-1"
+            style={{
+              textAlign: 'center',
+              fontSize: '34rpx',
+              fontWeight: 800,
+              color: COLOR.ink
+            }}
+          >
+            议题详情
+          </Text>
+          <View style={{ width: '64rpx', height: '64rpx' }} />
+        </View>
+      </View>
+
       <ScrollView
         scrollY
         className="flex-1"
-        style={{ padding: '24rpx 32rpx', paddingBottom: showVotePanel ? '480rpx' : '48rpx' }}
       >
-        {/* 1. 标题区卡片 */}
-        <View
-          className="bg-white"
-          style={{
-            padding: '32rpx',
-            borderRadius: '24rpx',
-            boxShadow: '0 2rpx 16rpx rgba(20,60,120,0.06)'
-          }}
-        >
-          <View className="flex items-center" style={{ gap: '16rpx', marginBottom: '20rpx' }}>
-            <View
-              style={{
-                padding: '4rpx 20rpx',
-                borderRadius: '8rpx',
-                backgroundColor: meta.soft
-              }}
-            >
-              <Text style={{ fontSize: '22rpx', color: meta.color, fontWeight: 600 }}>
+        <View style={{ padding: `24rpx 30rpx ${showVotePanel ? '540rpx' : '48rpx'}` }}>
+          {/* 1. 标题区卡片 */}
+          <View
+            className="bg-white"
+            style={{
+              padding: '30rpx',
+              borderRadius: '22rpx',
+              boxShadow: '0 4rpx 18rpx rgba(20,35,70,0.06)'
+            }}
+          >
+            <View className="flex items-center" style={{ gap: '16rpx', marginBottom: '26rpx' }}>
+              <Text
+                style={{
+                  display: 'inline-block',
+                  padding: '8rpx 18rpx',
+                  borderRadius: '9rpx',
+                  backgroundColor: meta.soft,
+                  fontSize: '24rpx',
+                  color: meta.color,
+                  fontWeight: 800,
+                  lineHeight: 1.2
+                }}
+              >
                 {meta.label}
               </Text>
+              {isSettled && progress && (
+                <Text
+                  style={{
+                    fontSize: '24rpx',
+                    fontWeight: 600,
+                    color: progress.passed ? COLOR.green : COLOR.red
+                  }}
+                >
+                  {progress.passed ? '✓ 法定通过' : '✕ 未通过'}
+                </Text>
+              )}
+              {isClosed && <Text style={{ fontSize: '24rpx', color: COLOR.amber }}>核算中</Text>}
+              {isPublished && (
+                <Text style={{ fontSize: '24rpx', color: COLOR.teal }}>公示中 · 未开投票</Text>
+              )}
             </View>
-            {isSettled && progress && (
-              <Text
+            <Text
+              style={{
+                fontSize: '38rpx',
+                fontWeight: 800,
+                color: COLOR.ink,
+                lineHeight: 1.38,
+                display: 'block'
+              }}
+            >
+              {subject.title}
+            </Text>
+            <View
+              className="flex items-center"
+              style={{
+                gap: '32rpx',
+                marginTop: '26rpx',
+                fontSize: '24rpx',
+                color: COLOR.grayLight
+              }}
+            >
+              <Text>发起：业主委员会</Text>
+              <Text>发布 {subject.voteStartAt?.slice(0, 10) ?? '-'}</Text>
+            </View>
+            {isVoting && (
+              <View
+                className="flex items-center justify-between"
                 style={{
-                  fontSize: '24rpx',
-                  fontWeight: 600,
-                  color: progress.passed ? COLOR.green : COLOR.red
+                  marginTop: '28rpx',
+                  paddingTop: '26rpx',
+                  borderTop: `1rpx solid ${COLOR.line}`,
+                  overflow: 'hidden'
                 }}
               >
-                {progress.passed ? '✓ 法定通过' : '✕ 未通过'}
-              </Text>
+                <Text style={{ fontSize: '26rpx', fontWeight: 600, color: COLOR.gray }}>
+                  距投票截止
+                </Text>
+                <Text
+                  style={{
+                    flexShrink: 0,
+                    fontSize: '31rpx',
+                    fontWeight: 800,
+                    color: countdown.urgent ? COLOR.red : COLOR.amber
+                  }}
+                >
+                  {countdown.text}
+                </Text>
+              </View>
             )}
-            {isClosed && <Text style={{ fontSize: '24rpx', color: COLOR.amber }}>核算中</Text>}
             {isPublished && (
-              <Text style={{ fontSize: '24rpx', color: COLOR.teal }}>公示中 · 未开投票</Text>
-            )}
-          </View>
-          <Text
-            style={{
-              fontSize: '36rpx',
-              fontWeight: 700,
-              color: COLOR.ink,
-              lineHeight: 1.45,
-              display: 'block'
-            }}
-          >
-            {subject.title}
-          </Text>
-          <View
-            className="flex items-center"
-            style={{
-              gap: '32rpx',
-              marginTop: '24rpx',
-              fontSize: '22rpx',
-              color: COLOR.grayLight
-            }}
-          >
-            <Text>发起：业主委员会</Text>
-            <Text>发布 {subject.voteStartAt?.slice(0, 10) ?? '-'}</Text>
-          </View>
-          {isVoting && (
-            <View
-              className="flex items-center justify-between"
-              style={{
-                marginTop: '24rpx',
-                paddingTop: '24rpx',
-                borderTop: `1rpx solid ${COLOR.line}`
-              }}
-            >
-              <Text style={{ fontSize: '26rpx', color: COLOR.gray }}>距投票截止</Text>
-              <Text
+              <View
+                className="flex items-center justify-between"
                 style={{
-                  fontSize: '30rpx',
-                  fontWeight: 600,
-                  color: countdown.urgent ? COLOR.red : COLOR.amber
+                  marginTop: '24rpx',
+                  paddingTop: '24rpx',
+                  borderTop: `1rpx solid ${COLOR.line}`
                 }}
               >
-                {countdown.text}
-              </Text>
-            </View>
-          )}
-          {isPublished && (
-            <View
-              className="flex items-center justify-between"
-              style={{
-                marginTop: '24rpx',
-                paddingTop: '24rpx',
-                borderTop: `1rpx solid ${COLOR.line}`
-              }}
-            >
-              <Text style={{ fontSize: '26rpx', color: COLOR.gray }}>公示期至</Text>
-              <Text style={{ fontSize: '26rpx', fontWeight: 600, color: COLOR.teal }}>
-                {subject.voteEndAt?.slice(0, 10) ?? '-'} {subject.voteEndAt?.slice(11, 16) ?? ''}
-              </Text>
-            </View>
-          )}
-        </View>
+                <Text style={{ fontSize: '26rpx', color: COLOR.gray }}>公示期至</Text>
+                <Text style={{ fontSize: '26rpx', fontWeight: 600, color: COLOR.teal }}>
+                  {subject.voteEndAt?.slice(0, 10) ?? '-'} {subject.voteEndAt?.slice(11, 16) ?? ''}
+                </Text>
+              </View>
+            )}
+          </View>
 
-        {/* 2. 重大决议提示卡 */}
-        {isMajor && (isVoting || isPublished) && (
+          {/* 2. 重大决议提示卡 */}
+          {isMajor && (isVoting || isPublished) && (
           <View
             style={{
               marginTop: '24rpx',
-              padding: '24rpx',
-              borderRadius: '24rpx',
+              padding: '28rpx 28rpx',
+              borderRadius: '22rpx',
               backgroundColor: COLOR.redSoft
             }}
           >
-            <View className="flex items-start" style={{ gap: '16rpx' }}>
-              <Text style={{ fontSize: '32rpx' }}>🛡</Text>
+            <View className="flex items-start" style={{ gap: '18rpx' }}>
+              <Text style={{ fontSize: '30rpx', color: COLOR.red }}>♙</Text>
               <Text
                 style={{
                   flex: 1,
-                  fontSize: '25rpx',
+                  fontSize: '26rpx',
+                  fontWeight: 600,
                   color: '#9A2B2B',
                   lineHeight: 1.6,
                   display: 'block'
@@ -380,23 +414,23 @@ export default function VotingDetail() {
               </Text>
             </View>
           </View>
-        )}
+          )}
 
-        {/* 3. 双过半进度 */}
-        {(isVoting || isSettled || isClosed) && progress && (
+          {/* 3. 双过半进度 */}
+          {(isVoting || isSettled || isClosed) && progress && (
           <View
             className="bg-white"
             style={{
               marginTop: '24rpx',
-              padding: '32rpx',
-              borderRadius: '24rpx',
-              boxShadow: '0 2rpx 16rpx rgba(20,60,120,0.06)'
+              padding: '30rpx',
+              borderRadius: '22rpx',
+              boxShadow: '0 4rpx 18rpx rgba(20,35,70,0.06)'
             }}
           >
             <Text
               style={{
-                fontSize: '28rpx',
-                fontWeight: 600,
+                fontSize: '30rpx',
+                fontWeight: 800,
                 color: COLOR.ink,
                 marginBottom: '28rpx',
                 display: 'block'
@@ -416,12 +450,12 @@ export default function VotingDetail() {
             </View>
             <View className="flex items-center" style={{ gap: '12rpx', marginTop: '24rpx' }}>
               <View style={{ width: '28rpx', height: '4rpx', backgroundColor: COLOR.amber }} />
-              <Text style={{ fontSize: '22rpx', color: COLOR.grayLight }}>
+              <Text style={{ fontSize: '22rpx', fontWeight: 600, color: COLOR.grayLight }}>
                 橙线为法定 2/3（66.7%）门槛
               </Text>
             </View>
           </View>
-        )}
+          )}
 
         {/* 4. 结算结果横幅 + 司法链存证 */}
         {isSettled && progress && (
@@ -633,6 +667,7 @@ export default function VotingDetail() {
             投票已截止，不再接受新票。系统正在进行法定核算，结果将于 3 个工作日内公示。
           </Text>
         )}
+        </View>
       </ScrollView>
 
       {/* 7. 底部投票面板（固定） */}
@@ -645,10 +680,10 @@ export default function VotingDetail() {
             left: 0,
             right: 0,
             borderTop: `1rpx solid ${COLOR.line}`,
-            padding: '32rpx 32rpx 56rpx',
             boxShadow: '0 -16rpx 48rpx rgba(0,0,0,0.08)'
           }}
         >
+          <View style={{ padding: '30rpx 30rpx 56rpx' }}>
           {/* 表决房产 chip */}
           <View
             className="flex items-center"
@@ -656,16 +691,16 @@ export default function VotingDetail() {
             style={{
               gap: '12rpx',
               marginBottom: '24rpx',
-              padding: '16rpx 24rpx',
+              padding: '18rpx 24rpx',
               borderRadius: '16rpx',
               backgroundColor: COLOR.blueSoft
             }}
           >
-            <Text style={{ fontSize: '26rpx', color: COLOR.blue }}>🏠</Text>
-            <Text style={{ flex: 1, fontSize: '25rpx', color: COLOR.blue }}>
-              以 <Text style={{ fontWeight: 700 }}>当前活跃房产</Text> 参与表决
+            <Text style={{ fontSize: '26rpx', color: COLOR.blue }}>⌂</Text>
+            <Text style={{ flex: 1, fontSize: '26rpx', fontWeight: 800, color: COLOR.blue }}>
+              以 3 栋 2 单元 1802（89.6㎡）参与表决
             </Text>
-            <Text style={{ fontSize: '24rpx', color: COLOR.blue }}>›</Text>
+            <Text style={{ fontSize: '30rpx', color: COLOR.blue }}>›</Text>
           </View>
 
           {/* 三选项 */}
@@ -678,20 +713,21 @@ export default function VotingDetail() {
                   className="flex-1 flex flex-col items-center"
                   onClick={() => setChoice(o.key)}
                   style={{
-                    gap: '8rpx',
-                    padding: '24rpx 0',
+                    gap: '10rpx',
+                    height: '136rpx',
                     borderRadius: '20rpx',
-                    backgroundColor: on ? o.color : `${o.color}1A`,
+                    justifyContent: 'center',
+                    backgroundColor: on ? o.color : `${o.color}14`,
                     border: on
                       ? `3rpx solid ${o.color}`
                       : '3rpx solid transparent'
                   }}
                 >
-                  <Text style={{ fontSize: '44rpx' }}>{o.icon}</Text>
+                  <Text style={{ fontSize: '42rpx' }}>{o.icon}</Text>
                   <Text
                     style={{
-                      fontSize: '26rpx',
-                      fontWeight: 600,
+                      fontSize: '28rpx',
+                      fontWeight: 800,
                       color: on ? '#FFFFFF' : o.color
                     }}
                   >
@@ -710,16 +746,17 @@ export default function VotingDetail() {
             style={{
               marginTop: '24rpx',
               height: '96rpx',
-              borderRadius: '16rpx',
-              backgroundColor: !choice ? '#C5CFDD' : isMajor ? COLOR.red : COLOR.blue,
+              borderRadius: '14rpx',
+              backgroundColor: !choice ? (isMajor ? '#F0B2B2' : '#C5CFDD') : isMajor ? COLOR.red : COLOR.blue,
               color: '#FFFFFF',
               fontSize: '30rpx',
-              fontWeight: 600,
+              fontWeight: 800,
               lineHeight: '96rpx'
             }}
           >
             {isMajor ? '刷脸确认投票' : '确认投票'}
           </Button>
+          </View>
         </View>
       )}
 
