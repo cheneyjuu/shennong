@@ -1,0 +1,29 @@
+@tailwind utilities;
+
+/* 不引入 @tailwind base / @tailwind components ——
+   小程序 WXSS 不支持 base 层的 *,::before,::after 通配选择器；
+   utilities 层只生成实际用到的工具类，不带通配重置。
+   组件 base 样式手写在下方 :root 与 page 里。 */
+
+/* 全局 token —— 与设计稿 CSS variables 一致 */
+:root {
+  --gov-primary: #1B4F9C;
+  --gov-primary-dark: #143C78;
+  --gov-primary-light: #3A6FBF;
+  --gov-primary-bg: #E8F0FB;
+  --gov-success: #2E9E5B;
+  --gov-danger: #D14343;
+  --gov-warning: #E8893D;
+  --gov-text: #2C3440;
+  --gov-text-secondary: #5A6677;
+  --gov-text-muted: #97A3B5;
+  --gov-border: #E5E9EF;
+  --gov-bg: #F7F9FC;
+}
+
+page {
+  background-color: var(--gov-bg);
+  color: var(--gov-text);
+  font-size: 30rpx;
+  line-height: 1.5;
+}

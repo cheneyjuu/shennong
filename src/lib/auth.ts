@@ -1,0 +1,143 @@
+/**
+ * 会话管理：登录 / token 存取 / Taro.Storage 持久化 / 默认首页路由。
+ *
+ * 双角色识别：登录后按 user_info 决定首页——
+ *   - C_USER → owner/home
+ *   - SYS_USER + 可分配角色 → worker/workbench
+ *   - SYS_USER + 管理类角色 → owner/home（只读模式）
+ *   - 其他 → 拒绝
+ */
+import Taro from '@tarojs/taro'
+import { apiPost } from './api'
+
+const SESSION_KEY = 'pangu.shennong.session'
+
+export interface UserInfo {
+  account_id: number
+  identity_type: 'SYS_USER' | 'C_USER'
+  active_identity_id: number
+  tenant_id: number | null
+  auth_level: number
+  role_key: string | null
+  permissions: string[]
+}
+
+export interface Session {
+  token: string
+  expiresIn: number
+  user: UserInfo
+}
+
+// ---- 可分配角色白名单（与后端 BuildingAssignmentQueryService.ASSIGNABLE_ROLES 一致） ----
+const WORKER_ROLE_KEYS = new Set(['GRID_OPERATOR', 'VOLUNTEER', 'OWNER_REPRESENTATIVE'])
+
+// 管理类（在小程序里走业主端只读模式 + 可切身份） ----
+const ADMIN_ROLE_KEYS = new Set([
+  'COMMITTEE_DIRECTOR',
+  'COMMITTEE_MEMBER',
+  'COMMITTEE_SECRETARY',
+  'PARTY_SECRETARY'
+])
+
+// 拒绝登录小程序的角色（请走 PC 管理台） ----
+const REJECTED_ROLE_KEYS = new Set([
+  'GOV_SUPER_ADMIN',
+  'COMMUNITY_ADMIN',
+  'PROPERTY_MANAGER',
+  'PROPERTY_STAFF',
+  'SERVICE_PROVIDER_MANAGER',
+  'SERVICE_PROVIDER_STAFF'
+])
+
+export function getToken(): string | null {
+  return loadSession()?.token ?? null
+}
+
+export function loadSession(): Session | null {
+  try {
+    const raw = Taro.getStorageSync(SESSION_KEY)
+    return raw ? (JSON.parse(raw) as Session) : null
+  } catch {
+    return null
+  }
+}
+
+export function saveSession(session: Session) {
+  Taro.setStorageSync(SESSION_KEY, JSON.stringify(session))
+}
+
+export function clearSession() {
+  Taro.removeStorageSync(SESSION_KEY)
+}
+
+interface LoginResponse {
+  access_token: string
+  expires_in: number
+  user_info: UserInfo
+}
+
+/**
+ * 手机号 + 短信码登录（兜底路径）。
+ * `clientPortal=AUTO` 让后端按手机号自动判定身份（依赖后端 PR-A）。
+ */
+export async function loginByPhone(phone: string, smsCode: string): Promise<Session> {
+  const data = await apiPost<LoginResponse>(
+    '/auth/login',
+    { username: phone, smsCode, loginType: 1, clientPortal: 'AUTO' },
+    { auth: false }
+  )
+  const session: Session = {
+    token: data.access_token,
+    expiresIn: data.expires_in,
+    user: data.user_info
+  }
+  saveSession(session)
+  return session
+}
+
+/**
+ * 微信一键登录（主路径，需小程序企业主体 + 开通 getPhoneNumber 类目）。
+ *
+ * 流程：wx.login 拿 code → wx.getPhoneNumber 拿 encryptedData/iv →
+ * 调后端 /auth/wechat-login 后端用 code 换 session_key 解密手机号 → 签 token。
+ */
+export async function loginByWechat(code: string, encryptedData: string, iv: string): Promise<Session> {
+  const data = await apiPost<LoginResponse>(
+    '/auth/wechat-login',
+    { code, encryptedData, iv, clientPortal: 'AUTO' },
+    { auth: false }
+  )
+  const session: Session = {
+    token: data.access_token,
+    expiresIn: data.expires_in,
+    user: data.user_info
+  }
+  saveSession(session)
+  return session
+}
+
+/**
+ * 登录后跳转的默认首页——按 user_info 决定走业主端还是工作端。
+ *
+ * @returns 目标页路径（绝对路径，带 /）。null 表示拒绝登录。
+ */
+export function resolveDefaultPage(user: UserInfo): string | null {
+  if (user.identity_type === 'C_USER') {
+    return '/pages/owner/home/index'
+  }
+  if (user.identity_type === 'SYS_USER' && user.role_key) {
+    if (WORKER_ROLE_KEYS.has(user.role_key)) {
+      return '/pages/worker/workbench/index'
+    }
+    if (ADMIN_ROLE_KEYS.has(user.role_key)) {
+      // 管理类角色在小程序里走业主端只读模式
+      return '/pages/owner/home/index'
+    }
+    if (REJECTED_ROLE_KEYS.has(user.role_key)) {
+      return null
+    }
+  }
+  return null
+}
+
+export { WORKER_ROLE_KEYS, ADMIN_ROLE_KEYS, REJECTED_ROLE_KEYS }
