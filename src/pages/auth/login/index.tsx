@@ -4,6 +4,8 @@ import { useState } from 'react'
 import useStore from '@/lib/store'
 import { loginByPhone, resolveDefaultPage } from '@/lib/auth'
 import { ApiError } from '@/lib/api'
+import MockStatusBar from '@/components/common/MockStatusBar'
+import MiniIcon from '@/components/common/MiniIcon'
 
 /**
  * 业主端登录页——对齐 shennong 设计稿 Login.tsx。
@@ -32,7 +34,7 @@ export default function Login() {
       Taro.showToast({ title: '请输入正确手机号', icon: 'none' })
       return
     }
-    Taro.showToast({ title: '验证码已发送（开发期固定 123456）', icon: 'none' })
+    Taro.showToast({ title: '验证码已发送', icon: 'none' })
     setCountdown(60)
     const t = setInterval(() => {
       setCountdown((c) => {
@@ -71,6 +73,7 @@ export default function Login() {
 
   return (
     <View className="min-h-screen bg-white">
+      <MockStatusBar />
       <View style={{ padding: '80rpx 56rpx 0' }}>
         {/* 盾牌图标 */}
         <View
@@ -83,7 +86,7 @@ export default function Login() {
             marginBottom: '40rpx'
           }}
         >
-          <Text style={{ fontSize: '68rpx', color: '#FFFFFF' }}>🛡</Text>
+          <MiniIcon name="shield" size={70} color="#FFFFFF" stroke={4} />
         </View>
 
         {/* 主标题 */}
@@ -167,7 +170,7 @@ export default function Login() {
               marginTop: '4rpx'
             }}
           >
-            {agreed && <Text style={{ color: '#FFFFFF', fontSize: '22rpx', fontWeight: 700 }}>✓</Text>}
+            {agreed && <MiniIcon name="check" size={24} color="#FFFFFF" stroke={4} />}
           </View>
           <Text style={{ fontSize: '24rpx', color: '#5A6677', lineHeight: 1.6, flex: 1 }}>
             我已阅读并同意
@@ -191,11 +194,12 @@ export default function Login() {
             marginTop: '48rpx',
             height: '100rpx',
             borderRadius: '16rpx',
-            backgroundColor: canLogin ? '#1B4F9C' : '#C5CFDD',
+            backgroundColor: '#1B4F9C',
             color: '#FFFFFF',
             fontSize: '32rpx',
             fontWeight: 600,
-            lineHeight: '100rpx'
+            lineHeight: '100rpx',
+            opacity: canLogin ? 1 : 0.4
           }}
         >
           登录 / 注册

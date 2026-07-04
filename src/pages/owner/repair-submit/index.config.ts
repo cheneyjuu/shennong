@@ -1,3 +1,1 @@
-export default definePageConfig({
-  navigationBarTitleText: '提交报修'
-})
+export default definePageConfig({ navigationStyle: 'custom' })

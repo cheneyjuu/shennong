@@ -3,6 +3,8 @@ import Taro, { useDidShow } from '@tarojs/taro'
 import { useState } from 'react'
 import { listOwnerSubjects, type OwnerSubject, type SubjectStatus } from '@/lib/owner-voting'
 import { getSubjectProgress, type SubjectProgress } from '@/lib/voting-progress'
+import MockStatusBar from '@/components/common/MockStatusBar'
+import MiniIcon from '@/components/common/MiniIcon'
 
 /* ─── Tab 与议题类型 token（对齐设计稿） ─── */
 const TABS: { key: SubjectStatus; label: string }[] = [
@@ -54,14 +56,20 @@ function progressPct(subject: OwnerSubject, progress?: SubjectProgress): number 
   return TYPE_META[subject.subjectType].ring
 }
 
+function subjectDetailUrl(subject: OwnerSubject): string {
+  return subject.subjectType === 'ELECTION'
+    ? `/pages/owner/election/index?id=${subject.subjectId}`
+    : `/pages/owner/voting-detail/index?id=${subject.subjectId}`
+}
+
 function ProgressRing({ value }: { value: number }) {
   const pct = Math.max(0, Math.min(100, value))
   return (
     <View
       className="flex items-center justify-center"
       style={{
-        width: '96rpx',
-        height: '96rpx',
+        width: '116rpx',
+        height: '116rpx',
         borderRadius: '999rpx',
         background: `conic-gradient(#1B4F9C ${pct * 3.6}deg, #ECEFF4 0deg)`,
         flexShrink: 0
@@ -70,16 +78,16 @@ function ProgressRing({ value }: { value: number }) {
       <View
         className="flex flex-col items-center justify-center"
         style={{
-          width: '76rpx',
-          height: '76rpx',
+          width: '92rpx',
+          height: '92rpx',
           borderRadius: '999rpx',
           backgroundColor: '#FFFFFF'
         }}
       >
-        <Text style={{ fontSize: '27rpx', lineHeight: 1, fontWeight: 800, color: '#1B4F9C' }}>
+        <Text style={{ fontSize: '32rpx', lineHeight: 1, fontWeight: 700, color: '#1B4F9C' }}>
           {pct}%
         </Text>
-        <Text style={{ fontSize: '17rpx', color: '#8A93A2', marginTop: '5rpx' }}>双过半</Text>
+        <Text style={{ fontSize: '18rpx', color: '#8A93A2', marginTop: '5rpx' }}>双过半</Text>
       </View>
     </View>
   )
@@ -91,7 +99,7 @@ function ProgressRing({ value }: { value: number }) {
  * 布局：
  * 1. 顶部白底标题「议事大厅」+ 4 个状态 Tab（带计数）
  * 2. 内容区按 Tab 状态过滤的议题卡片列表
- * 3. 空态时显示「🗳️ 暂无 X 的议题」居中
+ * 3. 空态时显示投票图标与「暂无 X 的议题」居中
  */
 export default function VotingList() {
   const [tab, setTab] = useState<SubjectStatus>('VOTING')
@@ -139,9 +147,10 @@ export default function VotingList() {
     <View className="min-h-screen flex flex-col" style={{ backgroundColor: '#F4F6FA' }}>
       {/* 顶部标题 + Tab 栏 */}
       <View className="bg-white sticky top-0 z-10">
+        <MockStatusBar />
         <View
           className="text-center"
-          style={{ padding: '88rpx 0 24rpx', fontSize: '34rpx', fontWeight: 800, color: '#1A2230' }}
+          style={{ padding: '0 0 16rpx', fontSize: '34rpx', fontWeight: 600, color: '#1A2230' }}
         >
           <Text>议事大厅</Text>
         </View>
@@ -154,12 +163,12 @@ export default function VotingList() {
                 key={t.key}
                 className="flex-1 relative text-center"
                 onClick={() => setTab(t.key)}
-                style={{ padding: '12rpx 0 28rpx' }}
+                style={{ padding: '8rpx 0 20rpx' }}
               >
                 <Text
                   style={{
                     fontSize: '28rpx',
-                    fontWeight: on ? 800 : 500,
+                    fontWeight: on ? 600 : 400,
                     color: on ? '#1B4F9C' : '#5A6677'
                   }}
                 >
@@ -178,7 +187,7 @@ export default function VotingList() {
                       bottom: 0,
                       transform: 'translateX(-50%)',
                       width: '48rpx',
-                      height: '7rpx',
+                      height: '6rpx',
                       borderRadius: '6rpx',
                       backgroundColor: '#1B4F9C'
                     }}
@@ -190,7 +199,7 @@ export default function VotingList() {
         </View>
       </View>
 
-      <ScrollView scrollY className="flex-1">
+      <ScrollView scrollY className="flex-1" style={{ minHeight: 0 }}>
         <View style={{ padding: '24rpx 32rpx 200rpx' }}>
           {loading ? (
             <View style={{ padding: '120rpx 0', textAlign: 'center' }}>
@@ -201,7 +210,7 @@ export default function VotingList() {
               className="flex flex-col items-center"
               style={{ marginTop: '200rpx' }}
             >
-              <Text style={{ fontSize: '80rpx' }}>🗳️</Text>
+              <MiniIcon name="vote" size={80} color="#8A93A2" />
               <Text style={{ fontSize: '28rpx', color: '#8A93A2', marginTop: '24rpx' }}>
                 暂无{STATUS_EMPTY_LABEL[tab]}的议题
               </Text>
@@ -214,13 +223,12 @@ export default function VotingList() {
               return (
                 <View
                   key={s.subjectId}
-                  onClick={() => Taro.navigateTo({ url: `/pages/owner/voting-detail/index?id=${s.subjectId}` })}
+                  onClick={() => Taro.navigateTo({ url: subjectDetailUrl(s) })}
                   className="bg-white"
                   style={{
-                    padding: '30rpx',
-                    minHeight: '250rpx',
-                    borderRadius: '22rpx',
-                    boxShadow: '0 4rpx 18rpx rgba(20,35,70,0.06)'
+                    padding: '32rpx',
+                    borderRadius: '24rpx',
+                    boxShadow: '0 2rpx 16rpx rgba(20,60,120,0.06)'
                   }}
                 >
                   <View className="flex items-start" style={{ gap: '18rpx' }}>
@@ -229,11 +237,11 @@ export default function VotingList() {
                         style={{
                           display: 'inline-block',
                           padding: '7rpx 14rpx',
-                          borderRadius: '9rpx',
+                          borderRadius: '8rpx',
                           backgroundColor: meta.soft,
-                          fontSize: '21rpx',
+                          fontSize: '22rpx',
                           color: meta.color,
-                          fontWeight: 800,
+                          fontWeight: 600,
                           lineHeight: 1.2
                         }}
                       >
@@ -242,11 +250,11 @@ export default function VotingList() {
                       <Text
                         style={{
                           fontSize: '30rpx',
-                          fontWeight: 800,
+                          fontWeight: 600,
                           color: '#1A2230',
-                          lineHeight: 1.38,
+                          lineHeight: 1.45,
                           display: 'block',
-                          marginTop: '18rpx'
+                          marginTop: '16rpx'
                         }}
                       >
                         {s.title}
@@ -254,10 +262,10 @@ export default function VotingList() {
                       <Text
                         style={{
                           fontSize: '24rpx',
-                          color: '#56647A',
+                          color: '#5A6677',
                           lineHeight: 1.55,
                           display: 'block',
-                          marginTop: '16rpx'
+                          marginTop: '12rpx'
                         }}
                       >
                         {subjectSummary(s)}
@@ -283,6 +291,11 @@ export default function VotingList() {
                     {(tab === 'VOTING' || tab === 'SETTLED' || tab === 'CLOSED') && (
                       <View style={{ paddingTop: '12rpx', flexShrink: 0 }}>
                         <ProgressRing value={pct} />
+                      </View>
+                    )}
+                    {tab === 'PUBLISHED' && (
+                      <View style={{ paddingTop: '4rpx', flexShrink: 0 }}>
+                        <MiniIcon name="chevron-right" size={40} color="#8A93A2" stroke={2} />
                       </View>
                     )}
                   </View>

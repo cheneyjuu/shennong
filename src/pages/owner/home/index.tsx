@@ -3,14 +3,21 @@ import Taro, { useDidShow, usePullDownRefresh } from '@tarojs/taro'
 import { useState } from 'react'
 import useStore from '@/lib/store'
 import { listOwnerSubjects, type OwnerSubject } from '@/lib/owner-voting'
-import { listMyProperties, type OwnerProperty } from '@/lib/owner-properties'
+import {
+  listMyProperties,
+  ownerPropertyCommunity,
+  ownerPropertyTitle,
+  type OwnerProperty
+} from '@/lib/owner-properties'
 import { isRepairClosed, listMyRepairs } from '@/lib/repair'
+import MockStatusBar from '@/components/common/MockStatusBar'
+import MiniIcon, { type MiniIconName } from '@/components/common/MiniIcon'
 
 /* ─── 议题类型 token（对齐设计稿 topicTypeMeta） ─── */
 const TYPE_META = {
   GENERAL: { label: '一般决议', color: '#1B4F9C', soft: '#EAF1FB' },
   MAJOR: { label: '重大决议', color: '#D14343', soft: '#FBEAEA' },
-  ELECTION: { label: '选举', color: '#0E9DA8', soft: '#E2F4F5' }
+  ELECTION: { label: '业委会选举', color: '#0E9DA8', soft: '#E2F4F5' }
 } as const
 
 function fmtDeadline(iso: string | null): string {
@@ -21,6 +28,12 @@ function fmtDeadline(iso: string | null): string {
   if (d >= 1) return `剩 ${d} 天`
   const h = Math.floor(ms / 3600000)
   return h >= 1 ? `剩 ${h} 小时` : '不到 1 小时'
+}
+
+function subjectDetailUrl(subject: OwnerSubject): string {
+  return subject.subjectType === 'ELECTION'
+    ? `/pages/owner/election/index?id=${subject.subjectId}`
+    : `/pages/owner/voting-detail/index?id=${subject.subjectId}`
 }
 
 /**
@@ -88,29 +101,28 @@ export default function OwnerHome() {
     >
       {/* 蓝色头部 */}
       <View style={{ backgroundColor: '#1B4F9C', paddingBottom: '32rpx' }}>
+        <MockStatusBar light />
         <View
           className="flex items-center justify-between"
-          style={{ padding: '24rpx 32rpx 0' }}
+          style={{ padding: '4rpx 32rpx 0' }}
         >
           <View
             onClick={() => Taro.navigateTo({ url: '/pages/owner/property-list/index' })}
             className="flex flex-col"
           >
             <Text style={{ fontSize: '22rpx', color: 'rgba(255,255,255,0.7)' }}>
-              盘古·和畅雅苑
+              {activeProperty ? ownerPropertyCommunity(activeProperty) : '未关联小区'}
             </Text>
             <View className="flex items-center" style={{ gap: '8rpx', marginTop: '4rpx' }}>
               <Text style={{ color: '#FFFFFF', fontSize: '32rpx', fontWeight: 600 }}>
-                {activeProperty
-                  ? `楼栋 #${activeProperty.buildingId} · ${activeProperty.roomId} 室`
-                  : '未关联房产'}
+                {activeProperty ? ownerPropertyTitle(activeProperty) : '未关联房产'}
               </Text>
-              <Text style={{ color: '#FFFFFF', fontSize: '24rpx' }}>▾</Text>
+              <MiniIcon name="chevron-down" size={24} color="#FFFFFF" stroke={2} />
             </View>
           </View>
           <View
             className="relative flex items-center justify-center"
-            onClick={() => Taro.showToast({ title: '消息中心敬请期待', icon: 'none' })}
+            onClick={() => Taro.navigateTo({ url: '/pages/owner/messages/index' })}
             style={{
               width: '76rpx',
               height: '76rpx',
@@ -118,7 +130,7 @@ export default function OwnerHome() {
               backgroundColor: 'rgba(255,255,255,0.14)'
             }}
           >
-            <Text style={{ fontSize: '32rpx', color: '#FFFFFF' }}>🔔</Text>
+            <MiniIcon name="bell" size={34} color="#FFFFFF" />
             {unreadCount > 0 && (
               <View
                 className="absolute flex items-center justify-center"
@@ -147,11 +159,11 @@ export default function OwnerHome() {
           className="flex bg-white"
           style={{ borderRadius: '24rpx', padding: '8rpx', boxShadow: '0 2rpx 16rpx rgba(20,60,120,0.06)' }}
         >
-          {[
-            { label: '待投议题', num: subjects.length, color: '#1B4F9C', onClick: () => Taro.switchTab({ url: '/pages/owner/voting-list/index' }) },
-            { label: '未读公告', num: unreadCount, color: '#0E9DA8', onClick: () => Taro.showToast({ title: '公告中心敬请期待', icon: 'none' }) },
-            { label: '待处理报修', num: repairPendingCount, color: '#E08A1E', onClick: () => Taro.navigateTo({ url: '/pages/owner/repair-list/index' }) }
-          ].map((t, i) => (
+          {([
+            { label: '待投议题', icon: 'vote', num: subjects.length, color: '#1B4F9C', onClick: () => Taro.switchTab({ url: '/pages/owner/voting-list/index' }) },
+            { label: '未读公告', icon: 'megaphone', num: unreadCount, color: '#0E9DA8', onClick: () => Taro.navigateTo({ url: '/pages/owner/messages/index' }) },
+            { label: '待处理报修', icon: 'wrench', num: repairPendingCount, color: '#E08A1E', onClick: () => Taro.navigateTo({ url: '/pages/owner/repair-list/index' }) }
+          ] as { label: string; icon: MiniIconName; num: number; color: string; onClick: () => void }[]).map((t, i) => (
             <View
               key={t.label}
               className="flex-1 flex flex-col items-center"
@@ -161,7 +173,8 @@ export default function OwnerHome() {
                 borderLeft: i > 0 ? '1rpx solid #ECEEF2' : 'none'
               }}
             >
-              <View className="flex items-center" style={{ gap: '12rpx' }}>
+              <View className="flex items-center" style={{ gap: '10rpx' }}>
+                <MiniIcon name={t.icon} size={34} color={t.color} />
                 <Text style={{ fontSize: '40rpx', fontWeight: 700, color: '#1A2230' }}>
                   {t.num}
                 </Text>
@@ -176,7 +189,7 @@ export default function OwnerHome() {
         {/* 未实名提示 */}
         {authLevel < 3 && (
           <View
-            onClick={() => Taro.navigateTo({ url: '/pages/auth/auth-l3-face/index' })}
+            onClick={() => Taro.navigateTo({ url: '/pages/auth/auth-overview/index' })}
             style={{
               marginTop: '24rpx',
               padding: '28rpx',
@@ -185,7 +198,7 @@ export default function OwnerHome() {
             }}
           >
             <View className="flex items-center" style={{ gap: '20rpx' }}>
-              <Text style={{ fontSize: '36rpx' }}>🔐</Text>
+              <MiniIcon name="shield" size={36} color="#E08A1E" />
               <View className="flex-1">
                 <Text
                   style={{ fontSize: '26rpx', fontWeight: 600, color: '#9A5B12', display: 'block' }}
@@ -208,10 +221,11 @@ export default function OwnerHome() {
           <View
             className="flex-1 bg-white"
             style={{ padding: '28rpx', borderRadius: '24rpx', boxShadow: '0 2rpx 16rpx rgba(20,60,120,0.06)' }}
-            onClick={() => Taro.showToast({ title: '维修资金明细敬请期待', icon: 'none' })}
+            onClick={() => Taro.navigateTo({ url: '/pages/owner/fund-detail/index' })}
           >
             <View className="flex items-center" style={{ gap: '12rpx' }}>
-              <Text style={{ fontSize: '24rpx', color: '#5A6677' }}>💰 维修资金余额</Text>
+              <MiniIcon name="wallet" size={28} color="#1B4F9C" />
+              <Text style={{ fontSize: '24rpx', color: '#5A6677' }}>维修资金余额</Text>
             </View>
             <View style={{ marginTop: '16rpx' }}>
               <Text style={{ fontSize: '38rpx', fontWeight: 700, color: '#1A2230' }}>¥1,864</Text>
@@ -224,10 +238,11 @@ export default function OwnerHome() {
           <View
             className="flex-1 bg-white"
             style={{ padding: '28rpx', borderRadius: '24rpx', boxShadow: '0 2rpx 16rpx rgba(20,60,120,0.06)' }}
-            onClick={() => Taro.showToast({ title: '公共收益明细敬请期待', icon: 'none' })}
+            onClick={() => Taro.navigateTo({ url: '/pages/owner/income-detail/index' })}
           >
             <View className="flex items-center" style={{ gap: '12rpx' }}>
-              <Text style={{ fontSize: '24rpx', color: '#5A6677' }}>📈 本月公共收益</Text>
+              <MiniIcon name="trend" size={28} color="#2E9E5B" />
+              <Text style={{ fontSize: '24rpx', color: '#5A6677' }}>本月公共收益</Text>
             </View>
             <View style={{ marginTop: '16rpx' }}>
               <Text style={{ fontSize: '38rpx', fontWeight: 700, color: '#2E9E5B' }}>¥6.2</Text>
@@ -273,7 +288,7 @@ export default function OwnerHome() {
                 return (
                   <View
                     key={s.subjectId}
-                    onClick={() => Taro.navigateTo({ url: `/pages/owner/voting-detail/index?id=${s.subjectId}` })}
+                    onClick={() => Taro.navigateTo({ url: subjectDetailUrl(s) })}
                     className="bg-white"
                     style={{
                       width: '500rpx',
@@ -312,9 +327,10 @@ export default function OwnerHome() {
                       className="flex items-center justify-between"
                       style={{ marginTop: '16rpx' }}
                     >
-                      <Text style={{ fontSize: '22rpx', color: '#E08A1E' }}>
-                        ⏰ {fmtDeadline(s.voteEndAt)}
-                      </Text>
+                      <View className="flex items-center" style={{ gap: '6rpx' }}>
+                        <MiniIcon name="clock" size={22} color="#E08A1E" stroke={2} />
+                        <Text style={{ fontSize: '22rpx', color: '#E08A1E' }}>{fmtDeadline(s.voteEndAt)}</Text>
+                      </View>
                       <Text style={{ fontSize: '24rpx', color: '#1B4F9C', fontWeight: 600 }}>
                         去投票 ›
                       </Text>
@@ -386,9 +402,8 @@ export default function OwnerHome() {
           className="flex items-center justify-center"
           style={{ gap: '12rpx', marginTop: '32rpx', marginBottom: '48rpx' }}
         >
-          <Text style={{ fontSize: '20rpx', color: '#8A93A2' }}>
-            🔗 盘古·业主自治 · 数据司法链存证
-          </Text>
+          <MiniIcon name="file" size={24} color="#8A93A2" stroke={2} />
+          <Text style={{ fontSize: '20rpx', color: '#8A93A2' }}>盘古·业主自治 · 数据司法链存证</Text>
         </View>
       </View>
     </ScrollView>

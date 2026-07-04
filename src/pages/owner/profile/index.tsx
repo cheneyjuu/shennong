@@ -1,8 +1,11 @@
-import { View, Text, ScrollView, Button } from '@tarojs/components'
+import { View, Text, ScrollView } from '@tarojs/components'
 import Taro, { useDidShow } from '@tarojs/taro'
 import { useState } from 'react'
 import useStore from '@/lib/store'
 import { listMyRepairs } from '@/lib/repair'
+import { listMyProperties } from '@/lib/owner-properties'
+import MockStatusBar from '@/components/common/MockStatusBar'
+import MiniIcon, { type MiniIconName } from '@/components/common/MiniIcon'
 
 const AUTH_LEVEL_META: Record<number, { color: string; bg: string; label: string }> = {
   3: { color: '#1B4F9C', bg: '#EAF1FB', label: 'L3 刷脸' },
@@ -20,69 +23,54 @@ const AUTH_LEVEL_META: Record<number, { color: string; bg: string; label: string
  *    组1：我的房产、投票历史、报修单
  *    组2：消息中心、实名认证、设置
  * 4. 帮助 / 关于卡片
- * 5. 版本号 + 退出登录
+ * 5. 版本号
  */
 export default function OwnerProfile() {
   const user = useStore((s) => s.user)
-  const clearSessionState = useStore((s) => s.clearSessionState)
   const authLevel = user?.auth_level ?? 1
   const authMeta = AUTH_LEVEL_META[authLevel] ?? AUTH_LEVEL_META[1]
-  const propertyCount = 2 // mock 一户多房演示
   const unreadCount = 2 // mock 公告未读
   const [repairCount, setRepairCount] = useState(0)
+  const [propertyCount, setPropertyCount] = useState(0)
 
   useDidShow(async () => {
     try {
-      const repairs = await listMyRepairs()
+      const [repairs, properties] = await Promise.all([listMyRepairs(), listMyProperties()])
       setRepairCount(repairs.length)
+      setPropertyCount(properties.length)
     } catch {
       setRepairCount(0)
+      setPropertyCount(0)
     }
   })
-
-  function logout() {
-    Taro.showModal({
-      title: '退出登录',
-      content: '确认要退出当前账号吗？',
-      success: (res) => {
-        if (res.confirm) {
-          clearSessionState()
-          Taro.reLaunch({ url: '/pages/auth/login/index' })
-        }
-      }
-    })
-  }
 
   function toast(label: string) {
     Taro.showToast({ title: `${label} 敬请期待`, icon: 'none' })
   }
 
-  const groups: { items: { icon: string; label: string; sub?: string; badge?: number; onClick: () => void }[] }[] = [
+  const groups: { items: { icon: MiniIconName; label: string; sub?: string; badge?: number; onClick: () => void }[] }[] = [
     {
       items: [
         {
-          icon: '🏠',
+          icon: 'home',
           label: '我的房产',
           sub: `${propertyCount} 套`,
-          onClick: () => Taro.navigateTo({ url: '/pages/owner/property-list/index' })
+          onClick: () => Taro.navigateTo({ url: '/pages/owner/my-properties/index' })
         },
-        { icon: '📋', label: '我的投票历史', onClick: () => toast('投票历史') },
-        { icon: '🔧', label: '我的报修单', badge: repairCount, onClick: () => Taro.navigateTo({ url: '/pages/owner/repair-list/index' }) }
+        { icon: 'file', label: '我的投票历史', onClick: () => Taro.navigateTo({ url: '/pages/owner/vote-history/index' }) },
+        { icon: 'wrench', label: '我的报修单', badge: repairCount, onClick: () => Taro.navigateTo({ url: '/pages/owner/repair-list/index' }) }
       ]
     },
     {
       items: [
-        { icon: '🔔', label: '消息中心', badge: unreadCount, onClick: () => toast('消息中心') },
+        { icon: 'bell', label: '消息中心', badge: unreadCount, onClick: () => Taro.navigateTo({ url: '/pages/owner/messages/index' }) },
         {
-          icon: '🛡',
+          icon: 'shield',
           label: '实名认证',
           sub: `L${authLevel}`,
-          onClick: () =>
-            authLevel < 3
-              ? Taro.navigateTo({ url: '/pages/auth/auth-l3-face/index' })
-              : toast('认证管理')
+          onClick: () => Taro.navigateTo({ url: '/pages/auth/auth-overview/index' })
         },
-        { icon: '⚙', label: '设置', onClick: () => toast('设置') }
+        { icon: 'settings', label: '设置', onClick: () => Taro.navigateTo({ url: '/pages/owner/settings/index' }) }
       ]
     }
   ]
@@ -95,9 +83,10 @@ export default function OwnerProfile() {
     >
       {/* 蓝色头部 */}
       <View style={{ backgroundColor: '#1B4F9C', paddingBottom: '48rpx' }}>
+        <MockStatusBar light />
         <View
           className="flex items-center"
-          style={{ gap: '24rpx', padding: '40rpx 40rpx 0' }}
+          style={{ gap: '24rpx', padding: '16rpx 40rpx 0' }}
         >
           <View
             className="flex items-center justify-center shrink-0"
@@ -187,7 +176,7 @@ export default function OwnerProfile() {
                   borderTop: i > 0 ? '1rpx solid #ECEEF2' : 'none'
                 }}
               >
-                <Text style={{ fontSize: '40rpx' }}>{it.icon}</Text>
+                <MiniIcon name={it.icon} size={40} color="#1B4F9C" />
                 <Text className="flex-1" style={{ fontSize: '30rpx', color: '#1A2230' }}>
                   {it.label}
                 </Text>
@@ -226,8 +215,8 @@ export default function OwnerProfile() {
           }}
         >
           {[
-            { icon: '❓', label: '帮助与反馈' },
-            { icon: '📄', label: '关于盘古·业主自治' }
+            { icon: 'help' as const, label: '帮助与反馈' },
+            { icon: 'file' as const, label: '关于盘古·业主自治' }
           ].map((it, i) => (
             <View
               key={it.label}
@@ -239,7 +228,7 @@ export default function OwnerProfile() {
                 borderTop: i > 0 ? '1rpx solid #ECEEF2' : 'none'
               }}
             >
-              <Text style={{ fontSize: '36rpx' }}>{it.icon}</Text>
+              <MiniIcon name={it.icon} size={38} color="#5A6677" />
               <Text className="flex-1" style={{ fontSize: '30rpx', color: '#1A2230' }}>
                 {it.label}
               </Text>
@@ -248,7 +237,7 @@ export default function OwnerProfile() {
           ))}
         </View>
 
-        {/* 版本号 + 退出登录 */}
+        {/* 版本号 */}
         <Text
           className="text-center"
           style={{
@@ -258,23 +247,8 @@ export default function OwnerProfile() {
             margin: '40rpx 0 24rpx'
           }}
         >
-          盘古·业主自治 v0.1.0
+          盘古·业主自治 v2.6.0
         </Text>
-        <Button
-          onClick={logout}
-          style={{
-            height: '96rpx',
-            borderRadius: '16rpx',
-            backgroundColor: '#FFFFFF',
-            color: '#D14343',
-            fontSize: '30rpx',
-            fontWeight: 600,
-            lineHeight: '96rpx',
-            marginBottom: '40rpx'
-          }}
-        >
-          退出登录
-        </Button>
       </View>
     </ScrollView>
   )

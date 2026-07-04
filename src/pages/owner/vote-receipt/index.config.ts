@@ -1,3 +1,1 @@
-export default definePageConfig({
-  navigationBarTitleText: '投票成功'
-})
+export default definePageConfig({ navigationStyle: 'custom' })

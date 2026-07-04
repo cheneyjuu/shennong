@@ -113,9 +113,9 @@ export function isRepairClosed(status: RepairStatus): boolean {
 }
 
 export function formatRepairPlace(order: RepairWorkOrder): string {
-  if (order.spaceScope === 'PRIVATE') return `房屋 ${order.roomId ?? '-'}`
-  if (order.buildingId != null) return `楼栋 ${order.buildingId}`
-  return order.locationText || '待现场定位'
+  if (order.locationText) return order.locationText
+  if (order.spaceScope === 'PRIVATE') return '已关联报修房产'
+  return '公共区域待定位'
 }
 
 function queryString(params: Record<string, string | number | null | undefined>): string {

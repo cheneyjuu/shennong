@@ -8,17 +8,17 @@
 /* 全局 token —— 与设计稿 CSS variables 一致 */
 :root {
   --gov-primary: #1B4F9C;
-  --gov-primary-dark: #143C78;
+  --gov-primary-dark: #163F7E;
   --gov-primary-light: #3A6FBF;
-  --gov-primary-bg: #E8F0FB;
+  --gov-primary-bg: #EAF1FB;
   --gov-success: #2E9E5B;
   --gov-danger: #D14343;
-  --gov-warning: #E8893D;
-  --gov-text: #2C3440;
+  --gov-warning: #E08A1E;
+  --gov-text: #1A2230;
   --gov-text-secondary: #5A6677;
-  --gov-text-muted: #97A3B5;
-  --gov-border: #E5E9EF;
-  --gov-bg: #F7F9FC;
+  --gov-text-muted: #8A93A2;
+  --gov-border: #ECEEF2;
+  --gov-bg: #F4F6FA;
 }
 
 page {
@@ -26,4 +26,12 @@ page {
   color: var(--gov-text);
   font-size: 30rpx;
   line-height: 1.5;
+  width: 100%;
+  overflow-x: hidden;
+  box-sizing: border-box;
+}
+
+view,
+scroll-view {
+  box-sizing: border-box;
 }

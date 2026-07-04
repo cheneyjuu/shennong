@@ -1,5 +1,7 @@
 import { View, Text, Button } from '@tarojs/components'
 import Taro, { useRouter } from '@tarojs/taro'
+import MockStatusBar from '@/components/common/MockStatusBar'
+import MiniIcon from '@/components/common/MiniIcon'
 
 const CHOICE_META: Record<string, { label: string; color: string }> = {
   SUPPORT: { label: '赞成', color: '#2E9E5B' },
@@ -27,6 +29,7 @@ export default function VoteReceipt() {
 
   return (
     <View className="min-h-screen flex flex-col bg-white">
+      <MockStatusBar />
       <View
         className="flex-1 flex flex-col items-center justify-center text-center"
         style={{ padding: '80rpx 80rpx 0' }}
@@ -41,7 +44,7 @@ export default function VoteReceipt() {
             backgroundColor: '#E6F4EC'
           }}
         >
-          <Text style={{ fontSize: '120rpx', color: '#2E9E5B' }}>✓</Text>
+          <MiniIcon name="check" size={112} color="#2E9E5B" stroke={4} />
         </View>
 
         <Text
@@ -80,28 +83,12 @@ export default function VoteReceipt() {
             backgroundColor: '#EAF1FB'
           }}
         >
-          <Text style={{ fontSize: '28rpx', color: '#1B4F9C' }}>🔗</Text>
+          <MiniIcon name="link" size={28} color="#1B4F9C" stroke={2} />
           <Text style={{ fontSize: '24rpx', color: '#1B4F9C', fontFamily: 'monospace' }}>
             {`0x${(voteId ?? '0000').toString().padStart(4, '0')}...${(subjectId ?? '0000').toString().slice(-4).padStart(4, '0')} 存证成功`}
           </Text>
         </View>
 
-        {/* 议题编号 / 时间小字 */}
-        <View
-          style={{
-            marginTop: '48rpx',
-            fontSize: '22rpx',
-            color: '#8A93A2',
-            lineHeight: 1.8,
-            textAlign: 'center'
-          }}
-        >
-          <Text style={{ display: 'block' }}>议题编号 T-{subjectId}</Text>
-          <Text style={{ display: 'block' }}>投票回执号 {voteId}</Text>
-          <Text style={{ display: 'block' }}>
-            投票时间 {new Date().toLocaleString('zh-CN', { hour12: false })}
-          </Text>
-        </View>
       </View>
 
       <View style={{ padding: '0 56rpx 80rpx' }}>

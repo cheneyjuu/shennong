@@ -10,3 +10,7 @@
 - Do not present a workaround as the target solution. Mocks, placeholders, manual bypasses, and frontend-only fallbacks are acceptable only when explicitly requested.
 - Put sensitive and high-risk truth on the backend. Identity, permissions, authentication, funds, votes, audit, legal-effect workflows, and personal information should default to trusted backend data and server-side validation; frontend handles presentation and interaction.
 - Generalize repeated mistakes. When an error repeats or exposes a pattern, document the higher-level cause and the pre-implementation checks needed to avoid recurrence.
+
+## Known Tool Issues
+
+- For Figma MCP `Unknown resource` cases, read `docs/agent/figma-mcp-known-issues.md` before retrying resource access.

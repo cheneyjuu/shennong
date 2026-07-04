@@ -13,10 +13,23 @@ export interface OwnerProperty {
   tenantId: number
   buildingId: number
   roomId: number
+  communityName?: string
+  buildingName?: string
+  roomName?: string
   buildAreaSqm: number
   isJointOwnership: number
   isVotingDelegate: number
   accountStatus: number
+}
+
+export function ownerPropertyTitle(property: OwnerProperty): string {
+  const building = property.buildingName ?? `${property.buildingId} 号楼`
+  const room = property.roomName ?? `${property.roomId} 室`
+  return `${building} ${room}`
+}
+
+export function ownerPropertyCommunity(property: OwnerProperty): string {
+  return property.communityName ?? '盘古·和畅雅苑'
 }
 
 export async function listMyProperties(): Promise<OwnerProperty[]> {
@@ -29,6 +42,9 @@ export async function listMyProperties(): Promise<OwnerProperty[]> {
         tenantId: 10001,
         buildingId: 30001,
         roomId: 301,
+        communityName: '锦绣华庭小区',
+        buildingName: '3 栋 2 单元',
+        roomName: '1802',
         buildAreaSqm: 113.5,
         isJointOwnership: 0,
         isVotingDelegate: 1,
@@ -40,6 +56,9 @@ export async function listMyProperties(): Promise<OwnerProperty[]> {
         tenantId: 10001,
         buildingId: 30002,
         roomId: 502,
+        communityName: '锦绣华庭小区',
+        buildingName: '5 栋 1 单元',
+        roomName: '0606',
         buildAreaSqm: 96.2,
         isJointOwnership: 1,
         isVotingDelegate: 0,

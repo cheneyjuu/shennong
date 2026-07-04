@@ -2,12 +2,11 @@ import { View, Text, ScrollView, Button } from '@tarojs/components'
 import Taro, { useRouter, useDidShow } from '@tarojs/taro'
 import { useMemo, useState } from 'react'
 import useStore from '@/lib/store'
-import { getOwnerSubject, castVote, type OwnerSubject, type VoteChoice } from '@/lib/owner-voting'
+import { getOwnerSubject, type OwnerSubject, type VoteChoice } from '@/lib/owner-voting'
 import { getSubjectProgress, type SubjectProgress } from '@/lib/voting-progress'
-import { uploadSignature } from '@/lib/attestation'
-import { SignaturePad } from '@/components/signature-pad/SignaturePad'
-import { ApiError } from '@/lib/api'
 import { MiniappRichText } from '@/components/common/MiniappRichText'
+import MiniIcon, { type MiniIconName } from '@/components/common/MiniIcon'
+import OwnerNavHeader from '@/components/common/OwnerNavHeader'
 
 /* ─── 设计稿 tokens ─── */
 const COLOR = {
@@ -29,13 +28,13 @@ const COLOR = {
 const TYPE_META = {
   GENERAL: { label: '一般决议', color: COLOR.blue, soft: COLOR.blueSoft },
   MAJOR: { label: '重大决议', color: COLOR.red, soft: COLOR.redSoft },
-  ELECTION: { label: '选举', color: COLOR.teal, soft: '#E2F4F5' }
+  ELECTION: { label: '业委会选举', color: COLOR.teal, soft: '#E2F4F5' }
 } as const
 
-const CHOICE_OPTIONS: { key: VoteChoice; label: string; icon: string; color: string }[] = [
-  { key: 'SUPPORT', label: '赞成', icon: '👍', color: COLOR.green },
-  { key: 'AGAINST', label: '反对', icon: '👎', color: COLOR.red },
-  { key: 'ABSTAIN', label: '弃权', icon: '⊖', color: COLOR.gray }
+const CHOICE_OPTIONS: { key: VoteChoice; label: string; icon: MiniIconName; color: string }[] = [
+  { key: 'SUPPORT', label: '赞成', icon: 'thumb-up', color: COLOR.green },
+  { key: 'AGAINST', label: '反对', icon: 'thumb-down', color: COLOR.red },
+  { key: 'ABSTAIN', label: '弃权', icon: 'minus-circle', color: COLOR.gray }
 ]
 
 const THRESHOLD_PCT = 66.7
@@ -79,8 +78,6 @@ export default function VotingDetail() {
   const [choice, setChoice] = useState<VoteChoice | null>(
     voteDraft?.subjectId === subjectId ? voteDraft.choice : null
   )
-  const [showSignature, setShowSignature] = useState(false)
-  const [submitting, setSubmitting] = useState(false)
   // 不满足条件 LockSheet
   const [lockSheet, setLockSheet] = useState<{ need: 'L2' | 'L3'; reason: string } | null>(null)
 
@@ -88,6 +85,10 @@ export default function VotingDetail() {
     setLoading(true)
     try {
       const [s, p] = await Promise.all([getOwnerSubject(subjectId), getSubjectProgress(subjectId)])
+      if (s.subjectType === 'ELECTION') {
+        Taro.redirectTo({ url: `/pages/owner/election/index?id=${subjectId}` })
+        return
+      }
       setSubject(s)
       setProgress(p)
     } catch (e) {
@@ -114,11 +115,11 @@ export default function VotingDetail() {
 
   if (loading || !subject || !meta) {
     return (
-      <View
-        className="min-h-screen flex items-center justify-center"
-        style={{ backgroundColor: COLOR.bg }}
-      >
-        <Text style={{ color: COLOR.grayLight }}>加载中…</Text>
+      <View className="min-h-screen flex flex-col" style={{ backgroundColor: COLOR.bg }}>
+        <OwnerNavHeader title="议题详情" />
+        <View className="flex-1 flex items-center justify-center">
+          <Text style={{ color: COLOR.grayLight }}>加载中…</Text>
+        </View>
       </View>
     )
   }
@@ -145,48 +146,10 @@ export default function VotingDetail() {
       setLockSheet({ need: cond.need, reason: cond.reason })
       return
     }
-    if (isMajor) {
-      // 重大决议 → 弹签名 Sheet
-      saveVoteDraft({ subjectId, choice })
-      setShowSignature(true)
-      return
-    }
-    await doSubmit(null)
-  }
-
-  async function onSignatureComplete(base64: string) {
-    setShowSignature(false)
-    try {
-      Taro.showLoading({ title: '上传签名…' })
-      const { signatureHash } = await uploadSignature(base64)
-      Taro.hideLoading()
-      await doSubmit(signatureHash)
-    } catch (e) {
-      Taro.hideLoading()
-      Taro.showToast({ title: e instanceof Error ? e.message : '签名上传失败', icon: 'none' })
-    }
-  }
-
-  async function doSubmit(signatureHash: string | null) {
-    if (!choice || !activeOpid) return
-    setSubmitting(true)
-    try {
-      const ack = await castVote(subjectId, {
-        opid: activeOpid,
-        choice,
-        signatureHash,
-        voteChannel: 'ONLINE'
-      })
-      saveVoteDraft(null)
-      Taro.redirectTo({
-        url: `/pages/owner/vote-receipt/index?subjectId=${subjectId}&voteId=${ack.voteId}&choice=${choice}`
-      })
-    } catch (e) {
-      const msg = e instanceof ApiError ? e.message : '投票失败'
-      Taro.showToast({ title: msg, icon: 'none' })
-    } finally {
-      setSubmitting(false)
-    }
+    saveVoteDraft({ subjectId, choice })
+    Taro.navigateTo({
+      url: `/pages/owner/vote-confirm/index?id=${subjectId}&choice=${choice}`
+    })
   }
 
   function onLockGo() {
@@ -194,8 +157,13 @@ export default function VotingDetail() {
     const need = lockSheet.need
     setLockSheet(null)
     if (need === 'L3') {
+      const returnTo = encodeURIComponent(
+        choice
+          ? `/pages/owner/vote-confirm/index?id=${subjectId}&choice=${choice}`
+          : `/pages/owner/voting-detail/index?id=${subjectId}`
+      )
       Taro.navigateTo({
-        url: `/pages/auth/auth-l3-face/index?return=/pages/owner/voting-detail/index?id=${subjectId}`
+        url: `/pages/auth/auth-l3-face/index?return=${returnTo}`
       })
     } else {
       Taro.navigateTo({ url: '/pages/auth/auth-l2/index' })
@@ -207,9 +175,9 @@ export default function VotingDetail() {
     return (
       <View>
         <View className="flex items-center justify-between" style={{ marginBottom: '12rpx' }}>
-          <Text style={{ fontSize: '26rpx', fontWeight: 600, color: COLOR.gray }}>{label}</Text>
+          <Text style={{ fontSize: '26rpx', fontWeight: 400, color: COLOR.gray }}>{label}</Text>
           <Text
-            style={{ fontSize: '27rpx', fontWeight: 800, color: COLOR.ink }}
+            style={{ fontSize: '26rpx', fontWeight: 600, color: COLOR.ink }}
           >
             {Math.round(pct)}%
           </Text>
@@ -254,72 +222,56 @@ export default function VotingDetail() {
 
   return (
     <View className="min-h-screen flex flex-col" style={{ backgroundColor: COLOR.bg }}>
-      <View className="bg-white" style={{ borderBottom: `1rpx solid ${COLOR.line}` }}>
-        <View
-          className="flex items-center"
-          style={{ padding: '76rpx 24rpx 20rpx', minHeight: '68rpx' }}
-        >
-          <View
-            className="flex items-center justify-center"
-            onClick={() => Taro.navigateBack()}
-            style={{ width: '64rpx', height: '64rpx' }}
-          >
-            <Text style={{ fontSize: '50rpx', lineHeight: 1, color: COLOR.ink }}>‹</Text>
-          </View>
-          <Text
-            className="flex-1"
-            style={{
-              textAlign: 'center',
-              fontSize: '34rpx',
-              fontWeight: 800,
-              color: COLOR.ink
-            }}
-          >
-            议题详情
-          </Text>
-          <View style={{ width: '64rpx', height: '64rpx' }} />
-        </View>
-      </View>
+      <OwnerNavHeader title="议题详情" />
 
       <ScrollView
         scrollY
         className="flex-1"
+        style={{ minHeight: 0 }}
       >
-        <View style={{ padding: `24rpx 30rpx ${showVotePanel ? '540rpx' : '48rpx'}` }}>
+        <View style={{ padding: `24rpx 32rpx ${showVotePanel ? '400rpx' : '48rpx'}` }}>
           {/* 1. 标题区卡片 */}
           <View
             className="bg-white"
             style={{
-              padding: '30rpx',
-              borderRadius: '22rpx',
-              boxShadow: '0 4rpx 18rpx rgba(20,35,70,0.06)'
+              padding: '32rpx',
+              borderRadius: '24rpx',
+              boxShadow: '0 2rpx 16rpx rgba(20,60,120,0.06)'
             }}
           >
-            <View className="flex items-center" style={{ gap: '16rpx', marginBottom: '26rpx' }}>
+            <View className="flex items-center" style={{ gap: '16rpx', marginBottom: '20rpx' }}>
               <Text
                 style={{
                   display: 'inline-block',
-                  padding: '8rpx 18rpx',
-                  borderRadius: '9rpx',
+                  padding: '6rpx 18rpx',
+                  borderRadius: '12rpx',
                   backgroundColor: meta.soft,
                   fontSize: '24rpx',
                   color: meta.color,
-                  fontWeight: 800,
+                  fontWeight: 600,
                   lineHeight: 1.2
                 }}
               >
                 {meta.label}
               </Text>
               {isSettled && progress && (
-                <Text
-                  style={{
-                    fontSize: '24rpx',
-                    fontWeight: 600,
-                    color: progress.passed ? COLOR.green : COLOR.red
-                  }}
-                >
-                  {progress.passed ? '✓ 法定通过' : '✕ 未通过'}
-                </Text>
+                <View className="flex items-center" style={{ gap: '4rpx' }}>
+                  <MiniIcon
+                    name={progress.passed ? 'check' : 'close'}
+                    size={24}
+                    color={progress.passed ? COLOR.green : COLOR.red}
+                    stroke={3}
+                  />
+                  <Text
+                    style={{
+                      fontSize: '24rpx',
+                      fontWeight: 600,
+                      color: progress.passed ? COLOR.green : COLOR.red
+                    }}
+                  >
+                    {progress.passed ? '法定通过' : '未通过'}
+                  </Text>
+                </View>
               )}
               {isClosed && <Text style={{ fontSize: '24rpx', color: COLOR.amber }}>核算中</Text>}
               {isPublished && (
@@ -328,10 +280,10 @@ export default function VotingDetail() {
             </View>
             <Text
               style={{
-                fontSize: '38rpx',
-                fontWeight: 800,
+                fontSize: '36rpx',
+                fontWeight: 700,
                 color: COLOR.ink,
-                lineHeight: 1.38,
+                lineHeight: 1.45,
                 display: 'block'
               }}
             >
@@ -341,7 +293,7 @@ export default function VotingDetail() {
               className="flex items-center"
               style={{
                 gap: '32rpx',
-                marginTop: '26rpx',
+                marginTop: '24rpx',
                 fontSize: '24rpx',
                 color: COLOR.grayLight
               }}
@@ -354,19 +306,19 @@ export default function VotingDetail() {
                 className="flex items-center justify-between"
                 style={{
                   marginTop: '28rpx',
-                  paddingTop: '26rpx',
+                  paddingTop: '24rpx',
                   borderTop: `1rpx solid ${COLOR.line}`,
                   overflow: 'hidden'
                 }}
               >
-                <Text style={{ fontSize: '26rpx', fontWeight: 600, color: COLOR.gray }}>
+                <Text style={{ fontSize: '26rpx', fontWeight: 400, color: COLOR.gray }}>
                   距投票截止
                 </Text>
                 <Text
                   style={{
                     flexShrink: 0,
-                    fontSize: '31rpx',
-                    fontWeight: 800,
+                    fontSize: '28rpx',
+                    fontWeight: 600,
                     color: countdown.urgent ? COLOR.red : COLOR.amber
                   }}
                 >
@@ -396,18 +348,18 @@ export default function VotingDetail() {
           <View
             style={{
               marginTop: '24rpx',
-              padding: '28rpx 28rpx',
-              borderRadius: '22rpx',
+              padding: '24rpx',
+              borderRadius: '24rpx',
               backgroundColor: COLOR.redSoft
             }}
           >
-            <View className="flex items-start" style={{ gap: '18rpx' }}>
-              <Text style={{ fontSize: '30rpx', color: COLOR.red }}>♙</Text>
+            <View className="flex items-start" style={{ gap: '16rpx' }}>
+              <MiniIcon name="alert" size={30} color={COLOR.red} stroke={3} />
               <Text
                 style={{
                   flex: 1,
-                  fontSize: '26rpx',
-                  fontWeight: 600,
+                  fontSize: '25rpx',
+                  fontWeight: 400,
                   color: '#9A2B2B',
                   lineHeight: 1.6,
                   display: 'block'
@@ -428,15 +380,15 @@ export default function VotingDetail() {
             className="bg-white"
             style={{
               marginTop: '24rpx',
-              padding: '30rpx',
-              borderRadius: '22rpx',
-              boxShadow: '0 4rpx 18rpx rgba(20,35,70,0.06)'
+              padding: '32rpx',
+              borderRadius: '24rpx',
+              boxShadow: '0 2rpx 16rpx rgba(20,60,120,0.06)'
             }}
           >
             <Text
               style={{
-                fontSize: '30rpx',
-                fontWeight: 800,
+                fontSize: '28rpx',
+                fontWeight: 600,
                 color: COLOR.ink,
                 marginBottom: '28rpx',
                 display: 'block'
@@ -456,7 +408,7 @@ export default function VotingDetail() {
             </View>
             <View className="flex items-center" style={{ gap: '12rpx', marginTop: '24rpx' }}>
               <View style={{ width: '28rpx', height: '4rpx', backgroundColor: COLOR.amber }} />
-              <Text style={{ fontSize: '22rpx', fontWeight: 600, color: COLOR.grayLight }}>
+              <Text style={{ fontSize: '22rpx', fontWeight: 400, color: COLOR.grayLight }}>
                 橙线为法定 2/3（66.7%）门槛
               </Text>
             </View>
@@ -474,7 +426,7 @@ export default function VotingDetail() {
             }}
           >
             <View className="flex items-center" style={{ gap: '16rpx' }}>
-              <Text style={{ fontSize: '40rpx' }}>⚖</Text>
+              <Text style={{ fontSize: '40rpx', color: progress.passed ? COLOR.green : COLOR.red }}>⚖</Text>
               <Text
                 style={{
                   fontSize: '30rpx',
@@ -512,7 +464,7 @@ export default function VotingDetail() {
                 backgroundColor: 'rgba(255,255,255,0.7)'
               }}
             >
-              <Text style={{ fontSize: '32rpx' }}>🔗</Text>
+              <MiniIcon name="link" size={32} color={COLOR.blue} />
               <View className="flex-1">
                 <Text style={{ fontSize: '22rpx', color: COLOR.gray, display: 'block' }}>
                   司法链存证哈希
@@ -529,7 +481,7 @@ export default function VotingDetail() {
                   0x9e2c8fd34a...4f7a
                 </Text>
               </View>
-              <Text style={{ fontSize: '32rpx', color: COLOR.green }}>✓</Text>
+              <MiniIcon name="check" size={32} color={COLOR.green} stroke={4} />
             </View>
           </View>
         )}
@@ -603,7 +555,7 @@ export default function VotingDetail() {
                   backgroundColor: COLOR.blueSoft
                 }}
               >
-                <Text style={{ fontSize: '32rpx', color: COLOR.blue }}>📄</Text>
+                <MiniIcon name="file" size={34} color={COLOR.blue} />
               </View>
               <View className="flex-1">
                 <Text style={{ fontSize: '26rpx', color: COLOR.ink, display: 'block' }}>
@@ -613,7 +565,7 @@ export default function VotingDetail() {
                   {a.size}
                 </Text>
               </View>
-              <Text style={{ fontSize: '32rpx', color: COLOR.gray }}>⬇</Text>
+              <MiniIcon name="download" size={32} color={COLOR.gray} />
             </View>
           ))}
         </View>
@@ -628,9 +580,12 @@ export default function VotingDetail() {
               backgroundColor: COLOR.greenSoft
             }}
           >
-            <Text style={{ fontSize: '28rpx', color: COLOR.green, fontWeight: 600 }}>
-              ✓ 您已对本议题投票
-            </Text>
+            <View className="flex items-center" style={{ gap: '8rpx' }}>
+              <MiniIcon name="check" size={28} color={COLOR.green} stroke={4} />
+              <Text style={{ fontSize: '28rpx', color: COLOR.green, fontWeight: 600 }}>
+                您已对本议题投票
+              </Text>
+            </View>
             <Text
               style={{
                 fontSize: '24rpx',
@@ -673,10 +628,10 @@ export default function VotingDetail() {
             left: 0,
             right: 0,
             borderTop: `1rpx solid ${COLOR.line}`,
-            boxShadow: '0 -16rpx 48rpx rgba(0,0,0,0.08)'
+            boxShadow: '0 -16rpx 48rpx -32rpx rgba(0,0,0,0.2)'
           }}
         >
-          <View style={{ padding: '30rpx 30rpx 56rpx' }}>
+          <View style={{ padding: '32rpx 32rpx 56rpx' }}>
           {/* 表决房产 chip */}
           <View
             className="flex items-center"
@@ -684,13 +639,13 @@ export default function VotingDetail() {
             style={{
               gap: '12rpx',
               marginBottom: '24rpx',
-              padding: '18rpx 24rpx',
+              padding: '16rpx 24rpx',
               borderRadius: '16rpx',
               backgroundColor: COLOR.blueSoft
             }}
           >
-            <Text style={{ fontSize: '26rpx', color: COLOR.blue }}>⌂</Text>
-            <Text style={{ flex: 1, fontSize: '26rpx', fontWeight: 800, color: COLOR.blue }}>
+            <MiniIcon name="home" size={28} color={COLOR.blue} />
+            <Text style={{ flex: 1, fontSize: '25rpx', fontWeight: 400, color: COLOR.blue }}>
               以 3 栋 2 单元 1802（89.6㎡）参与表决
             </Text>
             <Text style={{ fontSize: '30rpx', color: COLOR.blue }}>›</Text>
@@ -706,8 +661,8 @@ export default function VotingDetail() {
                   className="flex-1 flex flex-col items-center"
                   onClick={() => setChoice(o.key)}
                   style={{
-                    gap: '10rpx',
-                    height: '136rpx',
+                    gap: '8rpx',
+                    height: '116rpx',
                     borderRadius: '20rpx',
                     justifyContent: 'center',
                     backgroundColor: on ? o.color : `${o.color}14`,
@@ -716,11 +671,11 @@ export default function VotingDetail() {
                       : '3rpx solid transparent'
                   }}
                 >
-                  <Text style={{ fontSize: '42rpx' }}>{o.icon}</Text>
+                  <MiniIcon name={o.icon} size={42} color={on ? '#FFFFFF' : o.color} stroke={3} />
                   <Text
                     style={{
-                      fontSize: '28rpx',
-                      fontWeight: 800,
+                      fontSize: '26rpx',
+                      fontWeight: 600,
                       color: on ? '#FFFFFF' : o.color
                     }}
                   >
@@ -733,8 +688,7 @@ export default function VotingDetail() {
 
           {/* 主按钮 */}
           <Button
-            disabled={!choice || submitting}
-            loading={submitting}
+            disabled={!choice}
             onClick={onSubmitVote}
             style={{
               marginTop: '24rpx',
@@ -743,30 +697,12 @@ export default function VotingDetail() {
               backgroundColor: !choice ? (isMajor ? '#F0B2B2' : '#C5CFDD') : isMajor ? COLOR.red : COLOR.blue,
               color: '#FFFFFF',
               fontSize: '30rpx',
-              fontWeight: 800,
+              fontWeight: 600,
               lineHeight: '96rpx'
             }}
           >
             {isMajor ? '刷脸确认投票' : '确认投票'}
           </Button>
-          </View>
-        </View>
-      )}
-
-      {/* 签名 Sheet（重大决议触发） */}
-      {showSignature && (
-        <View
-          className="fixed inset-0 z-50 flex items-end"
-          style={{ backgroundColor: 'rgba(15,25,45,0.45)' }}
-        >
-          <View
-            className="w-full bg-white"
-            style={{ borderTopLeftRadius: '40rpx', borderTopRightRadius: '40rpx' }}
-          >
-            <SignaturePad
-              onComplete={onSignatureComplete}
-              onCancel={() => setShowSignature(false)}
-            />
           </View>
         </View>
       )}
@@ -797,14 +733,12 @@ export default function VotingDetail() {
                 backgroundColor: lockSheet.need === 'L3' ? COLOR.redSoft : COLOR.blueSoft
               }}
             >
-              <Text
-                style={{
-                  fontSize: '56rpx',
-                  color: lockSheet.need === 'L3' ? COLOR.red : COLOR.blue
-                }}
-              >
-                🛡
-              </Text>
+              <MiniIcon
+                name="shield"
+                size={58}
+                color={lockSheet.need === 'L3' ? COLOR.red : COLOR.blue}
+                stroke={4}
+              />
             </View>
             <Text
               className="text-center"

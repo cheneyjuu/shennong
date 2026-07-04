@@ -13,14 +13,14 @@ import { useState } from 'react'
 interface TabItem {
   pagePath: string
   text: string
-  icon: string
+  icon: 'home' | 'vote' | 'chart' | 'user'
 }
 
 const TABS: TabItem[] = [
-  { pagePath: '/pages/owner/home/index', text: '首页', icon: '🏠' },
-  { pagePath: '/pages/owner/voting-list/index', text: '议事', icon: '🗳' },
-  { pagePath: '/pages/owner/disclosure/index', text: '公示', icon: '📊' },
-  { pagePath: '/pages/owner/profile/index', text: '我的', icon: '👤' }
+  { pagePath: '/pages/owner/home/index', text: '首页', icon: 'home' },
+  { pagePath: '/pages/owner/voting-list/index', text: '议事', icon: 'vote' },
+  { pagePath: '/pages/owner/disclosure/index', text: '公示', icon: 'chart' },
+  { pagePath: '/pages/owner/profile/index', text: '我的', icon: 'user' }
 ]
 
 function getCurrentTabIndex(): number {
@@ -49,6 +49,140 @@ export default function CustomTabBar() {
     if (idx === activeIndex) return
     setActive(idx)
     Taro.switchTab({ url: item.pagePath })
+  }
+
+  function renderIcon(kind: TabItem['icon'], activeIcon: boolean) {
+    const color = activeIcon ? '#1B4F9C' : '#8A93A2'
+    const fill = activeIcon ? '#EAF1FB' : 'transparent'
+    const stroke = activeIcon ? '4rpx' : '3rpx'
+
+    if (kind === 'home') {
+      return (
+        <View style={{ width: '46rpx', height: '46rpx', position: 'relative' }}>
+          <View
+            style={{
+              position: 'absolute',
+              left: '9rpx',
+              top: '7rpx',
+              width: '28rpx',
+              height: '28rpx',
+              borderLeft: `${stroke} solid ${color}`,
+              borderTop: `${stroke} solid ${color}`,
+              transform: 'rotate(45deg)',
+              borderRadius: '3rpx',
+              backgroundColor: fill
+            }}
+          />
+          <View
+            style={{
+              position: 'absolute',
+              left: '12rpx',
+              top: '20rpx',
+              width: '22rpx',
+              height: '19rpx',
+              border: `${stroke} solid ${color}`,
+              borderTop: 'none',
+              borderRadius: '2rpx',
+              backgroundColor: fill
+            }}
+          />
+        </View>
+      )
+    }
+
+    if (kind === 'vote') {
+      return (
+        <View style={{ width: '46rpx', height: '46rpx', position: 'relative' }}>
+          <View
+            style={{
+              position: 'absolute',
+              left: '9rpx',
+              top: '16rpx',
+              width: '28rpx',
+              height: '22rpx',
+              border: `${stroke} solid ${color}`,
+              borderRadius: '5rpx',
+              backgroundColor: fill
+            }}
+          />
+          <View
+            style={{
+              position: 'absolute',
+              left: '15rpx',
+              top: '8rpx',
+              width: '16rpx',
+              height: '12rpx',
+              border: `${stroke} solid ${color}`,
+              borderBottom: 'none',
+              borderRadius: '4rpx 4rpx 0 0',
+              transform: 'skew(-8deg)'
+            }}
+          />
+          <View
+            style={{
+              position: 'absolute',
+              left: '15rpx',
+              top: '23rpx',
+              width: '16rpx',
+              height: stroke,
+              backgroundColor: color,
+              borderRadius: '999rpx'
+            }}
+          />
+        </View>
+      )
+    }
+
+    if (kind === 'chart') {
+      return (
+        <View style={{ width: '46rpx', height: '46rpx', position: 'relative' }}>
+          {[14, 22, 30].map((left, i) => (
+            <View
+              key={left}
+              style={{
+                position: 'absolute',
+                left: `${left}rpx`,
+                bottom: '8rpx',
+                width: '7rpx',
+                height: `${14 + i * 7}rpx`,
+                borderRadius: '3rpx',
+                backgroundColor: i === 1 && activeIcon ? '#1B4F9C' : fill,
+                border: `${stroke} solid ${color}`
+              }}
+            />
+          ))}
+        </View>
+      )
+    }
+
+    return (
+      <View style={{ width: '46rpx', height: '46rpx', position: 'relative' }}>
+        <View
+          style={{
+            position: 'absolute',
+            left: '14rpx',
+            top: '7rpx',
+            width: '18rpx',
+            height: '18rpx',
+            borderRadius: '999rpx',
+            border: `${stroke} solid ${color}`,
+            backgroundColor: fill
+          }}
+        />
+        <View
+          style={{
+            position: 'absolute',
+            left: '9rpx',
+            top: '27rpx',
+            width: '28rpx',
+            height: '14rpx',
+            borderRadius: '18rpx 18rpx 4rpx 4rpx',
+            border: `${stroke} solid ${color}`,
+            backgroundColor: fill
+          }}
+        />
+      </View>
+    )
   }
 
   return (
@@ -92,14 +226,10 @@ export default function CustomTabBar() {
                   alignItems: 'center',
                   justifyContent: 'center',
                   width: '56rpx',
-                  height: '56rpx',
-                  borderRadius: '12rpx',
-                  backgroundColor: on ? '#EAF1FB' : 'transparent'
+                  height: '56rpx'
                 }}
               >
-                <Text style={{ fontSize: '36rpx', color: on ? '#1B4F9C' : '#8A93A2' }}>
-                  {t.icon}
-                </Text>
+                {renderIcon(t.icon, on)}
               </View>
               <Text
                 style={{

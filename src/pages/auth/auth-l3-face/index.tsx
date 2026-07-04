@@ -1,8 +1,10 @@
 import { View, Text, Button } from '@tarojs/components'
-import Taro from '@tarojs/taro'
+import Taro, { useRouter } from '@tarojs/taro'
 import { useEffect, useState } from 'react'
 import { loadFaceAuthContext, submitFaceAuth, type FaceAuthContext } from '@/lib/face-auth'
 import { loadSession, saveSession } from '@/lib/auth'
+import OwnerNavHeader from '@/components/common/OwnerNavHeader'
+import MiniIcon from '@/components/common/MiniIcon'
 
 /**
  * L3 刷脸认证页——对齐 shennong 设计稿 AuthL3Face.tsx。
@@ -11,6 +13,7 @@ import { loadSession, saveSession } from '@/lib/auth'
  * 成功后 navigateBack 回上一页；真实活体检测由微信原生核身 UI 承担。
  */
 export default function AuthL3Face() {
+  const router = useRouter()
   const [context, setContext] = useState<FaceAuthContext | null>(null)
   const [loadingContext, setLoadingContext] = useState(true)
   const [tries, setTries] = useState(0)
@@ -19,6 +22,7 @@ export default function AuthL3Face() {
   const [errorText, setErrorText] = useState('')
 
   const canStart = Boolean(context?.eligible) && !loadingContext && !verifying
+  const returnTo = router.params.return ? decodeURIComponent(String(router.params.return)) : ''
 
   useEffect(() => {
     let active = true
@@ -62,8 +66,8 @@ export default function AuthL3Face() {
             }
           })
         }
-        Taro.showToast({ title: '刷脸成功', icon: 'success' })
-        setTimeout(() => Taro.navigateBack(), 800)
+        const query = returnTo ? `&return=${encodeURIComponent(returnTo)}` : ''
+        Taro.redirectTo({ url: `/pages/auth/auth-result/index?state=success${query}` })
       } else {
         setFailed(true)
         setErrorText('刷脸核身未通过')
@@ -89,9 +93,11 @@ export default function AuthL3Face() {
   return (
     <View
       className="min-h-screen flex flex-col"
-      style={{ backgroundColor: '#0B1730', padding: '40rpx' }}
+      style={{ backgroundColor: '#0B1730' }}
     >
-      <View className="flex-1 flex flex-col items-center" style={{ paddingTop: '48rpx' }}>
+      <OwnerNavHeader title="L3 刷脸认证" light transparent />
+
+      <View className="flex-1 flex flex-col items-center" style={{ padding: '48rpx 64rpx 0' }}>
         {/* 圆形人脸框 */}
         <View
           className="relative flex items-center justify-center"
@@ -110,8 +116,7 @@ export default function AuthL3Face() {
             }`
           }}
         >
-          {/* 人脸图标占位 */}
-          <Text style={{ fontSize: '180rpx', color: 'rgba(255,255,255,0.85)' }}>👤</Text>
+          <MiniIcon name="face" size={180} color="rgba(255,255,255,0.85)" stroke={3} />
           {/* 进度环（微信原生核身进行时） */}
           {verifying && !failed && (
             <View
@@ -136,7 +141,7 @@ export default function AuthL3Face() {
             {!verifying ? (
               <>
                 <Text style={{ fontSize: '44rpx', fontWeight: 700, color: '#FFFFFF', display: 'block' }}>
-                  L3 刷脸认证
+                  开始微信刷脸核身
                 </Text>
                 <Text
                   style={{
@@ -179,7 +184,7 @@ export default function AuthL3Face() {
                 backgroundColor: 'rgba(209,67,67,0.15)'
               }}
             >
-              <Text style={{ fontSize: '60rpx' }}>⚠️</Text>
+              <MiniIcon name={remaining >= 0 ? 'alert' : 'close'} size={58} color="#D14343" stroke={4} />
             </View>
             <Text
               style={{
@@ -208,75 +213,23 @@ export default function AuthL3Face() {
           </View>
         )}
 
-        {!failed && (
-          <View style={{ width: '100%', marginTop: '56rpx' }}>
-            <View
-              style={{
-                padding: '28rpx',
-                borderRadius: '16rpx',
-                backgroundColor: 'rgba(255,255,255,0.1)',
-              }}
-            >
-              <Text style={{ fontSize: '24rpx', color: 'rgba(255,255,255,0.55)', display: 'block' }}>
-                已登记姓名
-              </Text>
-              <Text style={{ marginTop: '10rpx', fontSize: '32rpx', color: '#FFFFFF', display: 'block' }}>
-                {loadingContext ? '读取中...' : context?.maskedRealName || '--'}
-              </Text>
-              <Text
-                style={{
-                  marginTop: '26rpx',
-                  fontSize: '24rpx',
-                  color: 'rgba(255,255,255,0.55)',
-                  display: 'block'
-                }}
-              >
-                已登记身份证
-              </Text>
-              <Text style={{ marginTop: '10rpx', fontSize: '32rpx', color: '#FFFFFF', display: 'block' }}>
-                {loadingContext ? '读取中...' : context?.maskedIdCardNumber || '--'}
-              </Text>
-            </View>
-            <Text
-              style={{
-                display: 'block',
-                marginTop: '18rpx',
-                fontSize: '22rpx',
-                color: 'rgba(255,255,255,0.45)',
-                lineHeight: 1.6
-              }}
-            >
-              页面不支持手工填写或修改实名信息；如登记信息有误，请联系居委会更正后再核身。
-            </Text>
-            {errorText && !context?.eligible && (
-              <Text
-                style={{
-                  display: 'block',
-                  marginTop: '18rpx',
-                  fontSize: '24rpx',
-                  color: '#F5B04C',
-                  lineHeight: 1.6
-                }}
-              >
-                {errorText}
-              </Text>
-            )}
-            <Text
-              style={{
-                display: 'block',
-                marginTop: '18rpx',
-                fontSize: '22rpx',
-                color: 'rgba(255,255,255,0.45)',
-                lineHeight: 1.6
-              }}
-            >
-              实名信息仅用于本次微信实名刷脸核身，不由前端上传人脸图片或视频。
-            </Text>
-          </View>
+        {!failed && errorText && !context?.eligible && (
+          <Text
+            style={{
+              display: 'block',
+              marginTop: '56rpx',
+              fontSize: '24rpx',
+              color: '#F5B04C',
+              lineHeight: 1.6,
+              textAlign: 'center'
+            }}
+          >
+            {errorText}
+          </Text>
         )}
       </View>
 
-      <View style={{ paddingBottom: '40rpx' }}>
+      <View style={{ padding: '0 64rpx 56rpx' }}>
         {failed ? (
           remaining >= 0 ? (
             <Button
@@ -295,7 +248,7 @@ export default function AuthL3Face() {
             </Button>
           ) : (
             <Button
-              onClick={() => Taro.navigateBack()}
+              onClick={() => Taro.redirectTo({ url: '/pages/auth/auth-result/index?state=fail' })}
               style={{
                 height: '96rpx',
                 borderRadius: '16rpx',

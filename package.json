@@ -38,6 +38,7 @@
     "@babel/preset-env": "^7.29.7",
     "@babel/preset-react": "^7.29.7",
     "@babel/preset-typescript": "^7.29.7",
+    "@pmmmwh/react-refresh-webpack-plugin": "^0.6.2",
     "@tarojs/cli": "4.0.9",
     "@tarojs/taro-loader": "4.0.9",
     "@tarojs/webpack5-runner": "4.0.9",
@@ -46,6 +47,7 @@
     "@types/webpack-env": "^1.18.0",
     "babel-preset-taro": "4.0.9",
     "postcss": "^8.4.38",
+    "react-refresh": "^0.14.0",
     "tailwindcss": "^3.4.6",
     "typescript": "^5.5.3"
   },

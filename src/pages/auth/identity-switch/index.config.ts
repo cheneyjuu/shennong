@@ -1,1 +1,1 @@
-export default definePageConfig({ navigationBarTitleText: '身份切换' })
+export default definePageConfig({ navigationStyle: 'custom' })
