@@ -7,6 +7,7 @@ import { getSubjectProgress, type SubjectProgress } from '@/lib/voting-progress'
 import { uploadSignature } from '@/lib/attestation'
 import { SignaturePad } from '@/components/signature-pad/SignaturePad'
 import { ApiError } from '@/lib/api'
+import { MiniappRichText } from '@/components/common/MiniappRichText'
 
 /* ─── 设计稿 tokens ─── */
 const COLOR = {
@@ -170,7 +171,12 @@ export default function VotingDetail() {
     if (!choice || !activeOpid) return
     setSubmitting(true)
     try {
-      const ack = await castVote(subjectId, { opid: activeOpid, choice, signatureHash })
+      const ack = await castVote(subjectId, {
+        opid: activeOpid,
+        choice,
+        signatureHash,
+        voteChannel: 'ONLINE'
+      })
       saveVoteDraft(null)
       Taro.redirectTo({
         url: `/pages/owner/vote-receipt/index?subjectId=${subjectId}&voteId=${ack.voteId}&choice=${choice}`
@@ -549,22 +555,9 @@ export default function VotingDetail() {
           >
             议案正文
           </Text>
-          <Text
-            style={{
-              fontSize: '28rpx',
-              color: COLOR.gray,
-              lineHeight: 1.75,
-              display: 'block'
-            }}
-          >
-            本小区电梯运行已超 12 年，故障率上升、能耗超标，业委会经多次入户走访、专业机构评估，提议启用维修资金对全部 6 台电梯进行整体更新。
-            {'\n\n'}
-            一、更新方案：拆除现有电梯，更换为节能型变频电梯（含井道改造、控制系统升级）；
-            {'\n\n'}
-            二、预算与资金：合计 ¥186 万元，由维修资金账户列支；
-            {'\n\n'}
-            三、施工周期：90 个自然日，分单元错峰施工，确保每栋楼至少 1 部电梯可用。
-          </Text>
+          <View style={{ fontSize: '28rpx', color: COLOR.gray, lineHeight: 1.75 }}>
+            <MiniappRichText html={subject.content} />
+          </View>
         </View>
 
         {/* 6. 附件 */}

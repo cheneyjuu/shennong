@@ -17,6 +17,7 @@ export interface UserInfo {
   identity_type: 'SYS_USER' | 'C_USER'
   active_identity_id: number
   tenant_id: number | null
+  dept_type: number | null
   auth_level: number
   role_key: string | null
   permissions: string[]
@@ -29,7 +30,7 @@ export interface Session {
 }
 
 // ---- 可分配角色白名单（与后端 BuildingAssignmentQueryService.ASSIGNABLE_ROLES 一致） ----
-const WORKER_ROLE_KEYS = new Set(['GRID_OPERATOR', 'VOLUNTEER', 'OWNER_REPRESENTATIVE'])
+const WORKER_ROLE_KEYS = new Set(['GRID_MEMBER', 'GRID_OPERATOR', 'VOLUNTEER', 'OWNER_REPRESENTATIVE'])
 
 // 管理类（在小程序里走业主端只读模式 + 可切身份） ----
 const ADMIN_ROLE_KEYS = new Set([

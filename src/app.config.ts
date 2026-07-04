@@ -17,6 +17,8 @@ export default defineAppConfig({
     'pages/owner/voting-detail/index',
     'pages/owner/vote-receipt/index',
     'pages/owner/property-list/index',
+    'pages/owner/repair-list/index',
+    'pages/owner/repair-submit/index',
     'pages/auth/auth-l2/index',
     'pages/auth/auth-l3-face/index',
     'pages/auth/identity-switch/index',
@@ -24,6 +26,7 @@ export default defineAppConfig({
     'pages/worker/building-list/index',
     'pages/worker/building-detail/index',
     'pages/worker/reminder-list/index',
+    'pages/worker/repair-list/index',
     'pages/worker/profile/index'
   ],
   window: {

@@ -12,6 +12,16 @@ export interface WorkerRoleView {
 }
 
 const ROLE_VIEW: Record<string, WorkerRoleView> = {
+  GRID_MEMBER: {
+    label: '网格员',
+    badge: 'GRID_MEMBER',
+    org: '和平街道办 · 网格化服务中心',
+    side: '政务端 · G',
+    color: '#1B4F9C',
+    colorDark: '#143C78',
+    soft: '#EAF1FA',
+    initial: '网'
+  },
   GRID_OPERATOR: {
     label: '网格员',
     badge: 'GRID_OPERATOR',

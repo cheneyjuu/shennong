@@ -24,6 +24,8 @@ const STATUS_EMPTY_LABEL: Record<SubjectStatus, string> = {
   CLOSED: '已截止',
   SETTLED: '已结算',
   DRAFT: '草稿',
+  PENDING_COMMITTEE: '居委会初审中',
+  PENDING_STREET: '街道办终审中',
   CANCELLED: '已撤回'
 }
 

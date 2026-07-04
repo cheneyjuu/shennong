@@ -1,78 +1,89 @@
 import { View, Text, Button } from '@tarojs/components'
 import Taro from '@tarojs/taro'
 import { useEffect, useState } from 'react'
-import { submitFaceAuth } from '@/lib/face-auth'
-
-const ACTIONS = ['请眨眨眼', '请张张嘴', '请缓慢摇头']
+import { loadFaceAuthContext, submitFaceAuth, type FaceAuthContext } from '@/lib/face-auth'
+import { loadSession, saveSession } from '@/lib/auth'
 
 /**
  * L3 刷脸认证页——对齐 shennong 设计稿 AuthL3Face.tsx。
  *
  * 布局：
- * 1. 深色背景 #0B1730（独立于其他页的浅色背景）
- * 2. 圆形人脸框（230×230，渐变蓝底）+ 进度环（活体动作完成后显示）
- * 3. 步骤指示文字 + 3 个动作进度点
- * 4. 失败态：红色警告 + 剩余次数 + 重试按钮
- * 5. 成功后 navigateBack 回上一页
- *
- * MVP 走 mock（lib/face-auth USE_MOCK=true）：1.2s 自动通过，跳过真实活体检测。
+ * 成功后 navigateBack 回上一页；真实活体检测由微信原生核身 UI 承担。
  */
 export default function AuthL3Face() {
-  const [step, setStep] = useState(0) // 0..2 actions, 3+ = scanning
-  const [progress, setProgress] = useState(0)
+  const [context, setContext] = useState<FaceAuthContext | null>(null)
+  const [loadingContext, setLoadingContext] = useState(true)
   const [tries, setTries] = useState(0)
   const [failed, setFailed] = useState(false)
   const [verifying, setVerifying] = useState(false)
+  const [errorText, setErrorText] = useState('')
 
-  // 自动推进活体动作演示（每动作 1.3s）
+  const canStart = Boolean(context?.eligible) && !loadingContext && !verifying
+
   useEffect(() => {
-    if (failed) return
-    if (step < ACTIONS.length) {
-      const t = setTimeout(() => setStep((s) => s + 1), 1300)
-      return () => clearTimeout(t)
+    let active = true
+    async function loadContext() {
+      setLoadingContext(true)
+      try {
+        const result = await loadFaceAuthContext()
+        if (active) {
+          setContext(result)
+          setErrorText(result.eligible ? '' : result.reason || '当前登记身份暂不满足微信实名刷脸条件')
+        }
+      } catch (e) {
+        if (active) {
+          setErrorText(e instanceof Error ? e.message : '读取实名登记信息失败')
+        }
+      } finally {
+        if (active) setLoadingContext(false)
+      }
     }
-    // 进入扫描阶段，调后端 mock
-    if (!verifying) {
-      setVerifying(true)
-      const iv = setInterval(() => {
-        setProgress((p) => {
-          if (p >= 100) {
-            clearInterval(iv)
-            // 完成 → 调后端
-            void finish()
-            return 100
-          }
-          return p + 8
-        })
-      }, 80)
-      return () => clearInterval(iv)
+    loadContext()
+    return () => {
+      active = false
     }
-  }, [step, failed])
+  }, [])
 
-  async function finish() {
+  async function startVerification() {
+    if (!canStart || !context) return
+    setFailed(false)
+    setErrorText('')
+    setVerifying(true)
     try {
-      const result = await submitFaceAuth({ imageBase64: 'mock-base64' })
+      const result = await submitFaceAuth(context)
       if (result.verified) {
+        const session = loadSession()
+        if (session) {
+          saveSession({
+            ...session,
+            user: {
+              ...session.user,
+              auth_level: Math.max(session.user.auth_level, result.newAuthLevel)
+            }
+          })
+        }
         Taro.showToast({ title: '刷脸成功', icon: 'success' })
         setTimeout(() => Taro.navigateBack(), 800)
       } else {
         setFailed(true)
+        setErrorText('刷脸核身未通过')
       }
     } catch (e) {
       setFailed(true)
+      setErrorText(e instanceof Error ? e.message : '刷脸核身失败，请重试')
+    } finally {
+      setVerifying(false)
     }
   }
 
   function retry() {
     setTries((t) => t + 1)
     setFailed(false)
-    setStep(0)
-    setProgress(0)
+    setErrorText('')
     setVerifying(false)
   }
 
   const remaining = 3 - tries - 1
-  const scanning = step >= ACTIONS.length
   const successColor = '#2E9E5B'
 
   return (
@@ -93,7 +104,7 @@ export default function AuthL3Face() {
             border: `6rpx solid ${
               failed
                 ? '#D14343'
-                : scanning && progress >= 100
+                : verifying
                 ? successColor
                 : 'rgba(255,255,255,0.25)'
             }`
@@ -101,8 +112,8 @@ export default function AuthL3Face() {
         >
           {/* 人脸图标占位 */}
           <Text style={{ fontSize: '180rpx', color: 'rgba(255,255,255,0.85)' }}>👤</Text>
-          {/* 进度环（扫描时） */}
-          {scanning && !failed && (
+          {/* 进度环（微信原生核身进行时） */}
+          {verifying && !failed && (
             <View
               className="absolute"
               style={{
@@ -111,7 +122,7 @@ export default function AuthL3Face() {
                 right: '-6rpx',
                 bottom: '-6rpx',
                 borderRadius: '999rpx',
-                background: `conic-gradient(${successColor} ${progress * 3.6}deg, transparent 0)`,
+                background: `conic-gradient(${successColor} 300deg, transparent 0)`,
                 mask: 'radial-gradient(transparent 70%, black 72%)',
                 WebkitMask: 'radial-gradient(transparent 70%, black 72%)'
               }}
@@ -122,10 +133,10 @@ export default function AuthL3Face() {
         {/* 步骤文字 */}
         {!failed ? (
           <View style={{ marginTop: '80rpx', textAlign: 'center' }}>
-            {!scanning ? (
+            {!verifying ? (
               <>
                 <Text style={{ fontSize: '44rpx', fontWeight: 700, color: '#FFFFFF', display: 'block' }}>
-                  {ACTIONS[step]}
+                  L3 刷脸认证
                 </Text>
                 <Text
                   style={{
@@ -135,13 +146,13 @@ export default function AuthL3Face() {
                     display: 'block'
                   }}
                 >
-                  请将面部置于圆框内，光线充足
+                  将使用已登记实名信息调用微信原生刷脸核身
                 </Text>
               </>
             ) : (
               <>
                 <Text style={{ fontSize: '44rpx', fontWeight: 700, color: '#FFFFFF', display: 'block' }}>
-                  核验中 {progress}%
+                  核验中
                 </Text>
                 <Text
                   style={{
@@ -151,7 +162,7 @@ export default function AuthL3Face() {
                     display: 'block'
                   }}
                 >
-                  正在与公安人脸库比对，请勿移动
+                  请按微信刷脸页面提示完成动作
                 </Text>
               </>
             )}
@@ -191,55 +202,83 @@ export default function AuthL3Face() {
               }}
             >
               {remaining >= 0
-                ? `未检测到有效活体动作，请在光线充足处重试。剩余 ${remaining + 1} 次机会。`
+                ? `${errorText || '未检测到有效活体动作，请在光线充足处重试。'} 剩余 ${remaining + 1} 次机会。`
                 : '已连续失败 3 次，请稍后再试或联系业委会人工核验。'}
             </Text>
           </View>
         )}
 
-        {/* 动作进度点 */}
-        {!failed && !scanning && (
-          <View className="flex" style={{ gap: '24rpx', marginTop: '56rpx' }}>
-            {ACTIONS.map((_, i) => (
-              <View
-                key={i}
-                className="flex items-center justify-center"
+        {!failed && (
+          <View style={{ width: '100%', marginTop: '56rpx' }}>
+            <View
+              style={{
+                padding: '28rpx',
+                borderRadius: '16rpx',
+                backgroundColor: 'rgba(255,255,255,0.1)',
+              }}
+            >
+              <Text style={{ fontSize: '24rpx', color: 'rgba(255,255,255,0.55)', display: 'block' }}>
+                已登记姓名
+              </Text>
+              <Text style={{ marginTop: '10rpx', fontSize: '32rpx', color: '#FFFFFF', display: 'block' }}>
+                {loadingContext ? '读取中...' : context?.maskedRealName || '--'}
+              </Text>
+              <Text
                 style={{
-                  width: '60rpx',
-                  height: '60rpx',
-                  borderRadius: '999rpx',
-                  backgroundColor: i < step ? successColor : 'rgba(255,255,255,0.12)'
+                  marginTop: '26rpx',
+                  fontSize: '24rpx',
+                  color: 'rgba(255,255,255,0.55)',
+                  display: 'block'
                 }}
               >
-                {i < step ? (
-                  <Text style={{ color: '#FFFFFF', fontSize: '28rpx', fontWeight: 700 }}>✓</Text>
-                ) : (
-                  <Text style={{ color: 'rgba(255,255,255,0.7)', fontSize: '26rpx' }}>{i + 1}</Text>
-                )}
-              </View>
-            ))}
+                已登记身份证
+              </Text>
+              <Text style={{ marginTop: '10rpx', fontSize: '32rpx', color: '#FFFFFF', display: 'block' }}>
+                {loadingContext ? '读取中...' : context?.maskedIdCardNumber || '--'}
+              </Text>
+            </View>
+            <Text
+              style={{
+                display: 'block',
+                marginTop: '18rpx',
+                fontSize: '22rpx',
+                color: 'rgba(255,255,255,0.45)',
+                lineHeight: 1.6
+              }}
+            >
+              页面不支持手工填写或修改实名信息；如登记信息有误，请联系居委会更正后再核身。
+            </Text>
+            {errorText && !context?.eligible && (
+              <Text
+                style={{
+                  display: 'block',
+                  marginTop: '18rpx',
+                  fontSize: '24rpx',
+                  color: '#F5B04C',
+                  lineHeight: 1.6
+                }}
+              >
+                {errorText}
+              </Text>
+            )}
+            <Text
+              style={{
+                display: 'block',
+                marginTop: '18rpx',
+                fontSize: '22rpx',
+                color: 'rgba(255,255,255,0.45)',
+                lineHeight: 1.6
+              }}
+            >
+              实名信息仅用于本次微信实名刷脸核身，不由前端上传人脸图片或视频。
+            </Text>
           </View>
-        )}
-
-        {/* 演示提示（仅 mock 阶段） */}
-        {!failed && !scanning && (
-          <Text
-            style={{
-              marginTop: '80rpx',
-              fontSize: '24rpx',
-              color: 'rgba(255,255,255,0.4)'
-            }}
-            onClick={() => setFailed(true)}
-          >
-            （演示：模拟一次活体检测失败）
-          </Text>
         )}
       </View>
 
-      {/* 失败重试按钮 */}
-      {failed && (
-        <View style={{ paddingBottom: '40rpx' }}>
-          {remaining >= 0 ? (
+      <View style={{ paddingBottom: '40rpx' }}>
+        {failed ? (
+          remaining >= 0 ? (
             <Button
               onClick={retry}
               style={{
@@ -269,9 +308,31 @@ export default function AuthL3Face() {
             >
               返回
             </Button>
-          )}
-        </View>
-      )}
+          )
+        ) : (
+          <Button
+            disabled={!canStart}
+            onClick={startVerification}
+            style={{
+              height: '96rpx',
+              borderRadius: '16rpx',
+              backgroundColor: canStart ? '#2E9E5B' : 'rgba(255,255,255,0.2)',
+              color: '#FFFFFF',
+              fontSize: '30rpx',
+              fontWeight: 600,
+              lineHeight: '96rpx'
+            }}
+          >
+            {verifying
+              ? '正在核身...'
+              : loadingContext
+              ? '正在读取登记信息...'
+              : context?.eligible
+              ? '开始微信刷脸认证'
+              : '暂不能发起刷脸'}
+          </Button>
+        )}
+      </View>
     </View>
   )
 }

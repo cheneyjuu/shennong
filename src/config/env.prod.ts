@@ -6,7 +6,7 @@ import type { EnvConfig } from './env'
 const prod: EnvConfig = {
   API_BASE_URL: 'https://api.pangu.example.com/pangu/api/v1',
   USE_MOCK: false,
-  FACE_AUTH_PROVIDER: 'tencent'
+  FACE_AUTH_PROVIDER: 'wechat'
 }
 
 export default prod

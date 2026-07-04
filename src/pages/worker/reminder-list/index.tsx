@@ -14,8 +14,8 @@ const CHANNEL_LABEL: Record<ReminderChannel, string> = {
 /**
  * 催票任务详情——列出某议题在我责任田内的未投业主，可标记「已通知」。
  *
- * 后端催票模块未做，本期 markNotified 走 mock（300ms 延迟模拟）+ 前端 state 更新。
- * 后端 PR-E 上线后切真实。
+ * USE_REMINDER_MOCK=true 时 markNotified 走 300ms 延迟模拟并更新前端 state；
+ * USE_REMINDER_MOCK=false 时写入 pangu 后端逐户通知记录。
  */
 export default function ReminderList() {
   const router = useRouter()
@@ -117,9 +117,9 @@ export default function ReminderList() {
         )}
       </SectionCard>
 
-      <View className="mx-4 my-3 px-4 py-3 bg-warning-bg rounded-card">
-        <Text className="block text-xs text-warning">
-          ※ 催票模块后端 PR-E 未完成，本期标记仅前端记录，不真写库。
+      <View className="mx-4 my-3 px-4 py-3 bg-primary-bg rounded-card">
+        <Text className="block text-xs text-primary">
+          ※ 当前开发配置默认走后端真实催票接口；短信发送由后端 MOCK provider 回写。
         </Text>
       </View>
     </View>

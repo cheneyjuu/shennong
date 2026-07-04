@@ -4,6 +4,7 @@ import { useState } from 'react'
 import useStore from '@/lib/store'
 import { listMyBuildings, type MyBuilding } from '@/lib/owner'
 import { listReminderTasks, type ReminderTask } from '@/lib/reminder'
+import { isRepairClosed, pageRepairWorkOrders } from '@/lib/repair'
 import { WorkerTabBar } from '@/components/worker/WorkerTabBar'
 import { clampPct, getWorkerRoleView } from '@/lib/worker-role'
 
@@ -23,14 +24,22 @@ export default function Workbench() {
   const role = getWorkerRoleView(user)
   const [buildings, setBuildings] = useState<MyBuilding[]>([])
   const [tasks, setTasks] = useState<ReminderTask[]>([])
+  const [repairPending, setRepairPending] = useState(0)
   const [loading, setLoading] = useState(true)
 
   useDidShow(async () => {
     setLoading(true)
     try {
-      const [bs, ts] = await Promise.all([listMyBuildings(), listReminderTasks()])
+      const [bs, ts, repairPage] = await Promise.all([
+        listMyBuildings(),
+        listReminderTasks(),
+        pageRepairWorkOrders({ page: 1, size: 50 })
+      ])
       setBuildings(bs)
       setTasks(ts)
+      setRepairPending(
+        repairPage.items.filter((item) => !isRepairClosed(item.status) && item.status !== 'EVALUATED').length
+      )
     } catch (e) {
       Taro.showToast({ title: e instanceof Error ? e.message : '加载失败', icon: 'none' })
     } finally {
@@ -128,11 +137,12 @@ export default function Workbench() {
           <View className="flex" style={{ gap: '20rpx' }}>
             {[
               { icon: '☑', value: pendingVotes, label: '催票任务', tint: '#E8893D', bg: '#FCEFE3' },
-              { icon: '⛏', value: 3, label: '未处理工单', tint: role.color, bg: role.soft },
+              { icon: '⛏', value: repairPending, label: '未处理工单', tint: role.color, bg: role.soft, onClick: () => Taro.navigateTo({ url: '/pages/worker/repair-list/index' }) },
               { icon: '⌖', value: buildings.length, label: '待巡查楼栋', tint: '#2E9E5B', bg: '#E8F5EE' }
             ].map((item) => (
               <View
                 key={item.label}
+                onClick={item.onClick}
                 className="flex-1 bg-white"
                 style={{ padding: '24rpx', borderRadius: '28rpx', border: '1rpx solid rgba(0,0,0,0.05)' }}
               >

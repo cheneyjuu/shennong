@@ -12,20 +12,24 @@
 import { apiGet, apiPost } from './api'
 
 export type SubjectType = 'GENERAL' | 'MAJOR' | 'ELECTION'
-export type SubjectStatus = 'DRAFT' | 'PUBLISHED' | 'VOTING' | 'CLOSED' | 'SETTLED' | 'CANCELLED'
+export type SubjectStatus = 'DRAFT' | 'PENDING_COMMITTEE' | 'PENDING_STREET' | 'PUBLISHED' | 'VOTING' | 'CLOSED' | 'SETTLED' | 'CANCELLED'
 export type VotingScope = 'COMMUNITY' | 'BUILDING' | 'UNIT'
 export type VoteChoice = 'SUPPORT' | 'AGAINST' | 'ABSTAIN'
+export type VoteChannel = 'ONLINE' | 'PAPER' | 'OFFLINE_PROXY'
 
 /** 业主可见议题（OwnerSubjectResponse）。 */
 export interface OwnerSubject {
   subjectId: number
   title: string
+  content?: string | null
   subjectType: SubjectType
   status: SubjectStatus
   scope: VotingScope
   scopeReferenceId: number | null
   voteStartAt: string | null
   voteEndAt: string | null
+  clockSuspendedAt: string | null
+  clockSuspendedBySubjectId: number | null
   partyRatioFloor: number | null
   /** 业主侧已投状态——后端 PR-C 落地后切真实，目前 USE_MOCK 时前端 stub */
   voted?: boolean
@@ -54,6 +58,8 @@ export interface CastVoteRequest {
   choice: VoteChoice
   /** 重大决议必传：签名图哈希（前端 sha256） */
   signatureHash?: string | null
+  /** 投票写入通道；C 端正常投票固定为 ONLINE */
+  voteChannel?: VoteChannel | null
 }
 
 export function listOwnerSubjects(params: { status?: SubjectStatus; size?: number } = {}): Promise<OwnerSubject[]> {

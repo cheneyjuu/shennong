@@ -27,6 +27,9 @@ export interface SubjectProgress {
   quorumSatisfied: boolean
   settled: boolean
   passed: boolean
+  /** 立项时冻结的分母快照；存量或非选举议题可能为空。 */
+  denominatorSnapshotId: number | null
+  denominatorMerkleRoot: string | null
 }
 
 export function getSubjectProgress(subjectId: number): Promise<SubjectProgress> {

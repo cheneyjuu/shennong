@@ -6,7 +6,7 @@
  *   2. process.env.NODE_ENV === 'production' && TARO_APP_ENV !== 'dev' → 生产环境
  *   3. 其他全部走开发环境（安全默认——避免误打 prod 域名）
  *
- * USE_MOCK 控制 lib/* 是否走 mock 数据（开发期为 true，待后端就绪再切 false）。
+ * USE_MOCK 控制 lib/* 的通用 mock 数据；单模块可用更细粒度开关覆盖。
  */
 import devEnv from './env.dev'
 import prodEnv from './env.prod'
@@ -14,7 +14,8 @@ import prodEnv from './env.prod'
 export interface EnvConfig {
   API_BASE_URL: string
   USE_MOCK: boolean
-  FACE_AUTH_PROVIDER: 'mock' | 'tencent' | 'aliyun'
+  USE_REMINDER_MOCK?: boolean
+  FACE_AUTH_PROVIDER: 'mock' | 'wechat' | 'tencent' | 'aliyun'
 }
 
 const explicitEnv = process.env.TARO_APP_ENV

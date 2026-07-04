@@ -1,6 +1,8 @@
 import { View, Text, ScrollView, Button } from '@tarojs/components'
-import Taro from '@tarojs/taro'
+import Taro, { useDidShow } from '@tarojs/taro'
+import { useState } from 'react'
 import useStore from '@/lib/store'
+import { listMyRepairs } from '@/lib/repair'
 
 const AUTH_LEVEL_META: Record<number, { color: string; bg: string; label: string }> = {
   3: { color: '#1B4F9C', bg: '#EAF1FB', label: 'L3 刷脸' },
@@ -27,7 +29,16 @@ export default function OwnerProfile() {
   const authMeta = AUTH_LEVEL_META[authLevel] ?? AUTH_LEVEL_META[1]
   const propertyCount = 2 // mock 一户多房演示
   const unreadCount = 2 // mock 公告未读
-  const repairCount = 1 // mock 待处理报修
+  const [repairCount, setRepairCount] = useState(0)
+
+  useDidShow(async () => {
+    try {
+      const repairs = await listMyRepairs()
+      setRepairCount(repairs.length)
+    } catch {
+      setRepairCount(0)
+    }
+  })
 
   function logout() {
     Taro.showModal({
@@ -56,7 +67,7 @@ export default function OwnerProfile() {
           onClick: () => Taro.navigateTo({ url: '/pages/owner/property-list/index' })
         },
         { icon: '📋', label: '我的投票历史', onClick: () => toast('投票历史') },
-        { icon: '🔧', label: '我的报修单', badge: repairCount, onClick: () => toast('报修单') }
+        { icon: '🔧', label: '我的报修单', badge: repairCount, onClick: () => Taro.navigateTo({ url: '/pages/owner/repair-list/index' }) }
       ]
     },
     {
@@ -137,7 +148,7 @@ export default function OwnerProfile() {
           {[
             { n: '12', l: '累计投票' },
             { n: String(propertyCount), l: '名下房产' },
-            { n: '3', l: '报修记录' }
+            { n: String(repairCount), l: '报修记录' }
           ].map((x, i) => (
             <View
               key={x.l}

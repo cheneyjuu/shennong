@@ -4,6 +4,7 @@ import { useState } from 'react'
 import useStore from '@/lib/store'
 import { listOwnerSubjects, type OwnerSubject } from '@/lib/owner-voting'
 import { listMyProperties, type OwnerProperty } from '@/lib/owner-properties'
+import { isRepairClosed, listMyRepairs } from '@/lib/repair'
 
 /* ─── 议题类型 token（对齐设计稿 topicTypeMeta） ─── */
 const TYPE_META = {
@@ -33,8 +34,7 @@ function fmtDeadline(iso: string | null): string {
  * 5. 正在进行的议题（横滑卡片）
  * 6. 我的小区动态（timeline）
  *
- * 公告/报修/动态在后端未做，本期 mock 数据呈现 UI（按设计稿全量），
- * 但点击入口暂不跳页（toast 提示「敬请期待」）。
+ * 公告/动态仍按设计稿展示占位数据；报修入口已接入后端真实工单。
  */
 export default function OwnerHome() {
   const user = useStore((s) => s.user)
@@ -42,16 +42,21 @@ export default function OwnerHome() {
   const activeOpid = useStore((s) => s.activeOpid)
   const [subjects, setSubjects] = useState<OwnerSubject[]>([])
   const [properties, setProperties] = useState<OwnerProperty[]>([])
+  const [repairPendingCount, setRepairPendingCount] = useState(0)
   const [loading, setLoading] = useState(true)
 
   async function reload() {
     try {
-      const [subs, props] = await Promise.all([
+      const [subs, props, repairs] = await Promise.all([
         listOwnerSubjects({ status: 'VOTING', size: 5 }),
-        listMyProperties()
+        listMyProperties(),
+        listMyRepairs()
       ])
       setSubjects(subs)
       setProperties(props)
+      setRepairPendingCount(
+        repairs.filter((item) => !isRepairClosed(item.status) && item.status !== 'EVALUATED').length
+      )
       if (activeOpid == null && props.length > 0) {
         setActiveOpid(props[0].opid)
       }
@@ -74,7 +79,6 @@ export default function OwnerHome() {
   const activeProperty = properties.find((p) => p.opid === activeOpid) ?? properties[0]
   const authLevel = user?.auth_level ?? 1
   const unreadCount = 2 // mock：公告未读数（后端无公告模块）
-  const pendingRepair = 1 // mock：待处理报修
 
   return (
     <ScrollView
@@ -146,7 +150,7 @@ export default function OwnerHome() {
           {[
             { label: '待投议题', num: subjects.length, color: '#1B4F9C', onClick: () => Taro.switchTab({ url: '/pages/owner/voting-list/index' }) },
             { label: '未读公告', num: unreadCount, color: '#0E9DA8', onClick: () => Taro.showToast({ title: '公告中心敬请期待', icon: 'none' }) },
-            { label: '待处理报修', num: pendingRepair, color: '#E08A1E', onClick: () => Taro.showToast({ title: '报修系统敬请期待', icon: 'none' }) }
+            { label: '待处理报修', num: repairPendingCount, color: '#E08A1E', onClick: () => Taro.navigateTo({ url: '/pages/owner/repair-list/index' }) }
           ].map((t, i) => (
             <View
               key={t.label}
