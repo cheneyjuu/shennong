@@ -3,9 +3,8 @@ import type { EnvConfig } from './env'
 /**
  * 开发环境配置。
  *
- * - API_BASE_URL：用 127.0.0.1 而非 localhost——微信开发者工具对 localhost
- *   主机名的解析在某些版本里有 bug，127.0.0.1 是更稳的写法。
- *   真机预览必须改为 ngrok 公网 HTTPS 地址（参考 README）。
+ * - API_BASE_URL：真机调试不能使用 127.0.0.1；这里使用当前 Mac 在局域网内的
+ *   Wi-Fi 地址，手机需与 Mac 连接同一网络。
  * - 开发者工具必须勾选「项目设置 → 本地设置」：
  *     ✅ 不校验合法域名、web-view（业务域名）、TLS 版本以及 HTTPS 证书
  * - USE_MOCK=true：未完成真实接入的通用模块继续走前端 stub。
@@ -14,7 +13,7 @@ import type { EnvConfig } from './env'
  * - FACE_AUTH_PROVIDER=wechat：L3 刷脸默认走微信原生核身能力，不再走前端 mock。
  */
 const dev: EnvConfig = {
-  API_BASE_URL: 'http://127.0.0.1:8080/pangu/api/v1',
+  API_BASE_URL: 'http://192.168.50.107:8080/pangu/api/v1',
   USE_MOCK: true,
   USE_REMINDER_MOCK: false,
   FACE_AUTH_PROVIDER: 'wechat'

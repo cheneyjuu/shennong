@@ -11,7 +11,7 @@ import {
   type RepairWorkOrder
 } from '@/lib/repair'
 import { MiniappRichText } from '@/components/common/MiniappRichText'
-import OwnerNavHeader from '@/components/common/OwnerNavHeader'
+import MockStatusBar from '@/components/common/MockStatusBar'
 import MiniIcon from '@/components/common/MiniIcon'
 
 const STEPS = ['接报', '处理中', '已完成', '已评价']
@@ -122,23 +122,21 @@ export default function OwnerRepairList() {
 
   return (
     <View className="min-h-screen flex flex-col" style={{ backgroundColor: '#F4F6FA' }}>
-      <OwnerNavHeader
-        title="我的报修单"
-        right={
-          <Text
-            onClick={() => Taro.navigateTo({ url: '/pages/owner/repair-submit/index' })}
-            style={{ color: '#1B4F9C', fontSize: '28rpx', fontWeight: 600 }}
-          >
-            发起
-          </Text>
-        }
-      />
+      <View className="bg-white" style={{ position: 'sticky', top: 0, zIndex: 10 }}>
+        <MockStatusBar />
+        <View
+          className="text-center"
+          style={{ padding: '0 0 16rpx', fontSize: '34rpx', fontWeight: 600, color: '#1A2230' }}
+        >
+          <Text>报修服务</Text>
+        </View>
+      </View>
       <ScrollView scrollY className="flex-1" style={{ minHeight: 0 }}>
         <View
           style={{
             width: '100%',
             boxSizing: 'border-box',
-            padding: '24rpx 32rpx calc(184rpx + env(safe-area-inset-bottom))'
+            padding: '24rpx 32rpx calc(220rpx + env(safe-area-inset-bottom))'
           }}
         >
           <Text style={{ display: 'block', fontSize: '24rpx', color: '#5A6677', margin: '0 8rpx 24rpx' }}>
@@ -263,37 +261,25 @@ export default function OwnerRepairList() {
         </View>
       </ScrollView>
       <View
+        onClick={() => Taro.navigateTo({ url: '/pages/owner/repair-submit/index' })}
         style={{
           position: 'fixed',
-          left: 0,
-          right: 0,
-          bottom: 0,
-          padding: '32rpx 32rpx calc(56rpx + env(safe-area-inset-bottom))',
-          backgroundColor: '#FFFFFF',
-          borderTop: '1rpx solid #ECEEF2',
-          boxShadow: '0 -16rpx 48rpx -32rpx rgba(0,0,0,0.24)'
+          right: '32rpx',
+          bottom: 'calc(160rpx + env(safe-area-inset-bottom))',
+          height: '92rpx',
+          padding: '0 36rpx',
+          borderRadius: '999rpx',
+          backgroundColor: '#1B4F9C',
+          boxShadow: '0 16rpx 40rpx -12rpx rgba(27,79,156,0.55)',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          gap: '12rpx',
+          zIndex: 20
         }}
       >
-        <Button
-          onClick={() => Taro.navigateTo({ url: '/pages/owner/repair-submit/index' })}
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            height: '96rpx',
-            borderRadius: '16rpx',
-            backgroundColor: '#1B4F9C',
-            color: '#FFFFFF',
-            fontSize: '30rpx',
-            fontWeight: 600,
-            lineHeight: 'normal'
-          }}
-        >
-          <View className="flex items-center justify-center" style={{ gap: '8rpx' }}>
-            <MiniIcon name="plus" size={30} color="#FFFFFF" stroke={3} />
-            <Text style={{ color: '#FFFFFF', fontSize: '30rpx', fontWeight: 600 }}>发起新报修</Text>
-          </View>
-        </Button>
+        <MiniIcon name="plus" size={34} color="#FFFFFF" stroke={3} />
+        <Text style={{ color: '#FFFFFF', fontSize: '30rpx', fontWeight: 600 }}>发起报修</Text>
       </View>
     </View>
   )

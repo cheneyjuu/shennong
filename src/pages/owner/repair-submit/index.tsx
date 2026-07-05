@@ -123,7 +123,7 @@ export default function OwnerRepairSubmit() {
         </View>
         <View style={{ padding: '0 56rpx 80rpx' }}>
           <Button
-            onClick={() => Taro.redirectTo({ url: '/pages/owner/repair-list/index' })}
+            onClick={() => Taro.switchTab({ url: '/pages/owner/repair-list/index' })}
             style={{
               height: '96rpx',
               borderRadius: '16rpx',

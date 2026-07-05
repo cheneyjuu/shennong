@@ -162,7 +162,7 @@ export default function OwnerHome() {
           {([
             { label: '待投议题', icon: 'vote', num: subjects.length, color: '#1B4F9C', onClick: () => Taro.switchTab({ url: '/pages/owner/voting-list/index' }) },
             { label: '未读公告', icon: 'megaphone', num: unreadCount, color: '#0E9DA8', onClick: () => Taro.navigateTo({ url: '/pages/owner/messages/index' }) },
-            { label: '待处理报修', icon: 'wrench', num: repairPendingCount, color: '#E08A1E', onClick: () => Taro.navigateTo({ url: '/pages/owner/repair-list/index' }) }
+            { label: '待处理报修', icon: 'wrench', num: repairPendingCount, color: '#E08A1E', onClick: () => Taro.switchTab({ url: '/pages/owner/repair-list/index' }) }
           ] as { label: string; icon: MiniIconName; num: number; color: string; onClick: () => void }[]).map((t, i) => (
             <View
               key={t.label}

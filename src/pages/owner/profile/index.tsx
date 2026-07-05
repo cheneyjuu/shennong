@@ -58,7 +58,7 @@ export default function OwnerProfile() {
           onClick: () => Taro.navigateTo({ url: '/pages/owner/my-properties/index' })
         },
         { icon: 'file', label: '我的投票历史', onClick: () => Taro.navigateTo({ url: '/pages/owner/vote-history/index' }) },
-        { icon: 'wrench', label: '我的报修单', badge: repairCount, onClick: () => Taro.navigateTo({ url: '/pages/owner/repair-list/index' }) }
+        { icon: 'wrench', label: '我的报修单', badge: repairCount, onClick: () => Taro.switchTab({ url: '/pages/owner/repair-list/index' }) }
       ]
     },
     {

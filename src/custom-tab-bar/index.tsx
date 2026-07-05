@@ -13,13 +13,13 @@ import { useState } from 'react'
 interface TabItem {
   pagePath: string
   text: string
-  icon: 'home' | 'vote' | 'chart' | 'user'
+  icon: 'home' | 'vote' | 'wrench' | 'user'
 }
 
 const TABS: TabItem[] = [
   { pagePath: '/pages/owner/home/index', text: '首页', icon: 'home' },
-  { pagePath: '/pages/owner/voting-list/index', text: '议事', icon: 'vote' },
-  { pagePath: '/pages/owner/disclosure/index', text: '公示', icon: 'chart' },
+  { pagePath: '/pages/owner/voting-list/index', text: '投票', icon: 'vote' },
+  { pagePath: '/pages/owner/repair-list/index', text: '维修', icon: 'wrench' },
   { pagePath: '/pages/owner/profile/index', text: '我的', icon: 'user' }
 ]
 
@@ -133,24 +133,47 @@ export default function CustomTabBar() {
       )
     }
 
-    if (kind === 'chart') {
+    if (kind === 'wrench') {
       return (
         <View style={{ width: '46rpx', height: '46rpx', position: 'relative' }}>
-          {[14, 22, 30].map((left, i) => (
-            <View
-              key={left}
-              style={{
-                position: 'absolute',
-                left: `${left}rpx`,
-                bottom: '8rpx',
-                width: '7rpx',
-                height: `${14 + i * 7}rpx`,
-                borderRadius: '3rpx',
-                backgroundColor: i === 1 && activeIcon ? '#1B4F9C' : fill,
-                border: `${stroke} solid ${color}`
-              }}
-            />
-          ))}
+          <View
+            style={{
+              position: 'absolute',
+              left: '12rpx',
+              top: '24rpx',
+              width: '25rpx',
+              height: stroke,
+              borderRadius: '999rpx',
+              backgroundColor: color,
+              transform: 'rotate(-42deg)'
+            }}
+          />
+          <View
+            style={{
+              position: 'absolute',
+              left: '7rpx',
+              top: '25rpx',
+              width: '12rpx',
+              height: '12rpx',
+              border: `${stroke} solid ${color}`,
+              borderRadius: '3rpx',
+              backgroundColor: fill,
+              transform: 'rotate(45deg)'
+            }}
+          />
+          <View
+            style={{
+              position: 'absolute',
+              left: '28rpx',
+              top: '7rpx',
+              width: '12rpx',
+              height: '12rpx',
+              border: `${stroke} solid ${color}`,
+              borderRadius: '999rpx',
+              borderRightColor: 'transparent',
+              backgroundColor: fill
+            }}
+          />
         </View>
       )
     }
