@@ -1,4 +1,4 @@
-import { apiGet, apiPost } from './api'
+import { apiDelete, apiGet, apiPost, apiUpload } from './api'
 
 export type RepairSpaceScope = 'PRIVATE' | 'PUBLIC'
 
@@ -9,11 +9,25 @@ export type RepairStatus =
   | 'VERIFIED'
   | 'ASSIGNED'
   | 'SURVEYING'
+  | 'SURVEY_COMPLETED'
+  | 'QUOTE_COLLECTING'
+  | 'QUOTE_SUBMITTED'
+  | 'SUPPLIER_RECOMMENDED'
   | 'PLAN_SUBMITTED'
+  | 'LOCAL_DECISION_PENDING'
+  | 'LOCAL_DECISION_PASSED'
+  | 'ASSEMBLY_DECISION_PENDING'
+  | 'APPROVAL_DOCUMENT_PREPARING'
+  | 'PRICE_REVIEW_PENDING'
   | 'GOVERNANCE_PENDING'
+  | 'GOVERNANCE_CONFIRMED'
+  | 'SEALED'
+  | 'CONTRACT_SIGNING'
+  | 'CONTRACT_EFFECTIVE'
   | 'APPROVED'
   | 'IN_PROGRESS'
   | 'PENDING_ACCEPTANCE'
+  | 'ACCEPTANCE_EXCEPTION'
   | 'RECTIFICATION_REQUIRED'
   | 'COMPLETED'
   | 'EVALUATED'
@@ -27,6 +41,10 @@ export type RepairStatus =
   | 'CHANGE_REVIEW_PENDING'
   | 'PAYMENT_EXCEPTION'
   | 'HANDOVER_LOCK'
+  | 'EMERGENCY_REPORTED'
+  | 'EMERGENCY_MITIGATION'
+  | 'EMERGENCY_PLAN_PENDING'
+  | 'EMERGENCY_REPAIRING'
 
 export interface RepairWorkOrder {
   workOrderId: number
@@ -71,7 +89,51 @@ export interface RepairEvent {
   actorIdentityType?: string | null
   actorIdentityId?: number | null
   remark?: string | null
+  payloadJson?: string | null
   createTime: string
+}
+
+export interface RepairLocationOptions {
+  communities: RepairLocationCommunityOption[]
+}
+
+export interface RepairDecisionRoom {
+  roomId: number
+  buildArea: number
+}
+
+export type RepairAttachmentKind = 'LOCATION_IMAGE' | 'SURVEY_IMAGE' | 'SURVEY_VIDEO'
+
+export interface RepairAttachment {
+  attachmentId: number
+  attachmentKind: RepairAttachmentKind
+  originalFileName: string
+  contentType: string
+  actualSize: number
+  etag: string
+  status: 'READY' | 'BOUND'
+}
+
+export interface RepairLocationCommunityOption {
+  tenantId: number
+  communityName: string
+  buildings: RepairLocationBuildingOption[]
+}
+
+export interface RepairLocationBuildingOption {
+  buildingId: number
+  buildingName: string
+  units: RepairLocationUnitOption[]
+}
+
+export interface RepairLocationUnitOption {
+  unitName: string
+  rooms: RepairLocationRoomOption[]
+}
+
+export interface RepairLocationRoomOption {
+  roomId: number
+  roomName: string
 }
 
 export interface PageResponse<T> {
@@ -88,11 +150,25 @@ export const REPAIR_STATUS_LABEL: Record<RepairStatus, string> = {
   VERIFIED: '已核验',
   ASSIGNED: '已派单',
   SURVEYING: '初勘中',
+  SURVEY_COMPLETED: '初勘已完成',
+  QUOTE_COLLECTING: '询价中',
+  QUOTE_SUBMITTED: '已报价',
+  SUPPLIER_RECOMMENDED: '已定供应商',
   PLAN_SUBMITTED: '方案已提交',
+  LOCAL_DECISION_PENDING: '楼栋接龙中',
+  LOCAL_DECISION_PASSED: '接龙已通过',
+  ASSEMBLY_DECISION_PENDING: '业主大会表决中',
+  APPROVAL_DOCUMENT_PREPARING: '报审文件编制中',
+  PRICE_REVIEW_PENDING: '待审价',
   GOVERNANCE_PENDING: '治理审批中',
+  GOVERNANCE_CONFIRMED: '业委会已确认',
+  SEALED: '已盖章',
+  CONTRACT_SIGNING: '合同签署中',
+  CONTRACT_EFFECTIVE: '合同已生效',
   APPROVED: '已批准',
   IN_PROGRESS: '施工中',
   PENDING_ACCEPTANCE: '待验收',
+  ACCEPTANCE_EXCEPTION: '验收例外待处理',
   RECTIFICATION_REQUIRED: '需整改',
   COMPLETED: '已完成',
   EVALUATED: '已评价',
@@ -105,7 +181,11 @@ export const REPAIR_STATUS_LABEL: Record<RepairStatus, string> = {
   PLAN_REVISION_REQUIRED: '方案需修改',
   CHANGE_REVIEW_PENDING: '变更审核中',
   PAYMENT_EXCEPTION: '支付异常',
-  HANDOVER_LOCK: '交接锁定'
+  HANDOVER_LOCK: '交接锁定',
+  EMERGENCY_REPORTED: '应急已报告',
+  EMERGENCY_MITIGATION: '应急止损中',
+  EMERGENCY_PLAN_PENDING: '应急方案待审',
+  EMERGENCY_REPAIRING: '应急抢修中'
 }
 
 export function isRepairClosed(status: RepairStatus): boolean {
@@ -158,6 +238,25 @@ export function evaluateRepair(
   return apiPost<RepairWorkOrder>(`/me/repairs/${workOrderId}/evaluation`, input)
 }
 
+export function listMyAcceptanceRooms(workOrderId: number): Promise<number[]> {
+  return apiGet<number[]>(`/me/repairs/${workOrderId}/acceptance-rooms`)
+}
+
+export function recordMyRepairAcceptance(
+  workOrderId: number,
+  input: {
+    roomId: number
+    participantName: string
+    conclusion: 'PASSED' | 'RECTIFICATION_REQUIRED' | 'AUTHORIZED'
+    opinion?: string
+    signatureHash?: string
+    evidenceHash?: string
+    remark?: string
+  }
+): Promise<RepairWorkOrder> {
+  return apiPost<RepairWorkOrder>(`/me/repairs/${workOrderId}/acceptance-records`, input)
+}
+
 export function pageRepairWorkOrders(params: {
   status?: string
   scope?: string
@@ -180,10 +279,41 @@ export function listRepairEvents(workOrderId: number): Promise<RepairEvent[]> {
   return apiGet<RepairEvent[]>(`/admin/repair-work-orders/${workOrderId}/events`)
 }
 
+export function listRepairLocationOptions(): Promise<RepairLocationOptions> {
+  return apiGet<RepairLocationOptions>('/admin/repair-work-orders/location-options')
+}
+
+export function listRepairDecisionRooms(workOrderId: number): Promise<RepairDecisionRoom[]> {
+  return apiGet<RepairDecisionRoom[]>(`/admin/repair-work-orders/${workOrderId}/local-decision-rooms`)
+}
+
 export function repairAction(
   workOrderId: number,
   action: string,
   body: unknown = {}
 ): Promise<RepairWorkOrder> {
   return apiPost<RepairWorkOrder>(`/admin/repair-work-orders/${workOrderId}/${action}`, body)
+}
+
+export async function uploadRepairAttachment(
+  workOrderId: number,
+  input: {
+    attachmentKind: RepairAttachmentKind
+    filePath: string
+    contentType: string
+  }
+): Promise<RepairAttachment> {
+  return apiUpload<RepairAttachment>(
+    `/admin/repair-work-orders/${workOrderId}/attachments`,
+    input.filePath,
+    'file',
+    {
+      attachmentKind: input.attachmentKind,
+      contentType: input.contentType
+    }
+  )
+}
+
+export function deleteRepairAttachment(workOrderId: number, attachmentId: number): Promise<void> {
+  return apiDelete<void>(`/admin/repair-work-orders/${workOrderId}/attachments/${attachmentId}`)
 }

@@ -21,6 +21,7 @@ export default defineAppConfig({
     'pages/owner/vote-receipt/index',
     'pages/owner/property-list/index',
     'pages/owner/my-properties/index',
+    'pages/owner/property-bind/index',
     'pages/owner/vote-history/index',
     'pages/owner/settings/index',
     'pages/owner/messages/index',

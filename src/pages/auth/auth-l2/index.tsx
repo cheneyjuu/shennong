@@ -3,6 +3,7 @@ import Taro from '@tarojs/taro'
 import { useState } from 'react'
 import OwnerNavHeader from '@/components/common/OwnerNavHeader'
 import MiniIcon from '@/components/common/MiniIcon'
+import { verifyRealName } from '@/lib/auth'
 
 /**
  * L2 实名认证页——对齐 shennong 设计稿 AuthL2.tsx。
@@ -18,17 +19,26 @@ export default function AuthL2() {
   const [name, setName] = useState('')
   const [idno, setIdno] = useState('')
   const [scanned, setScanned] = useState(false)
-  const ok = name.length >= 2 && idno.length >= 15 && scanned
+  const [submitting, setSubmitting] = useState(false)
+  const ok = name.trim().length >= 2 && idno.trim().length >= 15 && idno.trim().length <= 18
 
   function scanIdCard() {
     setScanned(true)
     setName('张伟')
-    setIdno('3201**********1234')
+    setIdno('310101199001011234')
   }
 
-  function submit() {
-    if (!ok) return
-    Taro.redirectTo({ url: '/pages/auth/auth-result/index?state=success' })
+  async function submit() {
+    if (!ok || submitting) return
+    setSubmitting(true)
+    try {
+      await verifyRealName(name.trim(), idno.trim())
+      Taro.redirectTo({ url: '/pages/auth/auth-result/index?state=success' })
+    } catch (e) {
+      Taro.showToast({ title: e instanceof Error ? e.message : '认证失败', icon: 'none' })
+    } finally {
+      setSubmitting(false)
+    }
   }
 
   return (
@@ -170,8 +180,8 @@ export default function AuthL2() {
             />
           </View>
 
-          <Button
-            disabled={!ok}
+            <Button
+            disabled={!ok || submitting}
             onClick={submit}
             style={{
               marginTop: '48rpx',
@@ -182,10 +192,10 @@ export default function AuthL2() {
               fontSize: '30rpx',
               fontWeight: 600,
               lineHeight: '96rpx',
-              opacity: ok ? 1 : 0.4
+              opacity: ok && !submitting ? 1 : 0.4
             }}
           >
-            提交实名认证
+            {submitting ? '提交中...' : '提交实名认证'}
           </Button>
           <Text
             className="text-center"

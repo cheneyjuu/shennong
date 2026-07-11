@@ -6,6 +6,7 @@
  *   GET  /me/voting-subjects/{id}                  议题详情
  *   GET  /me/voting-subjects/{id}/candidates       选举类候选人列表
  *   POST /me/voting-subjects/{id}/votes            投票提交
+ *   POST /me/owners-assembly-packages/{id}/online-votes 业主大会线上表决
  *
  * 投票枚举与后端一致（按 name 序列化）。
  */
@@ -16,6 +17,21 @@ export type SubjectStatus = 'DRAFT' | 'PENDING_COMMITTEE' | 'PENDING_STREET' | '
 export type VotingScope = 'COMMUNITY' | 'BUILDING' | 'UNIT'
 export type VoteChoice = 'SUPPORT' | 'AGAINST' | 'ABSTAIN'
 export type VoteChannel = 'ONLINE' | 'PAPER' | 'OFFLINE_PROXY'
+
+export interface OwnerAssemblyPackage {
+  packageId: number
+  status: string
+  votingChannelPolicy: 'PAPER_ONLY' | 'ONLINE_ONLY' | 'PAPER_AND_ONLINE'
+  paperAllowed: boolean
+  onlineAllowed: boolean
+  ballotTemplateHash?: string | null
+  electronicSealHash?: string | null
+  packageHash?: string | null
+  publicNoticeStartAt?: string | null
+  publicNoticeEndAt?: string | null
+  voteStartAt?: string | null
+  voteEndAt?: string | null
+}
 
 /** 业主可见议题（OwnerSubjectResponse）。 */
 export interface OwnerSubject {
@@ -30,6 +46,7 @@ export interface OwnerSubject {
   voteEndAt: string | null
   clockSuspendedAt: string | null
   clockSuspendedBySubjectId: number | null
+  assemblyPackage?: OwnerAssemblyPackage | null
   maxWinners?: number | null
   partyRatioFloor: number | null
   /** 业主侧已投状态——后端 PR-C 落地后切真实，目前 USE_MOCK 时前端 stub */
@@ -50,7 +67,17 @@ export interface Candidate {
 
 export interface VoteAcknowledgement {
   voteId: number
-  votedAt: string
+  voted?: boolean
+  votedAt?: string
+}
+
+export interface OwnersAssemblyVoteAcknowledgement {
+  assemblyVoteId: number
+  packageId: number
+  subjectId: number
+  voteId: number
+  voteChannel: 'ONLINE' | 'PAPER'
+  valid: boolean
 }
 
 export interface CastVoteRequest {
@@ -63,6 +90,14 @@ export interface CastVoteRequest {
   signatureHash?: string | null
   /** 投票写入通道；C 端正常投票固定为 ONLINE */
   voteChannel?: VoteChannel | null
+}
+
+export interface CastOwnersAssemblyOnlineVoteRequest {
+  subjectId: number
+  opid: number
+  choice: VoteChoice
+  ballotFileHash: string
+  signatureHash: string
 }
 
 export function listOwnerSubjects(params: { status?: SubjectStatus; size?: number } = {}): Promise<OwnerSubject[]> {
@@ -88,4 +123,14 @@ export function listCandidates(subjectId: number): Promise<Candidate[]> {
 
 export function castVote(subjectId: number, req: CastVoteRequest): Promise<VoteAcknowledgement> {
   return apiPost<VoteAcknowledgement>(`/me/voting-subjects/${subjectId}/votes`, req)
+}
+
+export function castOwnersAssemblyOnlineVote(
+  packageId: number,
+  req: CastOwnersAssemblyOnlineVoteRequest
+): Promise<OwnersAssemblyVoteAcknowledgement> {
+  return apiPost<OwnersAssemblyVoteAcknowledgement>(
+    `/me/owners-assembly-packages/${packageId}/online-votes`,
+    req
+  )
 }

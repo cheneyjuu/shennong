@@ -3,6 +3,7 @@ import Taro, { useRouter, useDidShow } from '@tarojs/taro'
 import { useState } from 'react'
 import useStore from '@/lib/store'
 import { listOwnersByBuilding, type OwnerProfile } from '@/lib/owner'
+import MiniIcon from '@/components/common/MiniIcon'
 import { getWorkerRoleView } from '@/lib/worker-role'
 
 function voteLabel(owner: OwnerProfile): { label: string; color: string; bg: string } {
@@ -41,13 +42,13 @@ export default function BuildingDetail() {
             onClick={() => Taro.navigateBack()}
             style={{ width: '72rpx', height: '72rpx', borderRadius: '999rpx' }}
           >
-            <Text style={{ fontSize: '42rpx', color: '#0B0B0F' }}>‹</Text>
+            <MiniIcon name="chevron-left" size={34} color="#0B0B0F" stroke={3} />
           </View>
           <Text className="flex-1" style={{ textAlign: 'center', fontSize: '34rpx', fontWeight: 600, color: '#0B0B0F' }}>
             楼栋 #{buildingId} · 楼栋详情
           </Text>
           <View className="flex items-center justify-center" style={{ width: '72rpx', height: '72rpx' }}>
-            <Text style={{ fontSize: '34rpx', color: '#0B0B0F' }}>⌕</Text>
+            <MiniIcon name="search" size={34} color="#0B0B0F" stroke={3} />
           </View>
         </View>
       </View>
@@ -63,7 +64,7 @@ export default function BuildingDetail() {
               }}
             >
               <View className="flex items-center" style={{ gap: '14rpx' }}>
-                <Text style={{ fontSize: '38rpx', color: '#FFFFFF' }}>▦</Text>
+                <MiniIcon name="building" size={38} color="#FFFFFF" stroke={3} />
                 <Text style={{ fontSize: '34rpx', fontWeight: 700, color: '#FFFFFF' }}>
                   盘古花园 #{buildingId}
                 </Text>
@@ -135,7 +136,7 @@ export default function BuildingDetail() {
                         className="flex items-center justify-center"
                         style={{ marginLeft: '16rpx', width: '68rpx', height: '68rpx', borderRadius: '999rpx', backgroundColor: role.soft }}
                       >
-                        <Text style={{ fontSize: '30rpx', color: role.color }}>☎</Text>
+                        <MiniIcon name="phone" size={30} color={role.color} stroke={3} />
                       </View>
                     </View>
                   )

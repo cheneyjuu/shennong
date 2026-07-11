@@ -1,7 +1,9 @@
 import { View, Text, ScrollView } from '@tarojs/components'
+import Taro, { useDidShow } from '@tarojs/taro'
 import { useState } from 'react'
 import MiniIcon, { MiniIconName } from '@/components/common/MiniIcon'
 import OwnerNavHeader from '@/components/common/OwnerNavHeader'
+import { listPropertyBindingClaims, type PropertyBindingClaim } from '@/lib/owner-properties'
 
 type MessageCat = 'topic' | 'notice' | 'system'
 
@@ -11,7 +13,9 @@ const TABS: { key: MessageCat; label: string; icon: MiniIconName; color: string 
   { key: 'system', label: '系统通知', icon: 'bell', color: '#5A6677' }
 ]
 
-const MESSAGES: { id: string; cat: MessageCat; title: string; body: string; time: string; unread: boolean }[] = [
+type OwnerMessage = { id: string; cat: MessageCat; title: string; body: string; time: string; unread: boolean }
+
+const MESSAGES: OwnerMessage[] = [
   {
     id: 'm1',
     cat: 'topic',
@@ -64,8 +68,19 @@ const MESSAGES: { id: string; cat: MessageCat; title: string; body: string; time
 
 export default function OwnerMessages() {
   const [active, setActive] = useState<MessageCat>('topic')
-  const list = MESSAGES.filter((item) => item.cat === active)
+  const [propertyMessages, setPropertyMessages] = useState<OwnerMessage[]>([])
+  const messages = [...propertyMessages, ...MESSAGES]
+  const list = messages.filter((item) => item.cat === active)
   const activeMeta = TABS.find((item) => item.key === active) ?? TABS[0]
+
+  useDidShow(async () => {
+    try {
+      const claims = await listPropertyBindingClaims()
+      setPropertyMessages(claims.map(toPropertyBindingMessage).filter((item): item is OwnerMessage => item != null))
+    } catch (e) {
+      Taro.showToast({ title: e instanceof Error ? e.message : '消息加载失败', icon: 'none' })
+    }
+  })
 
   return (
     <View className="min-h-screen flex flex-col" style={{ backgroundColor: '#F4F6FA' }}>
@@ -74,7 +89,7 @@ export default function OwnerMessages() {
         <View className="flex" style={{ padding: '4rpx 32rpx 0', borderBottom: '1rpx solid #ECEEF2' }}>
           {TABS.map((tab) => {
             const on = tab.key === active
-            const unread = MESSAGES.filter((item) => item.cat === tab.key && item.unread).length
+            const unread = messages.filter((item) => item.cat === tab.key && item.unread).length
             return (
               <View
                 key={tab.key}
@@ -180,4 +195,50 @@ export default function OwnerMessages() {
       </ScrollView>
     </View>
   )
+}
+
+function toPropertyBindingMessage(claim: PropertyBindingClaim): OwnerMessage | null {
+  const property = `${claim.buildingName} ${claim.unitName} ${claim.roomName}`
+  if (claim.claimStatus === 'APPROVED' || claim.claimStatus === 'AUTO_APPROVED') {
+    return {
+      id: `property-${claim.claimId}-${claim.claimStatus}`,
+      cat: 'system',
+      title: claim.claimStatus === 'AUTO_APPROVED' ? '房产绑定成功' : '房产绑定审核通过',
+      body: `${property} 已完成产权核验，可参与投票并查看对应小区账务。`,
+      time: formatTime(claim.reviewedAt ?? claim.createTime),
+      unread: true
+    }
+  }
+  if (claim.claimStatus === 'REJECTED') {
+    return {
+      id: `property-${claim.claimId}-rejected`,
+      cat: 'system',
+      title: '房产绑定审核被驳回',
+      body: `${property} 未通过人工核销。原因：${claim.rejectReason ?? '证明材料不符合要求'}。`,
+      time: formatTime(claim.reviewedAt ?? claim.createTime),
+      unread: true
+    }
+  }
+  if (claim.claimStatus === 'PENDING_VERIFY') {
+    return {
+      id: `property-${claim.claimId}-pending`,
+      cat: 'system',
+      title: '房产绑定审核中',
+      body: `${property} 已进入居委会/业委会人工核销，请等待审核结果。`,
+      time: formatTime(claim.createTime),
+      unread: false
+    }
+  }
+  return null
+}
+
+function formatTime(value?: string | null): string {
+  if (!value) return '刚刚'
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return value.slice(0, 10)
+  const now = new Date()
+  if (date.toDateString() === now.toDateString()) {
+    return `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`
+  }
+  return `${date.getMonth() + 1}-${date.getDate()}`
 }

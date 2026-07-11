@@ -6,6 +6,7 @@ import { listMyBuildings, type MyBuilding } from '@/lib/owner'
 import { listReminderTasks, type ReminderTask } from '@/lib/reminder'
 import { isRepairClosed, pageRepairWorkOrders } from '@/lib/repair'
 import { WorkerTabBar } from '@/components/worker/WorkerTabBar'
+import MiniIcon, { type MiniIconName } from '@/components/common/MiniIcon'
 import { clampPct, getWorkerRoleView } from '@/lib/worker-role'
 
 function pct(task: ReminderTask): number {
@@ -29,22 +30,38 @@ export default function Workbench() {
 
   useDidShow(async () => {
     setLoading(true)
-    try {
-      const [bs, ts, repairPage] = await Promise.all([
-        listMyBuildings(),
-        listReminderTasks(),
-        pageRepairWorkOrders({ page: 1, size: 50 })
-      ])
-      setBuildings(bs)
-      setTasks(ts)
+    const canReadRepair = user?.permissions.includes('repair:workorder:read') ?? false
+    const canReadReminder = user?.permissions.includes('voting:subject:audit') ?? false
+    let repairError: unknown = null
+    const repairPromise = canReadRepair
+      ? pageRepairWorkOrders({ page: 1, size: 50 }).catch((e) => {
+          repairError = e
+          return null
+        })
+      : Promise.resolve(null)
+    const reminderPromise = canReadReminder
+      ? listReminderTasks().catch(() => [])
+      : Promise.resolve([])
+    const buildingsPromise = listMyBuildings().catch(() => [])
+
+    const [bs, ts, repairPage] = await Promise.all([
+      buildingsPromise,
+      reminderPromise,
+      repairPromise
+    ])
+    setBuildings(bs)
+    setTasks(ts)
+    if (repairPage) {
       setRepairPending(
         repairPage.items.filter((item) => !isRepairClosed(item.status) && item.status !== 'EVALUATED').length
       )
-    } catch (e) {
-      Taro.showToast({ title: e instanceof Error ? e.message : '加载失败', icon: 'none' })
-    } finally {
-      setLoading(false)
+    } else {
+      setRepairPending(0)
     }
+    if (repairError) {
+      Taro.showToast({ title: repairError instanceof Error ? repairError.message : '工单加载失败', icon: 'none' })
+    }
+    setLoading(false)
   })
 
   const households = buildings.reduce((sum, b) => sum + b.unitCount, 0)
@@ -102,7 +119,7 @@ export default function Workbench() {
               backgroundColor: 'rgba(255,255,255,0.18)'
             }}
           >
-            <Text style={{ color: '#FFFFFF', fontSize: '34rpx' }}>◔</Text>
+            <MiniIcon name="bell" size={34} color="#FFFFFF" />
             <View
               className="absolute"
               style={{
@@ -135,11 +152,11 @@ export default function Workbench() {
           </View>
 
           <View className="flex" style={{ gap: '20rpx' }}>
-            {[
-              { icon: '☑', value: pendingVotes, label: '催票任务', tint: '#E8893D', bg: '#FCEFE3' },
-              { icon: '⛏', value: repairPending, label: '未处理工单', tint: role.color, bg: role.soft, onClick: () => Taro.navigateTo({ url: '/pages/worker/repair-list/index' }) },
-              { icon: '⌖', value: buildings.length, label: '待巡查楼栋', tint: '#2E9E5B', bg: '#E8F5EE' }
-            ].map((item) => (
+            {([
+              { icon: 'task', value: pendingVotes, label: '催票任务', tint: '#E8893D', bg: '#FCEFE3' },
+              { icon: 'wrench', value: repairPending, label: '未处理工单', tint: role.color, bg: role.soft, onClick: () => Taro.navigateTo({ url: '/pages/worker/repair-list/index' }) },
+              { icon: 'building', value: buildings.length, label: '待巡查楼栋', tint: '#2E9E5B', bg: '#E8F5EE' }
+            ] as { icon: MiniIconName; value: number; label: string; tint: string; bg: string; onClick?: () => void }[]).map((item) => (
               <View
                 key={item.label}
                 onClick={item.onClick}
@@ -150,7 +167,7 @@ export default function Workbench() {
                   className="flex items-center justify-center"
                   style={{ width: '68rpx', height: '68rpx', borderRadius: '22rpx', backgroundColor: item.bg }}
                 >
-                  <Text style={{ fontSize: '32rpx', color: item.tint }}>{item.icon}</Text>
+                  <MiniIcon name={item.icon} size={36} color={item.tint} stroke={3} />
                 </View>
                 <Text style={{ display: 'block', fontSize: '44rpx', fontWeight: 700, color: '#0B0B0F', marginTop: '16rpx' }}>
                   {item.value}
@@ -175,7 +192,7 @@ export default function Workbench() {
               <Text style={{ color: 'rgba(255,255,255,0.9)', fontSize: '26rpx', fontWeight: 600 }}>
                 我的责任田概览
               </Text>
-              <Text style={{ color: '#FFFFFF', fontSize: '34rpx' }}>›</Text>
+              <MiniIcon name="chevron-right" size={32} color="#FFFFFF" stroke={3} />
             </View>
             <View className="flex items-end" style={{ gap: '44rpx', marginTop: '24rpx' }}>
               <View>
@@ -228,7 +245,10 @@ export default function Workbench() {
                         border: '1rpx solid rgba(0,0,0,0.05)'
                       }}
                     >
-                      <Text style={{ fontSize: '22rpx', color: role.color, fontWeight: 600 }}>☑ 表决中</Text>
+                      <View className="flex items-center" style={{ gap: '8rpx' }}>
+                        <MiniIcon name="vote" size={22} color={role.color} stroke={2} />
+                        <Text style={{ fontSize: '22rpx', color: role.color, fontWeight: 600 }}>表决中</Text>
+                      </View>
                       <Text
                         style={{
                           display: 'block',

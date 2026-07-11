@@ -3,7 +3,7 @@
  *
  * 双角色识别：登录后按 user_info 决定首页——
  *   - C_USER → owner/home
- *   - SYS_USER + 可分配角色 → worker/workbench
+ *   - SYS_USER + 移动工作角色 → worker/workbench
  *   - SYS_USER + 管理类角色 → owner/home（只读模式）
  *   - 其他 → 拒绝
  */
@@ -29,8 +29,15 @@ export interface Session {
   user: UserInfo
 }
 
-// ---- 可分配角色白名单（与后端 BuildingAssignmentQueryService.ASSIGNABLE_ROLES 一致） ----
-const WORKER_ROLE_KEYS = new Set(['GRID_MEMBER', 'GRID_OPERATOR', 'VOLUNTEER', 'OWNER_REPRESENTATIVE'])
+// ---- 移动工作端角色白名单：现场催票、责任田巡查、维修工单现场处理。 ----
+const WORKER_ROLE_KEYS = new Set([
+  'GRID_MEMBER',
+  'GRID_OPERATOR',
+  'VOLUNTEER',
+  'OWNER_REPRESENTATIVE',
+  'PROPERTY_MANAGER',
+  'PROPERTY_STAFF'
+])
 
 // 管理类（在小程序里走业主端只读模式 + 可切身份） ----
 const ADMIN_ROLE_KEYS = new Set([
@@ -44,8 +51,6 @@ const ADMIN_ROLE_KEYS = new Set([
 const REJECTED_ROLE_KEYS = new Set([
   'GOV_SUPER_ADMIN',
   'COMMUNITY_ADMIN',
-  'PROPERTY_MANAGER',
-  'PROPERTY_STAFF',
   'SERVICE_PROVIDER_MANAGER',
   'SERVICE_PROVIDER_STAFF'
 ])
@@ -115,6 +120,15 @@ export async function loginByWechat(code: string, encryptedData: string, iv: str
   }
   saveSession(session)
   return session
+}
+
+export async function verifyRealName(realName: string, idCardNumber: string): Promise<UserInfo> {
+  const data = await apiPost<{ user_info: UserInfo }>('/me/auth/l2', { realName, idCardNumber })
+  const session = loadSession()
+  if (session) {
+    saveSession({ ...session, user: data.user_info })
+  }
+  return data.user_info
 }
 
 /**

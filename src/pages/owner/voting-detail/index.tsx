@@ -103,6 +103,9 @@ export default function VotingDetail() {
   })
 
   const meta = subject ? TYPE_META[subject.subjectType] : null
+  const assemblyPackage = subject?.assemblyPackage ?? null
+  const isOwnersAssembly = !!assemblyPackage
+  const onlineAssemblyAllowed = assemblyPackage?.onlineAllowed === true
   const isMajor = subject?.subjectType === 'MAJOR'
   const isVoting = subject?.status === 'VOTING'
   const isSettled = subject?.status === 'SETTLED'
@@ -128,8 +131,14 @@ export default function VotingDetail() {
     if (!activeOpid) {
       return { ok: false, need: 'L2', reason: '请先选择名下房产作为表决身份' }
     }
-    if (isMajor && authLevel < 3) {
-      return { ok: false, need: 'L3', reason: '重大决议须完成 L3 刷脸认证后方可投票' }
+    if ((isMajor || isOwnersAssembly) && authLevel < 3) {
+      return {
+        ok: false,
+        need: 'L3',
+        reason: isOwnersAssembly
+          ? '业主大会线上表决须完成 L3 刷脸认证与电子签名'
+          : '重大决议须完成 L3 刷脸认证后方可投票'
+      }
     }
     if (!isMajor && authLevel < 2) {
       return { ok: false, need: 'L2', reason: '投票须完成 L2 实名认证（姓名 + 身份证）' }
@@ -139,6 +148,10 @@ export default function VotingDetail() {
 
   async function onSubmitVote() {
     if (!choice) return
+    if (isOwnersAssembly && !onlineAssemblyAllowed) {
+      Taro.showToast({ title: '本次业主大会采用纸质投票，请以送达选票为准', icon: 'none' })
+      return
+    }
     const cond = checkConditions()
     if (!cond.ok) {
       // 设计稿要求：不满足条件用 LockSheet 弹层，而不是 toast
@@ -218,7 +231,7 @@ export default function VotingDetail() {
     )
   }
 
-  const showVotePanel = isVoting && !alreadyVoted
+  const showVotePanel = isVoting && !alreadyVoted && (!isOwnersAssembly || onlineAssemblyAllowed)
 
   return (
     <View className="min-h-screen flex flex-col" style={{ backgroundColor: COLOR.bg }}>
@@ -369,6 +382,36 @@ export default function VotingDetail() {
                 ，涉及大额维修资金动用。依《民法典》第二百七十八条，投票须完成{' '}
                 <Text style={{ fontWeight: 700 }}>L3 刷脸认证</Text>
                 ，且需专有面积与人数双过半、赞成方再过半方可通过。
+              </Text>
+            </View>
+          </View>
+          )}
+
+          {isOwnersAssembly && (isVoting || isPublished) && (
+          <View
+            style={{
+              marginTop: '24rpx',
+              padding: '24rpx',
+              borderRadius: '24rpx',
+              backgroundColor: COLOR.blueSoft
+            }}
+          >
+            <View className="flex items-start" style={{ gap: '16rpx' }}>
+              <MiniIcon name="file" size={30} color={COLOR.blue} stroke={3} />
+              <Text
+                style={{
+                  flex: 1,
+                  fontSize: '25rpx',
+                  fontWeight: 400,
+                  color: COLOR.blue,
+                  lineHeight: 1.6,
+                  display: 'block'
+                }}
+              >
+                本议题属于<Text style={{ fontWeight: 700 }}>业主大会表决包</Text>。
+                {onlineAssemblyAllowed
+                  ? ' 可线上电子签名投票；若此前已录入纸质票，截止前提交的线上实名票会作为新的有效票。'
+                  : ' 本次采用纸质投票，请以已送达的盖章纸质选票为准。'}
               </Text>
             </View>
           </View>
@@ -694,14 +737,16 @@ export default function VotingDetail() {
               marginTop: '24rpx',
               height: '96rpx',
               borderRadius: '14rpx',
-              backgroundColor: !choice ? (isMajor ? '#F0B2B2' : '#C5CFDD') : isMajor ? COLOR.red : COLOR.blue,
+              backgroundColor: !choice
+                ? ((isMajor || isOwnersAssembly) ? '#F0B2B2' : '#C5CFDD')
+                : (isMajor || isOwnersAssembly) ? COLOR.red : COLOR.blue,
               color: '#FFFFFF',
               fontSize: '30rpx',
               fontWeight: 600,
               lineHeight: '96rpx'
             }}
           >
-            {isMajor ? '刷脸确认投票' : '确认投票'}
+            {isOwnersAssembly ? '电子签名投票' : isMajor ? '刷脸确认投票' : '确认投票'}
           </Button>
           </View>
         </View>
@@ -749,7 +794,7 @@ export default function VotingDetail() {
                 color: COLOR.ink
               }}
             >
-              {lockSheet.need === 'L3' ? '本议题为重大决议' : '请先完成实名认证'}
+              {lockSheet.need === 'L3' ? '请完成 L3 认证' : '请先完成实名认证'}
             </Text>
             <Text
               className="text-center"

@@ -87,3 +87,50 @@ export function apiPatch<T>(path: string, data?: unknown): Promise<T> {
 export function apiDelete<T>(path: string): Promise<T> {
   return request<T>(path, { method: 'DELETE' })
 }
+
+export async function apiUpload<T>(
+  path: string,
+  filePath: string,
+  name: string,
+  formData: Record<string, string>
+): Promise<T> {
+  const header: Record<string, string> = {}
+  const token = getToken()
+  if (token) header.Authorization = `Bearer ${token}`
+
+  let resp
+  try {
+    resp = await Taro.uploadFile({
+      url: `${env.API_BASE_URL}${path}`,
+      filePath,
+      name,
+      formData,
+      header
+    })
+  } catch {
+    throw new ApiError(-1, '附件上传失败，请检查网络连接', 'NETWORK', true)
+  }
+
+  if (resp.statusCode === 401) {
+    clearSession()
+    onUnauthorized?.()
+    throw new ApiError(401, '登录已失效，请重新登录', 'AUTH', false)
+  }
+
+  let payload: {
+    code: number
+    msg?: string
+    data?: T
+    errorType?: string
+    needRetry?: boolean
+  }
+  try {
+    payload = JSON.parse(resp.data)
+  } catch {
+    throw new ApiError(resp.statusCode, '附件上传响应格式错误', 'NETWORK', true)
+  }
+  if (payload.code !== 200) {
+    throw new ApiError(payload.code, payload.msg ?? '附件上传失败', payload.errorType, payload.needRetry)
+  }
+  return payload.data as T
+}

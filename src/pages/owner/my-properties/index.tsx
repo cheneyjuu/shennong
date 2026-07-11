@@ -1,4 +1,4 @@
-import { View, Text, ScrollView } from '@tarojs/components'
+import { View, Text, ScrollView, Button } from '@tarojs/components'
 import Taro, { useDidShow } from '@tarojs/taro'
 import { useState } from 'react'
 import useStore from '@/lib/store'
@@ -15,6 +15,10 @@ export default function MyProperties() {
   const activeOpid = useStore((s) => s.activeOpid)
   const [items, setItems] = useState<OwnerProperty[]>([])
   const [loading, setLoading] = useState(true)
+
+  function goBindProperty() {
+    Taro.navigateTo({ url: '/pages/owner/property-bind/index' })
+  }
 
   useDidShow(async () => {
     setLoading(true)
@@ -49,6 +53,21 @@ export default function MyProperties() {
               <Text style={{ display: 'block', color: '#8A93A2', marginTop: '24rpx' }}>
                 您当前未关联任何房产
               </Text>
+              <Button
+                onClick={goBindProperty}
+                style={{
+                  marginTop: '40rpx',
+                  height: '88rpx',
+                  lineHeight: '88rpx',
+                  borderRadius: '16rpx',
+                  backgroundColor: '#1B4F9C',
+                  color: '#FFFFFF',
+                  fontSize: '28rpx',
+                  fontWeight: 600
+                }}
+              >
+                绑定房产
+              </Button>
             </View>
           ) : (
             <View className="flex flex-col" style={{ gap: '24rpx' }}>
@@ -164,7 +183,7 @@ export default function MyProperties() {
 
               <View
                 className="bg-white flex items-center justify-center"
-                onClick={() => Taro.showToast({ title: '添加/认领房产功能待后端下发', icon: 'none' })}
+                onClick={goBindProperty}
                 style={{
                   padding: '32rpx',
                   borderRadius: '24rpx',

@@ -1,5 +1,13 @@
 @tailwind utilities;
 
+@font-face {
+  font-family: 'LucideSubset';
+  src: url('./assets/iconfont/LucideSubset.woff2') format('woff2'),
+    url('./assets/iconfont/LucideSubset.ttf') format('truetype');
+  font-weight: normal;
+  font-style: normal;
+}
+
 /* 不引入 @tailwind base / @tailwind components ——
    小程序 WXSS 不支持 base 层的 *,::before,::after 通配选择器；
    utilities 层只生成实际用到的工具类，不带通配重置。
@@ -34,4 +42,14 @@ page {
 view,
 scroll-view {
   box-sizing: border-box;
+}
+
+.lucide-font-icon {
+  display: inline-block;
+  font-family: 'LucideSubset';
+  font-size: 32rpx;
+  font-style: normal;
+  font-weight: normal;
+  line-height: 1;
+  text-align: center;
 }

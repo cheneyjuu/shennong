@@ -1,6 +1,7 @@
 import { View, Text } from '@tarojs/components'
 import Taro, { useDidShow } from '@tarojs/taro'
 import { useState } from 'react'
+import MiniIcon, { type MiniIconName } from '@/components/common/MiniIcon'
 
 /**
  * 自定义 TabBar——对齐 shennong 设计稿 TabBar.tsx。
@@ -13,7 +14,7 @@ import { useState } from 'react'
 interface TabItem {
   pagePath: string
   text: string
-  icon: 'home' | 'vote' | 'wrench' | 'user'
+  icon: Extract<MiniIconName, 'home' | 'vote' | 'wrench' | 'user'>
 }
 
 const TABS: TabItem[] = [
@@ -49,163 +50,6 @@ export default function CustomTabBar() {
     if (idx === activeIndex) return
     setActive(idx)
     Taro.switchTab({ url: item.pagePath })
-  }
-
-  function renderIcon(kind: TabItem['icon'], activeIcon: boolean) {
-    const color = activeIcon ? '#1B4F9C' : '#8A93A2'
-    const fill = activeIcon ? '#EAF1FB' : 'transparent'
-    const stroke = activeIcon ? '4rpx' : '3rpx'
-
-    if (kind === 'home') {
-      return (
-        <View style={{ width: '46rpx', height: '46rpx', position: 'relative' }}>
-          <View
-            style={{
-              position: 'absolute',
-              left: '9rpx',
-              top: '7rpx',
-              width: '28rpx',
-              height: '28rpx',
-              borderLeft: `${stroke} solid ${color}`,
-              borderTop: `${stroke} solid ${color}`,
-              transform: 'rotate(45deg)',
-              borderRadius: '3rpx',
-              backgroundColor: fill
-            }}
-          />
-          <View
-            style={{
-              position: 'absolute',
-              left: '12rpx',
-              top: '20rpx',
-              width: '22rpx',
-              height: '19rpx',
-              border: `${stroke} solid ${color}`,
-              borderTop: 'none',
-              borderRadius: '2rpx',
-              backgroundColor: fill
-            }}
-          />
-        </View>
-      )
-    }
-
-    if (kind === 'vote') {
-      return (
-        <View style={{ width: '46rpx', height: '46rpx', position: 'relative' }}>
-          <View
-            style={{
-              position: 'absolute',
-              left: '9rpx',
-              top: '16rpx',
-              width: '28rpx',
-              height: '22rpx',
-              border: `${stroke} solid ${color}`,
-              borderRadius: '5rpx',
-              backgroundColor: fill
-            }}
-          />
-          <View
-            style={{
-              position: 'absolute',
-              left: '15rpx',
-              top: '8rpx',
-              width: '16rpx',
-              height: '12rpx',
-              border: `${stroke} solid ${color}`,
-              borderBottom: 'none',
-              borderRadius: '4rpx 4rpx 0 0',
-              transform: 'skew(-8deg)'
-            }}
-          />
-          <View
-            style={{
-              position: 'absolute',
-              left: '15rpx',
-              top: '23rpx',
-              width: '16rpx',
-              height: stroke,
-              backgroundColor: color,
-              borderRadius: '999rpx'
-            }}
-          />
-        </View>
-      )
-    }
-
-    if (kind === 'wrench') {
-      return (
-        <View style={{ width: '46rpx', height: '46rpx', position: 'relative' }}>
-          <View
-            style={{
-              position: 'absolute',
-              left: '12rpx',
-              top: '24rpx',
-              width: '25rpx',
-              height: stroke,
-              borderRadius: '999rpx',
-              backgroundColor: color,
-              transform: 'rotate(-42deg)'
-            }}
-          />
-          <View
-            style={{
-              position: 'absolute',
-              left: '7rpx',
-              top: '25rpx',
-              width: '12rpx',
-              height: '12rpx',
-              border: `${stroke} solid ${color}`,
-              borderRadius: '3rpx',
-              backgroundColor: fill,
-              transform: 'rotate(45deg)'
-            }}
-          />
-          <View
-            style={{
-              position: 'absolute',
-              left: '28rpx',
-              top: '7rpx',
-              width: '12rpx',
-              height: '12rpx',
-              border: `${stroke} solid ${color}`,
-              borderRadius: '999rpx',
-              borderRightColor: 'transparent',
-              backgroundColor: fill
-            }}
-          />
-        </View>
-      )
-    }
-
-    return (
-      <View style={{ width: '46rpx', height: '46rpx', position: 'relative' }}>
-        <View
-          style={{
-            position: 'absolute',
-            left: '14rpx',
-            top: '7rpx',
-            width: '18rpx',
-            height: '18rpx',
-            borderRadius: '999rpx',
-            border: `${stroke} solid ${color}`,
-            backgroundColor: fill
-          }}
-        />
-        <View
-          style={{
-            position: 'absolute',
-            left: '9rpx',
-            top: '27rpx',
-            width: '28rpx',
-            height: '14rpx',
-            borderRadius: '18rpx 18rpx 4rpx 4rpx',
-            border: `${stroke} solid ${color}`,
-            backgroundColor: fill
-          }}
-        />
-      </View>
-    )
   }
 
   return (
@@ -249,10 +93,17 @@ export default function CustomTabBar() {
                   alignItems: 'center',
                   justifyContent: 'center',
                   width: '56rpx',
-                  height: '56rpx'
+                  height: '56rpx',
+                  borderRadius: '18rpx'
                 }}
               >
-                {renderIcon(t.icon, on)}
+                <MiniIcon
+                  name={t.icon}
+                  size={46}
+                  color={on ? '#1B4F9C' : '#8A93A2'}
+                  stroke={on ? 4 : 3}
+                  fill={on ? '#EAF1FB' : 'transparent'}
+                />
               </View>
               <Text
                 style={{

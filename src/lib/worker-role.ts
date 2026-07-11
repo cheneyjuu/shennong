@@ -51,6 +51,26 @@ const ROLE_VIEW: Record<string, WorkerRoleView> = {
     colorDark: '#237A46',
     soft: '#E8F5EE',
     initial: '代'
+  },
+  PROPERTY_MANAGER: {
+    label: '物业经理',
+    badge: 'PROPERTY_MANAGER',
+    org: '盘古花园 · 物业服务中心',
+    side: '服务端 · S',
+    color: '#0F8B8D',
+    colorDark: '#0A6668',
+    soft: '#E4F4F4',
+    initial: '物'
+  },
+  PROPERTY_STAFF: {
+    label: '物业人员',
+    badge: 'PROPERTY_STAFF',
+    org: '盘古花园 · 物业服务中心',
+    side: '服务端 · S',
+    color: '#0F8B8D',
+    colorDark: '#0A6668',
+    soft: '#E4F4F4',
+    initial: '物'
   }
 }
 

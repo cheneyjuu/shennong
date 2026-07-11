@@ -3,6 +3,7 @@ import Taro, { useDidShow, useRouter } from '@tarojs/taro'
 import { useState } from 'react'
 import useStore from '@/lib/store'
 import {
+  castOwnersAssemblyOnlineVote,
   castVote,
   getOwnerSubject,
   type OwnerSubject,
@@ -59,6 +60,9 @@ export default function VoteConfirm() {
   const activeProperty = properties.find((p) => p.opid === activeOpid) ?? properties[0]
   const meta = subject ? TYPE_META[subject.subjectType] : null
   const choiceMeta = CHOICE_META[choice] ?? CHOICE_META.SUPPORT
+  const assemblyPackage = subject?.assemblyPackage ?? null
+  const isOwnersAssembly = !!assemblyPackage
+  const onlineAssemblyAllowed = assemblyPackage?.onlineAllowed === true
   const isMajor = subject?.subjectType === 'MAJOR'
   const authLevel = user?.auth_level ?? 0
 
@@ -78,7 +82,11 @@ export default function VoteConfirm() {
       Taro.navigateTo({ url: '/pages/owner/property-list/index' })
       return false
     }
-    if (isMajor && authLevel < 3) {
+    if (isOwnersAssembly && !onlineAssemblyAllowed) {
+      Taro.showToast({ title: '本次业主大会采用纸质投票，请以送达选票为准', icon: 'none' })
+      return false
+    }
+    if ((isMajor || isOwnersAssembly) && authLevel < 3) {
       saveVoteDraft({ subjectId, choice })
       const returnTo = encodeURIComponent(`/pages/owner/vote-confirm/index?id=${subjectId}&choice=${choice}`)
       Taro.navigateTo({ url: `/pages/auth/auth-l3-face/index?return=${returnTo}` })
@@ -96,15 +104,28 @@ export default function VoteConfirm() {
     if (!activeProperty || !ensureCanSubmit()) return
     setSubmitting(true)
     try {
-      const ack = await castVote(subjectId, {
-        opid: activeProperty.opid,
-        choice,
-        signatureHash,
-        voteChannel: 'ONLINE'
-      })
+      const ballotFileHash = assemblyPackage?.ballotTemplateHash || assemblyPackage?.packageHash || ''
+      if (isOwnersAssembly && (!ballotFileHash || !signatureHash)) {
+        Taro.showToast({ title: '表决包缺少选票模板或电子签名', icon: 'none' })
+        return
+      }
+      const ack = isOwnersAssembly
+        ? await castOwnersAssemblyOnlineVote(assemblyPackage!.packageId, {
+          subjectId,
+          opid: activeProperty.opid,
+          choice,
+          ballotFileHash,
+          signatureHash: signatureHash!
+        })
+        : await castVote(subjectId, {
+          opid: activeProperty.opid,
+          choice,
+          signatureHash,
+          voteChannel: 'ONLINE'
+        })
       saveVoteDraft(null)
       Taro.redirectTo({
-        url: `/pages/owner/vote-receipt/index?subjectId=${subjectId}&voteId=${ack.voteId}&choice=${choice}`
+        url: `/pages/owner/vote-receipt/index?subjectId=${subjectId}&voteId=${ack.voteId}&choice=${choice}${isOwnersAssembly ? '&assembly=1' : ''}`
       })
     } catch (e) {
       const msg = e instanceof ApiError ? e.message : '投票失败'
@@ -129,7 +150,7 @@ export default function VoteConfirm() {
 
   function onSubmit() {
     if (!ensureCanSubmit()) return
-    if (isMajor) {
+    if (isMajor || isOwnersAssembly) {
       setShowSignature(true)
       return
     }
@@ -259,7 +280,11 @@ export default function VoteConfirm() {
           <View className="flex items-center" style={{ gap: '16rpx' }}>
             <MiniIcon name="check" size={34} color="#2E9E5B" stroke={4} />
             <Text style={{ fontSize: '26rpx', color: '#2E9E5B', fontWeight: 600 }}>
-              {isMajor ? 'L3 刷脸认证已通过，可对重大决议投票' : `L${authLevel} 实名认证已通过`}
+              {isOwnersAssembly
+                ? 'L3 刷脸认证已通过，可进行业主大会电子签名表决'
+                : isMajor
+                  ? 'L3 刷脸认证已通过，可对重大决议投票'
+                  : `L${authLevel} 实名认证已通过`}
             </Text>
           </View>
         </View>
@@ -304,7 +329,9 @@ export default function VoteConfirm() {
             lineHeight: 1.6
           }}
         >
-          投票一经提交不可撤销，请确认无误。每套房产对同一议题仅可投一次。
+          {isOwnersAssembly
+            ? '线上电子签名投票提交后将形成实名表决记录；若此前已录入纸质票，截止前线上票会作为新的有效票。'
+            : '投票一经提交不可撤销，请确认无误。每套房产对同一议题仅可投一次。'}
         </Text>
         </View>
       </ScrollView>
@@ -334,7 +361,7 @@ export default function VoteConfirm() {
             lineHeight: '96rpx'
           }}
         >
-          确认提交投票
+          {isOwnersAssembly ? '电子签名提交表决' : '确认提交投票'}
         </Button>
       </View>
 

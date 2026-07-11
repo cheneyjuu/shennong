@@ -20,8 +20,9 @@ const CHOICE_META: Record<string, { label: string; color: string }> = {
  */
 export default function VoteReceipt() {
   const router = useRouter()
-  const { subjectId, voteId, choice } = router.params
+  const { subjectId, voteId, choice, assembly } = router.params
   const m = CHOICE_META[choice ?? ''] ?? CHOICE_META.SUPPORT
+  const isAssembly = assembly === '1'
 
   function backToList() {
     Taro.reLaunch({ url: '/pages/owner/voting-list/index' })
@@ -69,7 +70,7 @@ export default function VoteReceipt() {
         >
           您已对该议题投出「
           <Text style={{ color: m.color, fontWeight: 600 }}>{m.label}</Text>
-          」票，投票记录已加密上链存证，可在「我的投票历史」中查看。
+          」票，{isAssembly ? '业主大会电子签名表决记录已保存。' : '投票记录已加密上链存证，可在「我的投票历史」中查看。'}
         </Text>
 
         {/* 司法链存证胶囊 */}

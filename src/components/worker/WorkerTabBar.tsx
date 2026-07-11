@@ -1,5 +1,6 @@
 import { View, Text } from '@tarojs/components'
 import Taro from '@tarojs/taro'
+import MiniIcon, { type MiniIconName } from '@/components/common/MiniIcon'
 import type { WorkerRoleView } from '@/lib/worker-role'
 
 type WorkerTabKey = 'workbench' | 'buildings' | 'tasks' | 'profile'
@@ -9,11 +10,11 @@ interface Props {
   role: WorkerRoleView
 }
 
-const TABS: { key: WorkerTabKey; label: string; icon: string; url: string }[] = [
-  { key: 'workbench', label: '工作台', icon: '⌂', url: '/pages/worker/workbench/index' },
-  { key: 'buildings', label: '责任田', icon: '▦', url: '/pages/worker/building-list/index' },
-  { key: 'tasks', label: '任务', icon: '☑', url: '' },
-  { key: 'profile', label: '我的', icon: '◉', url: '/pages/worker/profile/index' }
+const TABS: { key: WorkerTabKey; label: string; icon: MiniIconName; url: string }[] = [
+  { key: 'workbench', label: '工作台', icon: 'dashboard', url: '/pages/worker/workbench/index' },
+  { key: 'buildings', label: '责任田', icon: 'building', url: '/pages/worker/building-list/index' },
+  { key: 'tasks', label: '任务', icon: 'task', url: '' },
+  { key: 'profile', label: '我的', icon: 'user', url: '/pages/worker/profile/index' }
 ]
 
 export function WorkerTabBar({ active, role }: Props) {
@@ -55,9 +56,7 @@ export function WorkerTabBar({ active, role }: Props) {
                   backgroundColor: on ? role.soft : 'transparent'
                 }}
               >
-                <Text style={{ fontSize: '34rpx', color: on ? role.color : '#9A9AA5' }}>
-                  {tab.icon}
-                </Text>
+                <MiniIcon name={tab.icon} size={40} color={on ? role.color : '#9A9AA5'} stroke={3} />
               </View>
               <Text
                 style={{

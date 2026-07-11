@@ -4,6 +4,7 @@ import { useState } from 'react'
 import useStore from '@/lib/store'
 import { listMyBuildings, type MyBuilding } from '@/lib/owner'
 import { WorkerTabBar } from '@/components/worker/WorkerTabBar'
+import MiniIcon from '@/components/common/MiniIcon'
 import { clampPct, getWorkerRoleView } from '@/lib/worker-role'
 
 function rateOf(building: MyBuilding): number {
@@ -45,7 +46,7 @@ export default function BuildingList() {
             className="flex items-center justify-center"
             style={{ width: '76rpx', height: '76rpx', borderRadius: '999rpx', backgroundColor: '#F3F3F5' }}
           >
-            <Text style={{ fontSize: '34rpx', color: '#717182' }}>⌕</Text>
+            <MiniIcon name="search" size={34} color="#717182" stroke={3} />
           </View>
         </View>
       </View>
@@ -77,7 +78,7 @@ export default function BuildingList() {
                         className="flex items-center justify-center"
                         style={{ width: '92rpx', height: '92rpx', borderRadius: '24rpx', backgroundColor: role.soft }}
                       >
-                        <Text style={{ fontSize: '44rpx', color: role.color }}>▦</Text>
+                        <MiniIcon name="building" size={44} color={role.color} stroke={3} />
                       </View>
                       <View className="flex-1">
                         <View className="flex items-center" style={{ gap: '14rpx' }}>
@@ -94,7 +95,7 @@ export default function BuildingList() {
                           {building.unitCount} 户
                         </Text>
                       </View>
-                      <Text style={{ fontSize: '34rpx', color: '#C6C6CE' }}>›</Text>
+                      <MiniIcon name="chevron-right" size={28} color="#C6C6CE" stroke={3} />
                     </View>
                     <View className="flex items-center justify-between" style={{ marginTop: '24rpx', marginBottom: '12rpx' }}>
                       <Text style={{ fontSize: '23rpx', color: '#717182' }}>本月催票完成率</Text>

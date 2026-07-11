@@ -2,10 +2,11 @@ import { View, Text, Button, ScrollView } from '@tarojs/components'
 import Taro from '@tarojs/taro'
 import useStore from '@/lib/store'
 import { WorkerTabBar } from '@/components/worker/WorkerTabBar'
+import MiniIcon, { type MiniIconName } from '@/components/common/MiniIcon'
 import { getWorkerRoleView } from '@/lib/worker-role'
 
 interface Row {
-  icon: string
+  icon: MiniIconName
   label: string
   sub?: string
   danger?: boolean
@@ -26,13 +27,13 @@ function RowGroup({ rows, color }: { rows: Row[]; color: string }) {
             className="flex items-center justify-center"
             style={{ width: '68rpx', height: '68rpx', borderRadius: '22rpx', backgroundColor: '#F4F5F7' }}
           >
-            <Text style={{ fontSize: '32rpx', color: row.danger ? '#D4183D' : color }}>{row.icon}</Text>
+            <MiniIcon name={row.icon} size={34} color={row.danger ? '#D4183D' : color} stroke={3} />
           </View>
           <Text className="flex-1" style={{ fontSize: '29rpx', fontWeight: 500, color: row.danger ? '#D4183D' : '#0B0B0F' }}>
             {row.label}
           </Text>
           {row.sub && <Text style={{ fontSize: '24rpx', color: '#9A9AA5' }}>{row.sub}</Text>}
-          <Text style={{ fontSize: '34rpx', color: '#C6C6CE' }}>›</Text>
+          <MiniIcon name="chevron-right" size={26} color="#C6C6CE" stroke={3} />
         </View>
       ))}
     </View>
@@ -58,17 +59,17 @@ export default function WorkerProfile() {
   }
 
   const accountRows: Row[] = [
-    { icon: '▥', label: '我的责任田统计', sub: '本月工作量' },
-    { icon: '☷', label: '工作记录', sub: '工单 / 巡查 / 催票流水' },
+    { icon: 'building', label: '我的责任田统计', sub: '本月工作量' },
+    { icon: 'file', label: '工作记录', sub: '工单 / 巡查 / 催票流水' },
     ...(user?.role_key === 'OWNER_REPRESENTATIVE'
-      ? [{ icon: '☑', label: '业委会换届协助', sub: '本届任期内 · 进行中' }]
+      ? [{ icon: 'vote' as const, label: '业委会换届协助', sub: '本届任期内 · 进行中' }]
       : [])
   ]
   const settingRows: Row[] = [
-    { icon: '✓', label: '账号安全', sub: user && user.auth_level >= 2 ? '已实名 L2' : '未实名' },
-    { icon: '⌘', label: '隐私设置' },
-    { icon: '◔', label: '消息通知' },
-    { icon: 'i', label: '关于盘古·楼栋管家', sub: 'v2.4.0' }
+    { icon: 'shield', label: '账号安全', sub: user && user.auth_level >= 2 ? '已实名 L2' : '未实名' },
+    { icon: 'lock', label: '隐私设置' },
+    { icon: 'bell', label: '消息通知' },
+    { icon: 'info', label: '关于盘古·楼栋管家', sub: 'v2.4.0' }
   ]
 
   return (
@@ -145,11 +146,11 @@ export default function WorkerProfile() {
             style={{ marginTop: '24rpx', padding: '28rpx 32rpx', borderRadius: '28rpx', border: '1rpx solid rgba(0,0,0,0.05)', gap: '22rpx' }}
           >
             <View className="flex items-center justify-center" style={{ width: '68rpx', height: '68rpx', borderRadius: '22rpx', backgroundColor: role.soft }}>
-              <Text style={{ fontSize: '32rpx', color: role.color }}>↻</Text>
+              <MiniIcon name="refresh" size={34} color={role.color} stroke={3} />
             </View>
             <Text className="flex-1" style={{ fontSize: '29rpx', fontWeight: 600, color: '#0B0B0F' }}>切换身份</Text>
             <Text style={{ fontSize: '24rpx', color: '#9A9AA5' }}>工作 / 业主</Text>
-            <Text style={{ fontSize: '34rpx', color: '#C6C6CE' }}>›</Text>
+            <MiniIcon name="chevron-right" size={26} color="#C6C6CE" stroke={3} />
           </View>
 
           <Button

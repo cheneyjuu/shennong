@@ -1,11 +1,13 @@
-import { View, Text, ScrollView, Button } from '@tarojs/components'
+import { View, Text, ScrollView, Button, Input, Textarea } from '@tarojs/components'
 import Taro, { useDidShow, usePullDownRefresh } from '@tarojs/taro'
 import { useState } from 'react'
 import {
   evaluateRepair,
   formatRepairPlace,
   isRepairClosed,
+  listMyAcceptanceRooms,
   listMyRepairs,
+  recordMyRepairAcceptance,
   REPAIR_STATUS_LABEL,
   type RepairStatus,
   type RepairWorkOrder
@@ -23,11 +25,25 @@ const STATUS_COLOR: Record<RepairStatus, string> = {
   VERIFIED: '#1B4F9C',
   ASSIGNED: '#1B4F9C',
   SURVEYING: '#E08A1E',
+  SURVEY_COMPLETED: '#1B4F9C',
+  QUOTE_COLLECTING: '#E08A1E',
+  QUOTE_SUBMITTED: '#1B4F9C',
+  SUPPLIER_RECOMMENDED: '#1B4F9C',
   PLAN_SUBMITTED: '#E08A1E',
+  LOCAL_DECISION_PENDING: '#E08A1E',
+  LOCAL_DECISION_PASSED: '#1B4F9C',
+  ASSEMBLY_DECISION_PENDING: '#E08A1E',
+  APPROVAL_DOCUMENT_PREPARING: '#E08A1E',
+  PRICE_REVIEW_PENDING: '#E08A1E',
   GOVERNANCE_PENDING: '#E08A1E',
+  GOVERNANCE_CONFIRMED: '#1B4F9C',
+  SEALED: '#2E9E5B',
+  CONTRACT_SIGNING: '#E08A1E',
+  CONTRACT_EFFECTIVE: '#2E9E5B',
   APPROVED: '#2E9E5B',
   IN_PROGRESS: '#E08A1E',
   PENDING_ACCEPTANCE: '#1B4F9C',
+  ACCEPTANCE_EXCEPTION: '#E08A1E',
   RECTIFICATION_REQUIRED: '#D14343',
   COMPLETED: '#1B4F9C',
   EVALUATED: '#2E9E5B',
@@ -40,7 +56,11 @@ const STATUS_COLOR: Record<RepairStatus, string> = {
   PLAN_REVISION_REQUIRED: '#E08A1E',
   CHANGE_REVIEW_PENDING: '#E08A1E',
   PAYMENT_EXCEPTION: '#D14343',
-  HANDOVER_LOCK: '#D14343'
+  HANDOVER_LOCK: '#D14343',
+  EMERGENCY_REPORTED: '#D14343',
+  EMERGENCY_MITIGATION: '#D14343',
+  EMERGENCY_PLAN_PENDING: '#E08A1E',
+  EMERGENCY_REPAIRING: '#D14343'
 }
 
 function fmtDate(value?: string | null): string {
@@ -51,12 +71,25 @@ function fmtDate(value?: string | null): string {
 function repairStep(status: RepairStatus): number {
   if (status === 'EVALUATED' || status === 'ARCHIVED') return 4
   if (status === 'COMPLETED') return 3
-  if (status === 'PENDING_ACCEPTANCE') return 3
+  if (status === 'PENDING_ACCEPTANCE' || status === 'ACCEPTANCE_EXCEPTION') return 3
   if ([
     'ASSIGNED',
     'SURVEYING',
+    'SURVEY_COMPLETED',
     'PLAN_SUBMITTED',
+    'QUOTE_COLLECTING',
+    'QUOTE_SUBMITTED',
+    'SUPPLIER_RECOMMENDED',
+    'LOCAL_DECISION_PENDING',
+    'LOCAL_DECISION_PASSED',
+    'ASSEMBLY_DECISION_PENDING',
+    'APPROVAL_DOCUMENT_PREPARING',
+    'PRICE_REVIEW_PENDING',
     'GOVERNANCE_PENDING',
+    'GOVERNANCE_CONFIRMED',
+    'SEALED',
+    'CONTRACT_SIGNING',
+    'CONTRACT_EFFECTIVE',
     'APPROVED',
     'IN_PROGRESS',
     'RECTIFICATION_REQUIRED',
@@ -66,7 +99,11 @@ function repairStep(status: RepairStatus): number {
     'PLAN_REVISION_REQUIRED',
     'CHANGE_REVIEW_PENDING',
     'PAYMENT_EXCEPTION',
-    'HANDOVER_LOCK'
+    'HANDOVER_LOCK',
+    'EMERGENCY_REPORTED',
+    'EMERGENCY_MITIGATION',
+    'EMERGENCY_PLAN_PENDING',
+    'EMERGENCY_REPAIRING'
   ].includes(status)) return 2
   if (['SUBMITTED', 'PENDING_VERIFY', 'NEED_MANUAL_LOCATION', 'VERIFIED'].includes(status)) return 1
   return 1
@@ -76,11 +113,18 @@ export default function OwnerRepairList() {
   const [items, setItems] = useState<RepairWorkOrder[]>([])
   const [loading, setLoading] = useState(true)
   const [actingId, setActingId] = useState<number | null>(null)
+  const [acceptanceRooms, setAcceptanceRooms] = useState<Record<number, number[]>>({})
+  const [acceptanceName, setAcceptanceName] = useState('')
+  const [acceptanceOpinion, setAcceptanceOpinion] = useState('')
 
   async function reload() {
     setLoading(true)
     try {
-      setItems(await listMyRepairs())
+      const repairs = await listMyRepairs()
+      setItems(repairs)
+      const pending = repairs.filter((item) => ['PENDING_ACCEPTANCE', 'ACCEPTANCE_EXCEPTION', 'RECTIFICATION_REQUIRED'].includes(item.status))
+      const rooms = await Promise.all(pending.map(async (item) => [item.workOrderId, await listMyAcceptanceRooms(item.workOrderId)] as const))
+      setAcceptanceRooms(Object.fromEntries(rooms))
     } catch (e) {
       Taro.showToast({ title: e instanceof Error ? e.message : '报修加载失败', icon: 'none' })
     } finally {
@@ -113,6 +157,33 @@ export default function OwnerRepairList() {
     } catch (e) {
       if (e instanceof Error && e.message.includes('cancel')) return
       Taro.showToast({ title: e instanceof Error ? e.message : '评价失败', icon: 'none' })
+    } finally {
+      setActingId(null)
+    }
+  }
+
+  async function submitAcceptance(order: RepairWorkOrder, roomId: number, conclusion: 'PASSED' | 'RECTIFICATION_REQUIRED') {
+    if (!acceptanceName.trim()) {
+      Taro.showToast({ title: '请填写验收人姓名', icon: 'none' })
+      return
+    }
+    if (conclusion === 'RECTIFICATION_REQUIRED' && !acceptanceOpinion.trim()) {
+      Taro.showToast({ title: '请填写整改事项', icon: 'none' })
+      return
+    }
+    setActingId(order.workOrderId)
+    try {
+      await recordMyRepairAcceptance(order.workOrderId, {
+        roomId,
+        participantName: acceptanceName.trim(),
+        conclusion,
+        opinion: acceptanceOpinion.trim() || undefined,
+        remark: conclusion === 'PASSED' ? '受影响业主验收通过' : '受影响业主要求整改'
+      })
+      Taro.showToast({ title: conclusion === 'PASSED' ? '验收已确认' : '整改要求已提交', icon: 'success' })
+      await reload()
+    } catch (error) {
+      Taro.showToast({ title: error instanceof Error ? error.message : '验收提交失败', icon: 'none' })
     } finally {
       setActingId(null)
     }
@@ -223,6 +294,51 @@ export default function OwnerRepairList() {
                       )
                     })}
                   </View>
+                  {['PENDING_ACCEPTANCE', 'ACCEPTANCE_EXCEPTION', 'RECTIFICATION_REQUIRED'].includes(order.status) &&
+                    (acceptanceRooms[order.workOrderId]?.length ?? 0) > 0 && (
+                    <View style={{ marginTop: '28rpx', paddingTop: '22rpx', borderTop: '1rpx solid #ECEEF2' }}>
+                      <Text style={{ display: 'block', fontSize: '27rpx', fontWeight: 600, color: '#1A2230' }}>
+                        受影响业主验收
+                      </Text>
+                      <Input
+                        value={acceptanceName}
+                        placeholder="验收人姓名"
+                        onInput={(event) => setAcceptanceName(event.detail.value)}
+                        style={{ marginTop: '16rpx', padding: '16rpx 0', borderBottom: '1rpx solid #ECEEF2' }}
+                      />
+                      <Textarea
+                        value={acceptanceOpinion}
+                        placeholder="验收意见；要求整改时必填"
+                        onInput={(event) => setAcceptanceOpinion(event.detail.value)}
+                        style={{ width: '100%', minHeight: '120rpx', marginTop: '14rpx', padding: '16rpx', backgroundColor: '#F7F8FA', borderRadius: '14rpx' }}
+                      />
+                      {acceptanceRooms[order.workOrderId].map((roomId) => (
+                        <View key={roomId} style={{ marginTop: '18rpx' }}>
+                          <Text style={{ display: 'block', fontSize: '23rpx', color: '#5A6677', marginBottom: '12rpx' }}>
+                            房屋 {roomId}
+                          </Text>
+                          <View className="flex" style={{ gap: '14rpx' }}>
+                            <Button
+                              size="mini"
+                              loading={actingId === order.workOrderId}
+                              onClick={() => submitAcceptance(order, roomId, 'PASSED')}
+                              style={{ flex: 1, backgroundColor: '#1B4F9C', color: '#FFFFFF', borderRadius: '14rpx' }}
+                            >
+                              验收通过
+                            </Button>
+                            <Button
+                              size="mini"
+                              loading={actingId === order.workOrderId}
+                              onClick={() => submitAcceptance(order, roomId, 'RECTIFICATION_REQUIRED')}
+                              style={{ flex: 1, color: '#D14343', borderRadius: '14rpx' }}
+                            >
+                              要求整改
+                            </Button>
+                          </View>
+                        </View>
+                      ))}
+                    </View>
+                  )}
                   {order.status === 'EVALUATED' && (
                     <View
                       className="flex items-center"
