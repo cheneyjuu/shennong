@@ -1,10 +1,13 @@
 import type { EnvConfig } from './env'
 
 /**
- * 生产环境配置（占位，待上线前替换为真实域名）。
+ * 小程序发布环境配置。
+ *
+ * 请求域名必须与微信公众平台中配置的 request 合法域名一致，
+ * 并通过 HTTPS 访问 Pangu 的统一 API 前缀。
  */
 const prod: EnvConfig = {
-  API_BASE_URL: 'https://api.pangu.example.com/pangu/api/v1',
+  API_BASE_URL: 'https://pangu.iamedu.cn/pangu/api/v1',
   USE_MOCK: false,
   FACE_AUTH_PROVIDER: 'wechat'
 }
