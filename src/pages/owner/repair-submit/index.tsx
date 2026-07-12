@@ -1,8 +1,8 @@
-import { View, Text, ScrollView, Button, Textarea, Input } from '@tarojs/components'
+import { View, Text, ScrollView, Button, Textarea, Input, Image } from '@tarojs/components'
 import Taro, { useDidShow } from '@tarojs/taro'
 import { useState } from 'react'
 import { listMyProperties, ownerPropertyCommunity, ownerPropertyTitle, type OwnerProperty } from '@/lib/owner-properties'
-import { createPrivateRepair, createPublicRepair } from '@/lib/repair'
+import { createPrivateRepair, createPublicRepair, uploadMyRepairAttachment } from '@/lib/repair'
 import { toMiniappRichText } from '@/lib/rich-text'
 import useStore from '@/lib/store'
 import MockStatusBar from '@/components/common/MockStatusBar'
@@ -15,6 +15,12 @@ type PublicRepairScope = 'BUILDING' | 'COMMUNITY'
 interface RepairCategoryOption {
   value: string
   label: string
+}
+
+interface RepairPhoto {
+  id: string
+  path: string
+  uploaded: boolean
 }
 
 const TARGET_OPTIONS: Array<{ value: RepairTarget; label: string }> = [
@@ -58,7 +64,7 @@ export default function OwnerRepairSubmit() {
   const [category, setCategory] = useState<RepairCategoryOption | null>(null)
   const [locationText, setLocationText] = useState('')
   const [description, setDescription] = useState('')
-  const [photoIds, setPhotoIds] = useState<number[]>([1, 2])
+  const [photos, setPhotos] = useState<RepairPhoto[]>([])
   const [loading, setLoading] = useState(true)
   const [submitting, setSubmitting] = useState(false)
   const [successNo, setSuccessNo] = useState<string | null>(null)
@@ -97,6 +103,25 @@ export default function OwnerRepairSubmit() {
     setCategory(null)
   }
 
+  function imageContentType(path: string): string {
+    const extension = path.split('?')[0].split('.').pop()?.toLowerCase()
+    return ({ jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', heic: 'image/heic', heif: 'image/heif' } as Record<string, string>)[extension ?? '']
+      ?? 'image/jpeg'
+  }
+
+  async function choosePhotos() {
+    const remaining = 9 - photos.length
+    if (remaining <= 0) return
+    try {
+      const result = await Taro.chooseImage({ count: remaining, sizeType: ['compressed'], sourceType: ['album', 'camera'] })
+      const selected = result.tempFilePaths.map((path) => ({ id: `${Date.now()}-${path}`, path, uploaded: false }))
+      setPhotos((currentPhotos) => [...currentPhotos, ...selected].slice(0, 9))
+    } catch (error) {
+      if ((error as { errMsg?: string } | undefined)?.errMsg?.includes('cancel')) return
+      Taro.showToast({ title: '选择照片失败，请重试', icon: 'none' })
+    }
+  }
+
   async function submit() {
     if (!category) {
       Taro.showToast({ title: '请选择维修专业', icon: 'none' })
@@ -121,7 +146,7 @@ export default function OwnerRepairSubmit() {
     }
     setSubmitting(true)
     try {
-      const evidenceText = photoIds.length > 0 ? `业主端已上传 ${photoIds.length} 张现场照片` : undefined
+      const evidenceText = photos.length > 0 ? `业主端提交 ${photos.length} 张现场照片` : undefined
       const descriptionHtml = toMiniappRichText(description)
       const order = target === 'PRIVATE'
         ? await createPrivateRepair({
@@ -140,6 +165,13 @@ export default function OwnerRepairSubmit() {
           locationText: locationText.trim(),
           evidenceText
         })
+      for (const photo of photos.filter((item) => !item.uploaded)) {
+        await uploadMyRepairAttachment(order.workOrderId, {
+          filePath: photo.path,
+          contentType: imageContentType(photo.path)
+        })
+        setPhotos((currentPhotos) => currentPhotos.map((item) => item.id === photo.id ? { ...item, uploaded: true } : item))
+      }
       setSuccessNo(order.orderNo)
     } catch (e) {
       Taro.showToast({ title: e instanceof Error ? e.message : '提交失败', icon: 'none' })
@@ -375,29 +407,29 @@ export default function OwnerRepairSubmit() {
               }}
             />
             <Text style={{ display: 'block', fontSize: '26rpx', color: '#5A6677', margin: '28rpx 0 16rpx' }}>
-              上传照片（{photoIds.length}/9）
+              上传照片（{photos.length}/9）
             </Text>
             <View className="flex flex-wrap" style={{ gap: '16rpx' }}>
-              {photoIds.map((id) => (
+              {photos.map((photo) => (
                 <View
-                  key={id}
+                  key={photo.id}
                   className="relative flex items-center justify-center"
                   style={{ width: '144rpx', height: '144rpx', borderRadius: '16rpx', backgroundColor: '#EAF1FB' }}
                 >
-                  <MiniIcon name="camera" size={50} color="#1B4F9C" />
+                  <Image src={photo.path} mode="aspectFill" style={{ width: '144rpx', height: '144rpx', borderRadius: '16rpx' }} />
                   <View
                     className="absolute flex items-center justify-center"
-                    onClick={() => setPhotoIds((items) => items.filter((item) => item !== id))}
+                    onClick={() => setPhotos((items) => items.filter((item) => item.id !== photo.id))}
                     style={{ top: '4rpx', right: '4rpx', width: '36rpx', height: '36rpx', borderRadius: '999rpx', backgroundColor: 'rgba(0,0,0,0.5)' }}
                   >
                     <MiniIcon name="close" size={22} color="#FFFFFF" stroke={3} />
                   </View>
                 </View>
               ))}
-              {photoIds.length < 9 && (
+              {photos.length < 9 && (
                 <View
                   className="flex flex-col items-center justify-center"
-                  onClick={() => setPhotoIds((items) => [...items, Date.now()])}
+                  onClick={choosePhotos}
                   style={{ width: '144rpx', height: '144rpx', borderRadius: '16rpx', border: '3rpx dashed #D9E6F8', backgroundColor: '#FFFFFF' }}
                 >
                   <MiniIcon name="camera" size={44} color="#8A93A2" />

@@ -134,7 +134,7 @@ export interface RepairAttachmentPreviewTicket {
   expiresAt: string
 }
 
-export type RepairAttachmentKind = 'LOCATION_IMAGE' | 'SURVEY_IMAGE' | 'SURVEY_VIDEO'
+export type RepairAttachmentKind = 'OWNER_REPORT_IMAGE' | 'LOCATION_IMAGE' | 'SURVEY_IMAGE' | 'SURVEY_VIDEO'
 
 export interface RepairAttachment {
   attachmentId: number
@@ -286,6 +286,16 @@ export function createPublicRepair(input: {
   evidenceText?: string
 }): Promise<RepairWorkOrder> {
   return apiPost<RepairWorkOrder>('/me/repairs/public', input)
+}
+
+/** 关联业务：业主发起报修后，将本地现场照片上传并固化到本人创建的工单。 */
+export function uploadMyRepairAttachment(
+  workOrderId: number,
+  input: { filePath: string; contentType: string }
+): Promise<RepairAttachment> {
+  return apiUpload<RepairAttachment>(`/me/repairs/${workOrderId}/attachments`, input.filePath, 'file', {
+    contentType: input.contentType
+  })
 }
 
 export function evaluateRepair(
