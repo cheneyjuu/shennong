@@ -28,6 +28,7 @@ export default defineAppConfig({
     'pages/owner/income-detail/index',
     'pages/owner/fund-detail/index',
     'pages/owner/repair-list/index',
+    'pages/owner/repair-detail/index',
     'pages/owner/repair-submit/index',
     'pages/auth/auth-overview/index',
     'pages/auth/auth-l2/index',

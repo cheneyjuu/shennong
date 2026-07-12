@@ -1,6 +1,7 @@
 import { apiDelete, apiGet, apiPost, apiUpload } from './api'
 
 export type RepairSpaceScope = 'PRIVATE' | 'PUBLIC'
+export type RepairPublicAreaScope = 'BUILDING' | 'COMMUNITY'
 
 export type RepairStatus =
   | 'SUBMITTED'
@@ -54,6 +55,7 @@ export interface RepairWorkOrder {
   description?: string | null
   source: string
   spaceScope: RepairSpaceScope
+  publicAreaScope?: RepairPublicAreaScope | null
   status: RepairStatus
   reporterAccountId: number
   reporterUid?: number | null
@@ -100,6 +102,36 @@ export interface RepairLocationOptions {
 export interface RepairDecisionRoom {
   roomId: number
   buildArea: number
+}
+
+export interface RepairOwnerLocalDecision {
+  decisionId: number
+  workOrderId: number
+  orderNo: string
+  title: string
+  locationText?: string | null
+  surveySummary?: string | null
+  scopeLabel?: string | null
+  opid: number
+  roomId: number
+  roomName: string
+  buildArea: number
+  supplierName: string
+  quoteAmount: number
+  quoteSummary?: string | null
+  quoteAttachmentId?: number | null
+  myChoice?: 'AGREE' | 'DISAGREE' | 'ABSTAIN' | null
+}
+
+export interface RepairAttachmentPreviewTicket {
+  attachmentId: number
+  originalFileName: string
+  contentType: string
+  actualSize: number
+  previewUrl: string
+  pagePreviewUrls?: string[]
+  converted: boolean
+  expiresAt: string
 }
 
 export type RepairAttachmentKind = 'LOCATION_IMAGE' | 'SURVEY_IMAGE' | 'SURVEY_VIDEO'
@@ -149,14 +181,14 @@ export const REPAIR_STATUS_LABEL: Record<RepairStatus, string> = {
   NEED_MANUAL_LOCATION: '待补充位置',
   VERIFIED: '已核验',
   ASSIGNED: '已派单',
-  SURVEYING: '初勘中',
-  SURVEY_COMPLETED: '初勘已完成',
+  SURVEYING: '勘验中',
+  SURVEY_COMPLETED: '勘验已完成',
   QUOTE_COLLECTING: '询价中',
   QUOTE_SUBMITTED: '已报价',
   SUPPLIER_RECOMMENDED: '已定供应商',
   PLAN_SUBMITTED: '方案已提交',
-  LOCAL_DECISION_PENDING: '楼栋接龙中',
-  LOCAL_DECISION_PASSED: '接龙已通过',
+  LOCAL_DECISION_PENDING: '楼栋表决中',
+  LOCAL_DECISION_PASSED: '楼栋表决已通过',
   ASSEMBLY_DECISION_PENDING: '业主大会表决中',
   APPROVAL_DOCUMENT_PREPARING: '报审文件编制中',
   PRICE_REVIEW_PENDING: '待审价',
@@ -210,6 +242,30 @@ export function listMyRepairs(): Promise<RepairWorkOrder[]> {
   return apiGet<RepairWorkOrder[]>('/me/repairs')
 }
 
+export function getMyRepair(workOrderId: number): Promise<RepairWorkOrder> {
+  return apiGet<RepairWorkOrder>(`/me/repairs/${workOrderId}`)
+}
+
+export function listMyRepairLocalDecisions(): Promise<RepairOwnerLocalDecision[]> {
+  return apiGet<RepairOwnerLocalDecision[]>('/me/repair-local-decisions')
+}
+
+export function submitMyRepairLocalDecisionVote(
+  decisionId: number,
+  input: { opid: number; choice: 'AGREE' | 'DISAGREE' | 'ABSTAIN' }
+): Promise<RepairOwnerLocalDecision> {
+  return apiPost<RepairOwnerLocalDecision>(`/me/repair-local-decisions/${decisionId}/votes`, input)
+}
+
+export function getMyRepairDecisionQuotePreview(
+  decisionId: number,
+  opid: number
+): Promise<RepairAttachmentPreviewTicket> {
+  return apiGet<RepairAttachmentPreviewTicket>(
+    `/me/repair-local-decisions/${decisionId}/quote-preview?opid=${encodeURIComponent(String(opid))}`
+  )
+}
+
 export function createPrivateRepair(input: {
   opid: number
   title: string
@@ -221,6 +277,7 @@ export function createPrivateRepair(input: {
 }
 
 export function createPublicRepair(input: {
+  publicAreaScope: RepairPublicAreaScope
   buildingId?: number | null
   locationText?: string
   title: string

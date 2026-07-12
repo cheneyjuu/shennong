@@ -219,30 +219,6 @@ export default function WorkerRepairList() {
     }
   }
 
-  async function chooseFieldEvidenceImages() {
-    const remaining = 3 - fieldEvidenceImages.length
-    if (remaining <= 0) return
-    mediaPickerActiveRef.current = true
-    try {
-      const res = await Taro.chooseImage({
-        count: remaining,
-        sizeType: ['compressed'],
-        sourceType: ['camera', 'album']
-      })
-      const images = res.tempFiles.map((file) => ({
-        path: file.path,
-        size: file.size,
-        contentType: mediaContentType(file.path, 'image/jpeg')
-      }))
-      setFieldEvidenceImages((current) => [...current, ...images].slice(0, 3))
-    } catch {
-      Taro.showToast({ title: '未选择现场证据', icon: 'none' })
-    } finally {
-      mediaPickerActiveRef.current = false
-      mediaPickerClosedAtRef.current = Date.now()
-    }
-  }
-
   async function chooseFieldEvidenceMedia() {
     const mediaType: Array<'image' | 'video'> = []
     if (fieldEvidenceImages.length < 3) mediaType.push('image')
@@ -297,33 +273,17 @@ export default function WorkerRepairList() {
     }
   }
 
-  async function submitFieldSupplement() {
-    if (!selected) return
-    if (!selectedBuilding) {
-      Taro.showToast({ title: '请选择楼栋', icon: 'none' })
-      return
-    }
-    if (selected.spaceScope === 'PRIVATE' && roomChoices.length > 0 && !selectedRoom) {
-      Taro.showToast({ title: '请选择房号', icon: 'none' })
-      return
-    }
-    if (!fieldSupplement.trim()) {
-      Taro.showToast({ title: '请填写现场补充说明', icon: 'none' })
-      return
-    }
-    await submitAttachmentAction(
-      'correct-location', 'LOCATION_IMAGE', false, {
-        buildingId: selectedBuilding.buildingId,
-        roomId: selectedRoom?.roomId,
-        locationText: locationText.trim(),
-        reason: '物业现场补充信息',
-        fieldSupplement: fieldSupplement.trim()
-      },
-      '现场信息已补充'
-    )
-  }
-
   async function submitSurvey() {
+    if (!selected) return
+    if (selected.needManualLocation && selected.spaceScope === 'PRIVATE' && !selectedBuilding) {
+      Taro.showToast({ title: '请先确认维修楼栋', icon: 'none' })
+      return
+    }
+    if (selected.needManualLocation && selected.spaceScope === 'PUBLIC'
+      && !selectedBuilding && !locationText.trim()) {
+      Taro.showToast({ title: '请选择楼栋，或填写小区公共区域的具体位置', icon: 'none' })
+      return
+    }
     if (!surveySummary.trim()) {
       Taro.showToast({ title: '请填写勘验结论与维修建议', icon: 'none' })
       return
@@ -333,8 +293,15 @@ export default function WorkerRepairList() {
       return
     }
     await submitAttachmentAction(
-      'submit-survey', 'SURVEY_IMAGE', true,
+      'submit-inspection', 'SURVEY_IMAGE', true,
       {
+        publicAreaScope: selected.needManualLocation && selected.spaceScope === 'PUBLIC'
+          ? (selectedBuilding ? 'BUILDING' : 'COMMUNITY')
+          : undefined,
+        buildingId: selected.needManualLocation ? selectedBuilding?.buildingId : undefined,
+        roomId: selected.needManualLocation ? selectedRoom?.roomId : undefined,
+        locationText: selected.needManualLocation ? locationText.trim() : undefined,
+        fieldSupplement: selected.needManualLocation ? fieldSupplement.trim() : undefined,
         surveySummary: surveySummary.trim(),
         riskLevel,
         remark: '小程序提交现场勘验记录'
@@ -503,84 +470,10 @@ export default function WorkerRepairList() {
                         backgroundColor: '#FFFFFF'
                       }}
                     />
-                    <View className="flex" style={{ gap: '16rpx', marginTop: '18rpx', flexWrap: 'wrap' }}>
-                      {fieldEvidenceImages.map((image, index) => (
-                        <View key={image.path} style={{ position: 'relative' }}>
-                          <Image
-                            src={image.path}
-                            mode="aspectFill"
-                            style={{
-                              width: '144rpx',
-                              height: '144rpx',
-                              borderRadius: '16rpx',
-                              backgroundColor: '#EAF1FB'
-                            }}
-                          />
-                          <View
-                            onClick={() => setFieldEvidenceImages((current) => current.filter((_, i) => i !== index))}
-                            className="flex items-center justify-center"
-                            style={{
-                              position: 'absolute',
-                              right: '-10rpx',
-                              top: '-10rpx',
-                              width: '40rpx',
-                              height: '40rpx',
-                              borderRadius: '999rpx',
-                              backgroundColor: '#1A2230'
-                            }}
-                          >
-                            <MiniIcon name="close" size={20} color="#FFFFFF" stroke={4} />
-                          </View>
-                        </View>
-                      ))}
-                      {fieldEvidenceImages.length < 3 && (
-                        <View
-                          onClick={chooseFieldEvidenceImages}
-                          className="flex flex-col items-center justify-center"
-                          style={{
-                            width: '144rpx',
-                            height: '144rpx',
-                            borderRadius: '16rpx',
-                            border: '2rpx dashed #B8C7DC',
-                            backgroundColor: '#FFFFFF'
-                          }}
-                        >
-                          <MiniIcon name="camera" size={40} color="#1B4F9C" />
-                          <Text style={{ fontSize: '22rpx', color: '#1B4F9C', marginTop: '10rpx' }}>上传</Text>
-                        </View>
-                      )}
-                    </View>
-                    <Button
-                      loading={acting}
-                      onClick={submitFieldSupplement}
-                      style={{ marginTop: '20rpx', backgroundColor: '#1B4F9C', color: '#FFFFFF', borderRadius: '16rpx' }}
-                    >
-                      {uploadProgress || '保存现场补充'}
-                    </Button>
                   </View>
                 )}
 
-                {['SUBMITTED', 'PENDING_VERIFY'].includes(selected.status) && (
-                  <Button
-                    loading={acting}
-                    onClick={() => doAction('verify-location', { remark: '小程序现场核验通过' }, '已核验')}
-                    style={{ backgroundColor: '#1B4F9C', color: '#FFFFFF', borderRadius: '16rpx' }}
-                  >
-                    现场核验通过
-                  </Button>
-                )}
-
-                {selected.status === 'ASSIGNED' && (
-                  <Button
-                    loading={acting}
-                    onClick={() => doAction('start-survey', { remark: '开始现场勘验' }, '已开始勘验')}
-                    style={{ backgroundColor: '#1B4F9C', color: '#FFFFFF', borderRadius: '16rpx' }}
-                  >
-                    开始勘验
-                  </Button>
-                )}
-
-                {selected.status === 'SURVEYING' && (
+                {['SUBMITTED', 'NEED_MANUAL_LOCATION', 'PENDING_VERIFY', 'VERIFIED', 'ASSIGNED', 'SURVEYING'].includes(selected.status) && (
                   <View>
                     <View className="flex items-start justify-between" style={{ gap: '20rpx' }}>
                       <View style={{ flex: 1 }}>

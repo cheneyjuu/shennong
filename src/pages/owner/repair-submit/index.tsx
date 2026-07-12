@@ -30,20 +30,20 @@ const PUBLIC_SCOPE_OPTIONS: Array<{ value: PublicRepairScope; label: string }> =
 const CATEGORY_OPTIONS: Record<RepairTarget, RepairCategoryOption[]> = {
   PRIVATE: [
     { value: 'PLUMBING', label: '水管漏水' },
-    { value: 'ELECTRIC', label: '电路故障' },
+    { value: 'ELECTRICAL', label: '电路故障' },
     { value: 'DOOR_WINDOW', label: '门窗故障' },
-    { value: 'WALL_LEAK', label: '墙面渗漏' },
+    { value: 'WATERPROOFING', label: '墙面渗漏' },
     { value: 'OTHER', label: '其他' }
   ],
   PUBLIC: [
     { value: 'ELEVATOR', label: '电梯故障' },
     { value: 'PUBLIC_LIGHTING', label: '公共照明' },
-    { value: 'PUBLIC_PIPE', label: '公共水管' },
+    { value: 'PLUMBING', label: '公共水管' },
     { value: 'ROAD', label: '路面破损' },
     { value: 'GREENING', label: '绿化养护' },
     { value: 'ACCESS_CONTROL', label: '门禁系统' },
     { value: 'SANITATION', label: '环境卫生' },
-    { value: 'FIRE', label: '消防设施' },
+    { value: 'FIRE_PROTECTION', label: '消防设施' },
     { value: 'OTHER', label: '其他' }
   ]
 }
@@ -99,7 +99,7 @@ export default function OwnerRepairSubmit() {
 
   async function submit() {
     if (!category) {
-      Taro.showToast({ title: '请选择报修类型', icon: 'none' })
+      Taro.showToast({ title: '请选择维修专业', icon: 'none' })
       return
     }
     if (!description.trim()) {
@@ -132,6 +132,7 @@ export default function OwnerRepairSubmit() {
           evidenceText
         })
         : await createPublicRepair({
+          publicAreaScope: publicScope,
           buildingId: publicScope === 'BUILDING' ? selectedProperty?.buildingId : null,
           title: category.label,
           description: descriptionHtml,
@@ -323,7 +324,7 @@ export default function OwnerRepairSubmit() {
             }}
           >
             <Text style={{ display: 'block', fontSize: '26rpx', color: '#5A6677', marginBottom: '24rpx' }}>
-              报修类型
+              维修专业
             </Text>
             <View className="flex flex-wrap" style={{ gap: '16rpx' }}>
               {categoryOptions.map((item) => {
