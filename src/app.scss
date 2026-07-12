@@ -53,3 +53,71 @@ scroll-view {
   line-height: 1;
   text-align: center;
 }
+
+/* 关联业务：为业主端高频查看、返回和消息入口提供轻量反馈，避免动画干扰表决与报修操作。 */
+@keyframes page-enter {
+  from {
+    opacity: 0;
+    transform: translateY(12rpx);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes nav-enter {
+  from {
+    opacity: 0;
+    transform: translateY(-10rpx);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes bell-attention {
+  0%, 64%, 100% {
+    transform: rotate(0deg);
+  }
+  72% {
+    transform: rotate(-9deg);
+  }
+  80% {
+    transform: rotate(7deg);
+  }
+  88% {
+    transform: rotate(-4deg);
+  }
+}
+
+.motion-page-enter {
+  animation: page-enter 360ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.motion-nav-enter {
+  animation: nav-enter 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.motion-bell-attention {
+  animation: bell-attention 820ms ease-in-out 260ms both;
+  transform-origin: 50% 16%;
+}
+
+.motion-press {
+  transition: transform 140ms ease, opacity 140ms ease;
+}
+
+.motion-press:active {
+  opacity: 0.78;
+  transform: scale(0.94);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .motion-page-enter,
+  .motion-nav-enter,
+  .motion-bell-attention {
+    animation: none;
+  }
+}

@@ -120,18 +120,6 @@ export default function Workbench() {
             }}
           >
             <MiniIcon name="bell" size={34} color="#FFFFFF" />
-            <View
-              className="absolute"
-              style={{
-                top: '16rpx',
-                right: '18rpx',
-                width: '14rpx',
-                height: '14rpx',
-                borderRadius: '999rpx',
-                backgroundColor: '#FF4D4F',
-                border: `3rpx solid ${role.colorDark}`
-              }}
-            />
           </View>
         </View>
       </View>

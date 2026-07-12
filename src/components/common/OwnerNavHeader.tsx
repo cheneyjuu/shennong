@@ -2,6 +2,7 @@ import { View, Text } from '@tarojs/components'
 import Taro from '@tarojs/taro'
 import { ReactNode } from 'react'
 import MockStatusBar from './MockStatusBar'
+import MiniIcon from './MiniIcon'
 
 interface Props {
   title: string
@@ -23,18 +24,18 @@ export default function OwnerNavHeader({ title, right, light = false, transparen
     >
       <MockStatusBar light={light} />
       <View
-        className="flex items-center"
+        className="motion-nav-enter flex items-center"
         style={{
           height: '88rpx',
           padding: '0 16rpx'
         }}
       >
         <View
-          className="flex items-center justify-center"
+          className="motion-press flex items-center justify-center"
           onClick={onBack ?? (() => Taro.navigateBack())}
           style={{ width: '72rpx', height: '72rpx' }}
         >
-          <Text style={{ fontSize: '52rpx', lineHeight: 1, color }}>‹</Text>
+          <MiniIcon name="chevron-left" size={40} color={color} />
         </View>
         <Text
           className="flex-1"

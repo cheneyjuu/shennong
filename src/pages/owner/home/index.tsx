@@ -96,7 +96,7 @@ export default function OwnerHome() {
   return (
     <ScrollView
       scrollY
-      className="min-h-screen"
+      className="min-h-screen motion-page-enter"
       style={{ backgroundColor: '#F4F6FA', paddingBottom: '200rpx' }}
     >
       {/* 蓝色头部 */}
@@ -121,7 +121,7 @@ export default function OwnerHome() {
             </View>
           </View>
           <View
-            className="relative flex items-center justify-center"
+            className="motion-press motion-bell-attention relative flex items-center justify-center"
             onClick={() => Taro.navigateTo({ url: '/pages/owner/messages/index' })}
             style={{
               width: '76rpx',
@@ -129,26 +129,8 @@ export default function OwnerHome() {
               borderRadius: '999rpx',
               backgroundColor: 'rgba(255,255,255,0.14)'
             }}
-          >
-            <MiniIcon name="bell" size={34} color="#FFFFFF" />
-            {unreadCount > 0 && (
-              <View
-                className="absolute flex items-center justify-center"
-                style={{
-                  top: '8rpx',
-                  right: '8rpx',
-                  minWidth: '32rpx',
-                  height: '32rpx',
-                  padding: '0 8rpx',
-                  borderRadius: '999rpx',
-                  backgroundColor: '#D14343'
-                }}
-              >
-                <Text style={{ color: '#FFFFFF', fontSize: '20rpx', fontWeight: 700 }}>
-                  {unreadCount}
-                </Text>
-              </View>
-            )}
+            >
+              <MiniIcon name="bell" size={34} color="#FFFFFF" />
           </View>
         </View>
       </View>
