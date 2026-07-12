@@ -1,9 +1,11 @@
+// 关联业务：调用真实身份证 OCR 与实名认证接口，避免将固定测试身份写入当前业主会话。
 import { View, Text, Input, Button, ScrollView } from '@tarojs/components'
 import Taro from '@tarojs/taro'
 import { useState } from 'react'
 import OwnerNavHeader from '@/components/common/OwnerNavHeader'
 import MiniIcon from '@/components/common/MiniIcon'
-import { verifyRealName } from '@/lib/auth'
+import useStore from '@/lib/store'
+import { loadSession, recognizeIdCard, verifyRealName } from '@/lib/auth'
 
 /**
  * L2 实名认证页——对齐 shennong 设计稿 AuthL2.tsx。
@@ -19,20 +21,45 @@ export default function AuthL2() {
   const [name, setName] = useState('')
   const [idno, setIdno] = useState('')
   const [scanned, setScanned] = useState(false)
+  const [recognizing, setRecognizing] = useState(false)
   const [submitting, setSubmitting] = useState(false)
+  const setSession = useStore((state) => state.setSession)
   const ok = name.trim().length >= 2 && idno.trim().length >= 15 && idno.trim().length <= 18
 
-  function scanIdCard() {
-    setScanned(true)
-    setName('张伟')
-    setIdno('310101199001011234')
+  async function scanIdCard() {
+    if (recognizing) return
+    try {
+      const picked = await Taro.chooseImage({
+        count: 1,
+        sizeType: ['compressed'],
+        sourceType: ['camera', 'album']
+      })
+      const path = picked.tempFilePaths[0]
+      if (!path) return
+      setRecognizing(true)
+      const imageBase64 = Taro.getFileSystemManager().readFileSync(path, 'base64') as string
+      const result = await recognizeIdCard(imageBase64)
+      if (!result.recognized || !result.realName || !result.idCardNumber) {
+        Taro.showToast({ title: result.reason || '未识别出有效证件信息', icon: 'none' })
+        return
+      }
+      setName(result.realName)
+      setIdno(result.idCardNumber)
+      setScanned(true)
+    } catch (error) {
+      Taro.showToast({ title: error instanceof Error ? error.message : '身份证识别失败', icon: 'none' })
+    } finally {
+      setRecognizing(false)
+    }
   }
 
   async function submit() {
     if (!ok || submitting) return
     setSubmitting(true)
     try {
-      await verifyRealName(name.trim(), idno.trim())
+      const user = await verifyRealName(name.trim(), idno.trim())
+      const session = loadSession()
+      if (session) setSession({ ...session, user })
       Taro.redirectTo({ url: '/pages/auth/auth-result/index?state=success' })
     } catch (e) {
       Taro.showToast({ title: e instanceof Error ? e.message : '认证失败', icon: 'none' })
@@ -121,7 +148,7 @@ export default function AuthL2() {
                       fontWeight: 600
                     }}
                   >
-                    点击拍摄 / 上传身份证
+                    {recognizing ? '识别中...' : '点击拍摄 / 上传身份证'}
                   </Text>
                   <View className="flex items-center" style={{ gap: '6rpx', marginTop: '8rpx' }}>
                     <MiniIcon name="camera" size={24} color="#5A6677" stroke={2} />

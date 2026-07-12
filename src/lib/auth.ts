@@ -21,6 +21,10 @@ export interface UserInfo {
   auth_level: number
   role_key: string | null
   permissions: string[]
+  /** 当前账户已实名时返回姓名；未实名时为空，不能由产权名册反向补全。 */
+  display_name?: string | null
+  /** 当前账户本人手机号，仅用于本人侧展示与核验。 */
+  phone?: string | null
 }
 
 export interface Session {
@@ -129,6 +133,23 @@ export async function verifyRealName(realName: string, idCardNumber: string): Pr
     saveSession({ ...session, user: data.user_info })
   }
   return data.user_info
+}
+
+export interface IdCardOcrResult {
+  recognized: boolean
+  provider: string
+  realName: string | null
+  idCardNumber: string | null
+  maskedIdCardNumber: string | null
+  reason: string | null
+}
+
+/** 调用后端身份证 OCR；不在客户端预填虚构姓名或身份证号。 */
+export function recognizeIdCard(imageBase64: string): Promise<IdCardOcrResult> {
+  return apiPost<IdCardOcrResult>('/me/auth/l2/ocr', {
+    imageBase64,
+    cardSide: 'FRONT'
+  })
 }
 
 /**

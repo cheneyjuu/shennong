@@ -1,3 +1,4 @@
+// 关联业务：展示当前登录业主的实际会话资料与本人名下房产，禁止展示固定测试身份。
 import { View, Text, ScrollView } from '@tarojs/components'
 import Taro, { useDidShow } from '@tarojs/taro'
 import { useState } from 'react'
@@ -29,18 +30,22 @@ export default function OwnerProfile() {
   const user = useStore((s) => s.user)
   const authLevel = user?.auth_level ?? 1
   const authMeta = AUTH_LEVEL_META[authLevel] ?? AUTH_LEVEL_META[1]
-  const unreadCount = 2 // mock 公告未读
   const [repairCount, setRepairCount] = useState(0)
   const [propertyCount, setPropertyCount] = useState(0)
+  const [communityName, setCommunityName] = useState<string | null>(null)
+  const displayName = user?.display_name?.trim() || '未实名用户'
+  const avatarText = displayName.slice(0, 1)
 
   useDidShow(async () => {
     try {
       const [repairs, properties] = await Promise.all([listMyRepairs(), listMyProperties()])
       setRepairCount(repairs.length)
       setPropertyCount(properties.length)
+      setCommunityName(properties[0]?.communityName ?? null)
     } catch {
       setRepairCount(0)
       setPropertyCount(0)
+      setCommunityName(null)
     }
   })
 
@@ -63,7 +68,7 @@ export default function OwnerProfile() {
     },
     {
       items: [
-        { icon: 'bell', label: '消息中心', badge: unreadCount, onClick: () => Taro.navigateTo({ url: '/pages/owner/messages/index' }) },
+        { icon: 'bell', label: '消息中心', onClick: () => Taro.navigateTo({ url: '/pages/owner/messages/index' }) },
         {
           icon: 'shield',
           label: '实名认证',
@@ -97,11 +102,11 @@ export default function OwnerProfile() {
               backgroundColor: 'rgba(255,255,255,0.16)'
             }}
           >
-            <Text style={{ color: '#FFFFFF', fontSize: '48rpx', fontWeight: 700 }}>张</Text>
+            <Text style={{ color: '#FFFFFF', fontSize: '48rpx', fontWeight: 700 }}>{avatarText}</Text>
           </View>
           <View className="flex-1">
             <View className="flex items-center" style={{ gap: '16rpx' }}>
-              <Text style={{ fontSize: '38rpx', fontWeight: 700, color: '#FFFFFF' }}>张伟</Text>
+              <Text style={{ fontSize: '38rpx', fontWeight: 700, color: '#FFFFFF' }}>{displayName}</Text>
               <View
                 style={{
                   padding: '4rpx 12rpx',
@@ -122,7 +127,7 @@ export default function OwnerProfile() {
                 display: 'block'
               }}
             >
-              盘古·和畅雅苑 · 名下 {propertyCount} 套房产
+              {communityName ? `${communityName} · 名下 ${propertyCount} 套房产` : '尚未绑定房产'}
             </Text>
           </View>
         </View>
@@ -135,7 +140,6 @@ export default function OwnerProfile() {
           style={{ borderRadius: '24rpx', padding: '8rpx', boxShadow: '0 2rpx 16rpx rgba(20,60,120,0.06)' }}
         >
           {[
-            { n: '12', l: '累计投票' },
             { n: String(propertyCount), l: '名下房产' },
             { n: String(repairCount), l: '报修记录' }
           ].map((x, i) => (
