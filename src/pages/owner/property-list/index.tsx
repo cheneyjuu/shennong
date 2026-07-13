@@ -1,5 +1,6 @@
+// 关联业务：业主在切换小区后明确选择对应房产，确保投票等权利仍以该房产的专有面积身份计算。
 import { View, Text, ScrollView } from '@tarojs/components'
-import Taro, { useDidShow } from '@tarojs/taro'
+import Taro, { useDidShow, useRouter } from '@tarojs/taro'
 import { useState } from 'react'
 import useStore from '@/lib/store'
 import {
@@ -20,10 +21,15 @@ import MiniIcon from '@/components/common/MiniIcon'
  *    选中态：蓝色边框 + 右侧蓝色圆形勾选
  */
 export default function PropertyList() {
+  const router = useRouter()
   const activeOpid = useStore((s) => s.activeOpid)
   const setActiveOpid = useStore((s) => s.setActiveOpid)
   const [items, setItems] = useState<OwnerProperty[]>([])
   const [loading, setLoading] = useState(true)
+  const tenantId = Number(router.params.tenantId)
+  const scopedToCommunity = Number.isSafeInteger(tenantId) && tenantId > 0
+  const visibleItems = scopedToCommunity ? items.filter((item) => item.tenantId === tenantId) : items
+  const scopedCommunityName = visibleItems[0] ? ownerPropertyCommunity(visibleItems[0]) : ''
 
   useDidShow(async () => {
     setLoading(true)
@@ -38,7 +44,7 @@ export default function PropertyList() {
 
   return (
     <View className="min-h-screen flex flex-col" style={{ backgroundColor: '#F4F6FA' }}>
-      <OwnerNavHeader title="切换房产身份" />
+      <OwnerNavHeader title={scopedToCommunity ? '选择本小区房产' : '切换房产身份'} />
       <ScrollView scrollY className="flex-1" style={{ minHeight: 0 }}>
         <View style={{ padding: '0 32rpx 48rpx' }}>
           <Text
@@ -50,16 +56,22 @@ export default function PropertyList() {
               lineHeight: 1.6
             }}
           >
-            您名下共有 {items.length} 套房产。投票时将以当前选中房产的
-            <Text style={{ color: '#1A2230', fontWeight: 600 }}>专有面积</Text>
-            参与表决，请确认当前活跃房产。
+            {scopedToCommunity ? (
+              `${scopedCommunityName} 下共有 ${visibleItems.length} 套房产，请确认本次进入小区的房产。`
+            ) : (
+              <>
+                您名下共有 {items.length} 套房产。投票时将以当前选中房产的
+                <Text style={{ color: '#1A2230', fontWeight: 600 }}>专有面积</Text>
+                参与表决，请确认当前活跃房产。
+              </>
+            )}
           </Text>
 
           {loading ? (
             <View className="text-center" style={{ padding: '120rpx 0' }}>
               <Text style={{ color: '#8A93A2' }}>加载中…</Text>
             </View>
-          ) : items.length === 0 ? (
+          ) : visibleItems.length === 0 ? (
             <View className="text-center" style={{ padding: '120rpx 0' }}>
               <View className="flex justify-center">
                 <MiniIcon name="home" size={80} color="#8A93A2" />
@@ -70,7 +82,7 @@ export default function PropertyList() {
             </View>
           ) : (
             <View className="flex flex-col" style={{ gap: '24rpx' }}>
-              {items.map((p) => {
+              {visibleItems.map((p) => {
                 const active = p.opid === activeOpid
                 const title = ownerPropertyTitle(p)
                 return (

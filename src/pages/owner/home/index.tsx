@@ -37,6 +37,33 @@ function subjectDetailUrl(subject: OwnerSubject): string {
     : `/pages/owner/voting-detail/index?id=${subject.subjectId}`
 }
 
+/** 首页小区选择只负责定位候选房产，最终身份仍由房产专有面积对应的 opid 确认。 */
+interface CommunityGroup {
+  tenantId: number
+  name: string
+  properties: OwnerProperty[]
+}
+
+function groupPropertiesByCommunity(properties: OwnerProperty[]): CommunityGroup[] {
+  const groups = new Map<number, CommunityGroup>()
+
+  properties.forEach((property) => {
+    const existing = groups.get(property.tenantId)
+    if (existing) {
+      existing.properties.push(property)
+      return
+    }
+
+    groups.set(property.tenantId, {
+      tenantId: property.tenantId,
+      name: ownerPropertyCommunity(property),
+      properties: [property]
+    })
+  })
+
+  return [...groups.values()]
+}
+
 /**
  * 业主首页——对齐 shennong 设计稿 Home.tsx。
  *
@@ -91,9 +118,38 @@ export default function OwnerHome() {
   })
 
   const activeProperty = properties.find((p) => p.opid === activeOpid) ?? properties[0]
+  const communityGroups = groupPropertiesByCommunity(properties)
   const authLevel = user?.auth_level ?? 1
   const unreadCount = 2 // mock：公告未读数（后端无公告模块）
   const capsuleRightInset = getMiniProgramCapsuleRightInset()
+
+  async function selectCommunity() {
+    if (communityGroups.length <= 1) {
+      Taro.navigateTo({ url: '/pages/owner/property-list/index' })
+      return
+    }
+
+    try {
+      const { tapIndex } = await Taro.showActionSheet({
+        itemList: communityGroups.map((group) => `${group.name} · ${group.properties.length} 套房产`)
+      })
+      const selectedGroup = communityGroups[tapIndex]
+
+      if (!selectedGroup) return
+
+      if (selectedGroup.properties.length === 1) {
+        setActiveOpid(selectedGroup.properties[0].opid)
+        Taro.showToast({ title: `已切换至${selectedGroup.name}`, icon: 'success' })
+        return
+      }
+
+      Taro.navigateTo({
+        url: `/pages/owner/property-list/index?tenantId=${selectedGroup.tenantId}`
+      })
+    } catch {
+      // 用户主动关闭小区选择面板时无需额外提示。
+    }
+  }
 
   return (
     <ScrollView
@@ -102,39 +158,106 @@ export default function OwnerHome() {
       style={{ backgroundColor: '#F4F6FA', paddingBottom: '200rpx' }}
     >
       {/* 蓝色头部 */}
-      <View style={{ backgroundColor: '#1B4F9C', paddingBottom: '32rpx' }}>
+      <View style={{ backgroundColor: '#1B4F9C', paddingBottom: '48rpx' }}>
         <MockStatusBar light />
         <View
-          className="flex items-center justify-between"
-          style={{ padding: '4rpx 32rpx 0', paddingRight: capsuleRightInset }}
+          className="flex items-start justify-between"
+          style={{ padding: '18rpx 32rpx 0', paddingRight: capsuleRightInset }}
         >
-          <View
-            onClick={() => Taro.navigateTo({ url: '/pages/owner/property-list/index' })}
-            className="motion-press flex flex-col flex-1"
-            style={{ minWidth: 0 }}
-          >
-            <Text style={{ fontSize: '22rpx', color: 'rgba(255,255,255,0.7)' }}>
-              {activeProperty ? ownerPropertyCommunity(activeProperty) : '未关联小区'}
-            </Text>
-            <View className="flex items-center" style={{ gap: '8rpx', marginTop: '4rpx' }}>
-              <Text style={{ color: '#FFFFFF', fontSize: '32rpx', fontWeight: 600 }}>
-                {activeProperty ? ownerPropertyTitle(activeProperty) : '未关联房产'}
+          <View className="flex flex-col flex-1" style={{ minWidth: 0 }}>
+            <Text style={{ fontSize: '22rpx', color: 'rgba(255,255,255,0.7)' }}>当前小区</Text>
+            <View
+              onClick={selectCommunity}
+              className="motion-press flex items-center"
+              style={{ gap: '10rpx', marginTop: '8rpx', minWidth: 0 }}
+            >
+              <Text
+                className="flex-1"
+                style={{
+                  minWidth: 0,
+                  color: '#FFFFFF',
+                  fontSize: '42rpx',
+                  fontWeight: 700,
+                  lineHeight: 1.2,
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                  whiteSpace: 'nowrap'
+                }}
+              >
+                {activeProperty ? ownerPropertyCommunity(activeProperty) : '未关联小区'}
               </Text>
-              <MiniIcon name="chevron-down" size={24} color="#FFFFFF" stroke={2} />
+              {communityGroups.length > 1 && (
+                <Text
+                  style={{
+                    flexShrink: 0,
+                    padding: '5rpx 10rpx',
+                    borderRadius: '10rpx',
+                    color: '#DCEAFF',
+                    fontSize: '20rpx',
+                    backgroundColor: 'rgba(255,255,255,0.14)'
+                  }}
+                >
+                  {communityGroups.length} 个小区
+                </Text>
+              )}
+              <MiniIcon name="chevron-down" size={28} color="#FFFFFF" stroke={2.4} />
+            </View>
+            <View
+              onClick={() => Taro.navigateTo({ url: '/pages/owner/property-list/index' })}
+              className="motion-press flex items-center"
+              style={{
+                gap: '14rpx',
+                marginTop: '24rpx',
+                paddingTop: '22rpx',
+                borderTop: '1rpx solid rgba(255,255,255,0.22)'
+              }}
+            >
+              <View
+                className="flex items-center justify-center"
+                style={{
+                  flexShrink: 0,
+                  width: '56rpx',
+                  height: '56rpx',
+                  borderRadius: '14rpx',
+                  backgroundColor: 'rgba(255,255,255,0.14)'
+                }}
+              >
+                <MiniIcon name="home" size={28} color="#FFFFFF" />
+              </View>
+              <View className="flex flex-col flex-1" style={{ minWidth: 0 }}>
+                <Text style={{ fontSize: '20rpx', color: 'rgba(255,255,255,0.66)' }}>当前房产</Text>
+                <Text
+                  style={{
+                    marginTop: '3rpx',
+                    color: '#FFFFFF',
+                    fontSize: '30rpx',
+                    fontWeight: 600,
+                    lineHeight: 1.3,
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis',
+                    whiteSpace: 'nowrap'
+                  }}
+                >
+                  {activeProperty ? ownerPropertyTitle(activeProperty) : '未关联房产'}
+                </Text>
+              </View>
+              <MiniIcon name="chevron-right" size={28} color="rgba(255,255,255,0.82)" stroke={2} />
             </View>
           </View>
           <View
             className="motion-press motion-bell-attention relative flex items-center justify-center"
             onClick={() => Taro.navigateTo({ url: '/pages/owner/messages/index' })}
             style={{
-              marginLeft: '24rpx',
+              flexShrink: 0,
+              marginLeft: '18rpx',
+              marginTop: '30rpx',
               width: '76rpx',
               height: '76rpx',
               borderRadius: '999rpx',
               backgroundColor: 'rgba(255,255,255,0.14)'
             }}
-            >
-              <MiniIcon name="bell" size={34} color="#FFFFFF" />
+          >
+            <MiniIcon name="bell" size={34} color="#FFFFFF" />
           </View>
         </View>
       </View>
