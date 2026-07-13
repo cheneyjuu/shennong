@@ -25,6 +25,10 @@ export interface UserInfo {
   display_name?: string | null
   /** 当前账户本人手机号，仅用于本人侧展示与核验。 */
   phone?: string | null
+  /** 当前 token 对应的小区名称，由后端租户上下文返回。 */
+  tenant_name?: string | null
+  /** 当前小区的物业管理模式，仅用于按后端事实展示。 */
+  property_mode?: string | null
 }
 
 export interface Session {
@@ -86,6 +90,20 @@ interface LoginResponse {
   user_info: UserInfo
 }
 
+interface SwitchTenantResponse {
+  new_access_token: string
+  expires_in?: number
+  active_tenant_id: number
+  active_opid_list: number[]
+  user_info?: UserInfo
+}
+
+export interface TenantSwitchResult {
+  session: Session
+  activeTenantId: number
+  activeOpids: number[]
+}
+
 /**
  * 手机号 + 短信码登录（兜底路径）。
  * `clientPortal=AUTO` 让后端按手机号自动判定身份（依赖后端 PR-A）。
@@ -124,6 +142,31 @@ export async function loginByWechat(code: string, encryptedData: string, iv: str
   }
   saveSession(session)
   return session
+}
+
+/**
+ * 业主跨小区切换租户上下文。
+ * 房产归属、目标 tenant 与可用 opid 均以后端校验结果为准，客户端不自行改写权限事实。
+ */
+export async function switchOwnerTenant(targetTenantId: number): Promise<TenantSwitchResult> {
+  const current = loadSession()
+  if (!current) {
+    throw new Error('当前登录状态已失效，请重新登录')
+  }
+
+  const data = await apiPost<SwitchTenantResponse>('/auth/switch-tenant', { targetTenantId })
+  const session: Session = {
+    token: data.new_access_token,
+    expiresIn: data.expires_in ?? current.expiresIn,
+    user: data.user_info ?? { ...current.user, tenant_id: data.active_tenant_id }
+  }
+  saveSession(session)
+
+  return {
+    session,
+    activeTenantId: data.active_tenant_id,
+    activeOpids: data.active_opid_list
+  }
 }
 
 export async function verifyRealName(realName: string, idCardNumber: string): Promise<UserInfo> {

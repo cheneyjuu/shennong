@@ -1,7 +1,7 @@
 /**
- * 我的房产——业主名下所有房产（c_owner_property）。
+ * 关联业务：业主查询当前小区房产、跨小区房产组合，并在房产绑定流程中确认产权身份。
  *
- * 依赖后端：GET /me/properties（按当前登录 c_user.uid 反查）。
+ * 当前小区房产依赖 GET /me/properties；跨小区候选依赖 GET /me/property-portfolio。
  */
 import { apiGet, apiPost } from './api'
 
@@ -82,11 +82,19 @@ export function ownerPropertyTitle(property: OwnerProperty): string {
 }
 
 export function ownerPropertyCommunity(property: OwnerProperty): string {
-  return property.communityName ?? '盘古·和畅雅苑'
+  return property.communityName?.trim() || '未返回小区名称'
 }
 
 export async function listMyProperties(): Promise<OwnerProperty[]> {
   return apiGet<OwnerProperty[]>('/me/properties')
+}
+
+/**
+ * 查询当前自然人名下的跨小区房产组合。
+ * 该列表只用于展示切换候选，真正切换租户仍由后端 switch-tenant 校验并重签 token。
+ */
+export async function listMyPropertyPortfolio(): Promise<OwnerProperty[]> {
+  return apiGet<OwnerProperty[]>('/me/property-portfolio')
 }
 
 export function listPropertyBindingOptions(): Promise<PropertyBindingOptions> {
