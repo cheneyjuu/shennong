@@ -11,7 +11,7 @@ import {
   type OwnerProperty
 } from '@/lib/owner-properties'
 import { isRepairClosed, listMyRepairs } from '@/lib/repair'
-import MockStatusBar from '@/components/common/MockStatusBar'
+import MockStatusBar, { getMiniProgramCapsuleRightInset } from '@/components/common/MockStatusBar'
 import MiniIcon, { type MiniIconName } from '@/components/common/MiniIcon'
 
 /* ─── 议题类型 token（对齐设计稿 topicTypeMeta） ─── */
@@ -93,6 +93,7 @@ export default function OwnerHome() {
   const activeProperty = properties.find((p) => p.opid === activeOpid) ?? properties[0]
   const authLevel = user?.auth_level ?? 1
   const unreadCount = 2 // mock：公告未读数（后端无公告模块）
+  const capsuleRightInset = getMiniProgramCapsuleRightInset()
 
   return (
     <ScrollView
@@ -105,11 +106,12 @@ export default function OwnerHome() {
         <MockStatusBar light />
         <View
           className="flex items-center justify-between"
-          style={{ padding: '4rpx 32rpx 0' }}
+          style={{ padding: '4rpx 32rpx 0', paddingRight: capsuleRightInset }}
         >
           <View
             onClick={() => Taro.navigateTo({ url: '/pages/owner/property-list/index' })}
-            className="motion-press flex flex-col"
+            className="motion-press flex flex-col flex-1"
+            style={{ minWidth: 0 }}
           >
             <Text style={{ fontSize: '22rpx', color: 'rgba(255,255,255,0.7)' }}>
               {activeProperty ? ownerPropertyCommunity(activeProperty) : '未关联小区'}
@@ -125,6 +127,7 @@ export default function OwnerHome() {
             className="motion-press motion-bell-attention relative flex items-center justify-center"
             onClick={() => Taro.navigateTo({ url: '/pages/owner/messages/index' })}
             style={{
+              marginLeft: '24rpx',
               width: '76rpx',
               height: '76rpx',
               borderRadius: '999rpx',

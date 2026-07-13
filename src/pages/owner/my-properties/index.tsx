@@ -1,3 +1,4 @@
+// 关联业务：业主查看名下房产、当前表决身份与代理资格，并可进入房产绑定流程。
 import { View, Text, ScrollView, Button } from '@tarojs/components'
 import Taro, { useDidShow } from '@tarojs/taro'
 import { useState } from 'react'
@@ -83,7 +84,7 @@ export default function MyProperties() {
                       boxShadow: '0 2rpx 4rpx rgba(20,40,80,0.04), 0 12rpx 32rpx -20rpx rgba(20,40,80,0.10)'
                     }}
                   >
-                    <View className="flex items-center" style={{ gap: '24rpx' }}>
+                    <View className="flex" style={{ gap: '24rpx', alignItems: 'flex-start' }}>
                       <View
                         className="flex items-center justify-center shrink-0"
                         style={{
@@ -95,7 +96,7 @@ export default function MyProperties() {
                       >
                         <MiniIcon name="home" size={44} color="#1B4F9C" />
                       </View>
-                      <View className="flex-1">
+                      <View className="flex-1" style={{ minWidth: 0 }}>
                         <View className="flex items-center" style={{ gap: '16rpx' }}>
                           <Text style={{ fontSize: '30rpx', fontWeight: 600, color: '#1A2230' }}>
                             {ownerPropertyTitle(p)}
@@ -124,57 +125,69 @@ export default function MyProperties() {
                         >
                           {ownerPropertyCommunity(p)}
                         </Text>
-                      </View>
-                    </View>
-
-                    <View
-                      className="flex"
-                      style={{
-                        marginTop: '28rpx',
-                        paddingTop: '24rpx',
-                        borderTop: '1rpx solid #ECEEF2'
-                      }}
-                    >
-                      <View className="flex-1">
-                        <Text style={{ display: 'block', fontSize: '22rpx', color: '#8A93A2' }}>
-                          专有面积
-                        </Text>
-                        <Text
+                        <View
+                          className="flex"
                           style={{
-                            display: 'block',
-                            fontSize: '28rpx',
-                            fontWeight: 600,
-                            color: '#1A2230',
-                            marginTop: '4rpx'
+                            gap: '32rpx',
+                            marginTop: '20rpx',
+                            paddingTop: '20rpx',
+                            borderTop: '1rpx solid #ECEEF2'
                           }}
                         >
-                          {p.buildAreaSqm} ㎡
-                        </Text>
-                      </View>
-                      <View className="flex-1">
-                        <Text style={{ display: 'block', fontSize: '22rpx', color: '#8A93A2' }}>
-                          表决代理
-                        </Text>
-                        {p.isVotingDelegate === 1 ? (
-                          <View className="flex items-center" style={{ gap: '4rpx', marginTop: '4rpx' }}>
-                            <MiniIcon name="check" size={26} color="#E08A1E" stroke={3} />
-                            <Text style={{ fontSize: '28rpx', fontWeight: 600, color: '#E08A1E' }}>
-                              已委托代理
+                          <View className="flex-1" style={{ minWidth: 0 }}>
+                            <Text style={{ display: 'block', fontSize: '22rpx', color: '#8A93A2' }}>
+                              专有面积
+                            </Text>
+                            <Text
+                              style={{
+                                display: 'block',
+                                fontSize: '28rpx',
+                                fontWeight: 600,
+                                color: '#1A2230',
+                                lineHeight: '36rpx',
+                                marginTop: '4rpx'
+                              }}
+                            >
+                              {p.buildAreaSqm} ㎡
                             </Text>
                           </View>
-                        ) : (
-                          <Text
-                            style={{
-                              display: 'block',
-                              fontSize: '28rpx',
-                              fontWeight: 600,
-                              color: '#1A2230',
-                              marginTop: '4rpx'
-                            }}
-                          >
-                            本人表决
-                          </Text>
-                        )}
+                          <View className="flex-1" style={{ minWidth: 0 }}>
+                            <Text style={{ display: 'block', fontSize: '22rpx', color: '#8A93A2' }}>
+                              表决代理
+                            </Text>
+                            {p.isVotingDelegate === 1 ? (
+                              <View
+                                className="flex items-center"
+                                style={{ gap: '4rpx', minHeight: '36rpx', marginTop: '4rpx' }}
+                              >
+                                <MiniIcon name="check" size={26} color="#E08A1E" stroke={3} />
+                                <Text
+                                  style={{
+                                    fontSize: '28rpx',
+                                    fontWeight: 600,
+                                    color: '#E08A1E',
+                                    lineHeight: '36rpx'
+                                  }}
+                                >
+                                  已委托代理
+                                </Text>
+                              </View>
+                            ) : (
+                              <Text
+                                style={{
+                                  display: 'block',
+                                  fontSize: '28rpx',
+                                  fontWeight: 600,
+                                  color: '#1A2230',
+                                  lineHeight: '36rpx',
+                                  marginTop: '4rpx'
+                                }}
+                              >
+                                本人表决
+                              </Text>
+                            )}
+                          </View>
+                        </View>
                       </View>
                     </View>
                   </View>
