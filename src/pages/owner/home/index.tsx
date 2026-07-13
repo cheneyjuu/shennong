@@ -578,7 +578,7 @@ function GuestOwnerHome() {
                 欢迎来到社区服务
               </Text>
               <Text style={{ display: 'block', marginTop: '8rpx', color: HOME_COLOR.secondaryText, fontSize: '25rpx', lineHeight: 1.55 }}>
-                授权微信手机号后，系统会按已登记资料匹配您的房产、报修和议事服务。
+                授权微信手机号后，系统会建立基础账户，再按已登记资料匹配您的房产、报修和议事服务。
               </Text>
             </View>
           </View>

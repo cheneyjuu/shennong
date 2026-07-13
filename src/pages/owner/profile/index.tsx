@@ -244,7 +244,7 @@ function GuestOwnerProfile() {
         <View className="bg-white" style={{ padding: '30rpx 28rpx', borderRadius: '20rpx', boxShadow: '0 8rpx 24rpx rgba(18,55,100,0.10)' }}>
           <Text style={{ display: 'block', color: '#1A2230', fontSize: '32rpx', fontWeight: 700 }}>先授权，再匹配服务</Text>
           <Text style={{ display: 'block', marginTop: '10rpx', color: '#5A6677', fontSize: '25rpx', lineHeight: 1.6 }}>
-            使用微信授权手机号后，系统只会按后台已登记的信息为您匹配服务，不会自动认定房产或投票资格。
+            使用微信授权手机号后，系统会自动建立基础社区服务账户，并按后台已登记信息匹配服务；不会自动认定房产或投票资格。
           </Text>
           <View
             onClick={() => setPhoneSheetVisible(true)}
@@ -298,7 +298,7 @@ function GuestOwnerProfile() {
             <View style={{ width: '72rpx', height: '8rpx', margin: '0 auto', borderRadius: '999rpx', backgroundColor: '#DDE3EC' }} />
             <Text style={{ display: 'block', marginTop: '28rpx', color: '#1A2230', fontSize: '34rpx', fontWeight: 700 }}>授权登录</Text>
             <Text style={{ display: 'block', marginTop: '10rpx', color: '#5A6677', fontSize: '25rpx', lineHeight: 1.6 }}>
-              微信将向您确认手机号授权。授权后，系统使用该号码匹配后台已登记的社区服务。
+              微信将向您确认手机号授权。授权后，系统会建立基础社区服务账户，并使用该号码匹配已登记的服务。
             </Text>
             <View
               onClick={() => setAgreed((current) => !current)}
@@ -312,7 +312,7 @@ function GuestOwnerProfile() {
                 {agreed && <MiniIcon name="check" size={21} color="#FFFFFF" stroke={3.2} />}
               </View>
               <Text style={{ flex: 1, color: '#5A6677', fontSize: '24rpx', lineHeight: 1.55 }}>
-                我已阅读授权说明，知悉手机号仅用于登录和匹配本人服务。
+                我已阅读授权说明，知悉手机号仅用于建立账户和匹配本人服务。
               </Text>
             </View>
             <View onClick={() => setNoticeVisible(true)} className="motion-press" style={{ marginTop: '14rpx', paddingLeft: '46rpx' }}>
