@@ -21,6 +21,15 @@ const TYPE_META = {
   ELECTION: { label: '业委会选举', color: '#0B7480', soft: '#E2F4F5' }
 } as const
 
+const HOME_COLOR = {
+  primary: '#1B4F9C',
+  primarySoft: '#EAF1FB',
+  page: '#F4F6FA',
+  text: '#1A2230',
+  secondaryText: '#5A6677',
+  line: '#E1E7EF'
+} as const
+
 interface CommunityGroup {
   tenantId: number
   name: string
@@ -114,7 +123,7 @@ function MetricAction({ label, value, hint, icon, color, soft, divided, onClick 
         minWidth: 0,
         minHeight: '182rpx',
         padding: '24rpx 22rpx',
-        borderLeft: divided ? '1rpx solid #E1EAE9' : 'none'
+        borderLeft: divided ? `1rpx solid ${HOME_COLOR.line}` : 'none'
       }}
     >
       <View className="flex items-center justify-between">
@@ -124,15 +133,15 @@ function MetricAction({ label, value, hint, icon, color, soft, divided, onClick 
         >
           <MiniIcon name={icon} size={26} color={color} />
         </View>
-        <MiniIcon name="chevron-right" size={24} color="#6A7F86" stroke={2.3} />
+        <MiniIcon name="chevron-right" size={24} color="#6B7687" stroke={2.3} />
       </View>
-      <Text style={{ display: 'block', marginTop: '14rpx', color: '#19343B', fontSize: '38rpx', fontWeight: 700 }}>
+      <Text style={{ display: 'block', marginTop: '14rpx', color: HOME_COLOR.text, fontSize: '38rpx', fontWeight: 700 }}>
         {value}
       </Text>
-      <Text style={{ display: 'block', marginTop: '2rpx', color: '#314E57', fontSize: '25rpx', fontWeight: 600 }}>
+      <Text style={{ display: 'block', marginTop: '2rpx', color: '#344054', fontSize: '25rpx', fontWeight: 600 }}>
         {label}
       </Text>
-      <Text style={{ display: 'block', marginTop: '4rpx', color: '#5F7178', fontSize: '24rpx' }}>
+      <Text style={{ display: 'block', marginTop: '4rpx', color: HOME_COLOR.secondaryText, fontSize: '24rpx' }}>
         {hint}
       </Text>
     </View>
@@ -300,16 +309,16 @@ export default function OwnerHome() {
     <ScrollView
       scrollY
       className="min-h-screen motion-screen-enter"
-      style={{ backgroundColor: '#F5F8F8', paddingBottom: '180rpx' }}
+      style={{ backgroundColor: HOME_COLOR.page, paddingBottom: '180rpx' }}
     >
-      <View style={{ backgroundColor: '#0D5265' }}>
+      <View style={{ backgroundColor: HOME_COLOR.primary }}>
         <MockStatusBar light />
         <View style={{ padding: '12rpx 32rpx 22rpx', paddingRight: capsuleRightInset }}>
           <Text style={{ color: '#FFFFFF', fontSize: '28rpx', fontWeight: 700 }}>我的社区</Text>
         </View>
       </View>
 
-      <View style={{ padding: '28rpx 32rpx', backgroundColor: '#FFFFFF', borderBottom: '1rpx solid #DCE8E7' }}>
+      <View style={{ padding: '28rpx 32rpx', backgroundColor: '#FFFFFF', borderBottom: `1rpx solid ${HOME_COLOR.line}` }}>
         <View
           onClick={canSwitchCommunity ? selectCommunity : undefined}
           className={canSwitchCommunity ? 'motion-press flex items-center' : 'flex items-center'}
@@ -317,17 +326,17 @@ export default function OwnerHome() {
         >
           <View
             className="flex items-center justify-center"
-            style={{ flexShrink: 0, width: '68rpx', height: '68rpx', borderRadius: '16rpx', backgroundColor: '#E5F2F0' }}
+            style={{ flexShrink: 0, width: '68rpx', height: '68rpx', borderRadius: '16rpx', backgroundColor: HOME_COLOR.primarySoft }}
           >
-            <MiniIcon name="building" size={34} color="#0D6570" />
+            <MiniIcon name="building" size={34} color={HOME_COLOR.primary} />
           </View>
           <View className="flex flex-col flex-1" style={{ minWidth: 0 }}>
-            <Text style={{ color: '#5A7078', fontSize: '24rpx' }}>当前小区</Text>
+            <Text style={{ color: HOME_COLOR.secondaryText, fontSize: '24rpx' }}>当前小区</Text>
             <Text
               style={{
                 display: 'block',
                 marginTop: '4rpx',
-                color: '#16343D',
+                color: HOME_COLOR.text,
                 fontSize: '40rpx',
                 fontWeight: 700,
                 lineHeight: 1.2,
@@ -340,17 +349,17 @@ export default function OwnerHome() {
             </Text>
           </View>
           <View className="flex items-center" style={{ flexShrink: 0, gap: '6rpx' }}>
-            <Text style={{ color: canSwitchCommunity ? '#0D6570' : '#5F7178', fontSize: '24rpx', fontWeight: 600 }}>
+            <Text style={{ color: canSwitchCommunity ? HOME_COLOR.primary : HOME_COLOR.secondaryText, fontSize: '24rpx', fontWeight: 600 }}>
               {canSwitchCommunity ? `${communityGroups.length} 个小区` : '当前小区'}
             </Text>
-            {canSwitchCommunity && <MiniIcon name="chevron-down" size={24} color="#0D6570" stroke={2.4} />}
+            {canSwitchCommunity && <MiniIcon name="chevron-down" size={24} color={HOME_COLOR.primary} stroke={2.4} />}
           </View>
         </View>
 
         <View
           onClick={() => Taro.navigateTo({ url: '/pages/owner/property-list/index' })}
           className="motion-press flex items-center"
-          style={{ gap: '16rpx', marginTop: '24rpx', paddingTop: '22rpx', borderTop: '1rpx solid #E4ECEB' }}
+          style={{ gap: '16rpx', marginTop: '24rpx', paddingTop: '22rpx', borderTop: `1rpx solid ${HOME_COLOR.line}` }}
         >
           <View
             className="flex items-center justify-center"
@@ -359,12 +368,12 @@ export default function OwnerHome() {
             <MiniIcon name="home" size={30} color="#345B70" />
           </View>
           <View className="flex flex-col flex-1" style={{ minWidth: 0 }}>
-            <Text style={{ color: '#5A7078', fontSize: '24rpx' }}>当前房产</Text>
+            <Text style={{ color: HOME_COLOR.secondaryText, fontSize: '24rpx' }}>当前房产</Text>
             <Text
               style={{
                 display: 'block',
                 marginTop: '3rpx',
-                color: '#1C3440',
+                color: HOME_COLOR.text,
                 fontSize: '29rpx',
                 fontWeight: 600,
                 lineHeight: 1.3,
@@ -376,28 +385,28 @@ export default function OwnerHome() {
               {propertyTitle}
             </Text>
           </View>
-          <MiniIcon name="chevron-right" size={28} color="#6A7F86" stroke={2.2} />
+          <MiniIcon name="chevron-right" size={28} color="#6B7687" stroke={2.2} />
         </View>
       </View>
 
       <View style={{ padding: '28rpx 32rpx 0' }}>
         <View style={{ marginBottom: '16rpx' }}>
-          <Text style={{ color: '#19343B', fontSize: '32rpx', fontWeight: 700 }}>优先处理</Text>
-          <Text style={{ display: 'block', marginTop: '4rpx', color: '#5A7078', fontSize: '24rpx' }}>
+          <Text style={{ color: HOME_COLOR.text, fontSize: '32rpx', fontWeight: 700 }}>优先处理</Text>
+          <Text style={{ display: 'block', marginTop: '4rpx', color: HOME_COLOR.secondaryText, fontSize: '24rpx' }}>
             {prioritySummary}
           </Text>
         </View>
         <View
           className="motion-stagger motion-stagger-1 flex bg-white"
-          style={{ borderRadius: '16rpx', border: '1rpx solid #DFE9E7', overflow: 'hidden' }}
+          style={{ borderRadius: '16rpx', border: `1rpx solid ${HOME_COLOR.line}`, overflow: 'hidden' }}
         >
           <MetricAction
             label="进行中议题"
             value={metricValue(subjects, subjects.data.length)}
             hint={metricHint(subjects, '查看公开表决')}
             icon="vote"
-            color="#0D6570"
-            soft="#E5F2F0"
+            color={HOME_COLOR.primary}
+            soft={HOME_COLOR.primarySoft}
             onClick={retryOrOpenVoting}
           />
           <MetricAction
@@ -450,8 +459,8 @@ export default function OwnerHome() {
 
         <View className="flex items-end justify-between" style={{ marginTop: '34rpx', marginBottom: '16rpx' }}>
           <View>
-            <Text style={{ color: '#19343B', fontSize: '32rpx', fontWeight: 700 }}>社区议事</Text>
-            <Text style={{ display: 'block', marginTop: '4rpx', color: '#5A7078', fontSize: '24rpx' }}>
+            <Text style={{ color: HOME_COLOR.text, fontSize: '32rpx', fontWeight: 700 }}>社区议事</Text>
+            <Text style={{ display: 'block', marginTop: '4rpx', color: HOME_COLOR.secondaryText, fontSize: '24rpx' }}>
               当前小区正在进行的公开表决
             </Text>
           </View>
@@ -460,8 +469,8 @@ export default function OwnerHome() {
             className="motion-press flex items-center"
             style={{ gap: '2rpx', padding: '8rpx 0 8rpx 16rpx' }}
           >
-            <Text style={{ fontSize: '24rpx', color: '#0D6570', fontWeight: 600 }}>全部议题</Text>
-            <MiniIcon name="chevron-right" size={22} color="#0D6570" stroke={2.4} />
+            <Text style={{ fontSize: '24rpx', color: HOME_COLOR.primary, fontWeight: 600 }}>全部议题</Text>
+            <MiniIcon name="chevron-right" size={22} color={HOME_COLOR.primary} stroke={2.4} />
           </View>
         </View>
 
@@ -469,28 +478,28 @@ export default function OwnerHome() {
           <View
             onClick={() => void reload()}
             className="motion-press bg-white flex items-center justify-between"
-            style={{ padding: '28rpx 24rpx', border: '1rpx solid #DFE9E7', borderRadius: '16rpx' }}
+            style={{ padding: '28rpx 24rpx', border: `1rpx solid ${HOME_COLOR.line}`, borderRadius: '16rpx' }}
           >
             <View>
-              <Text style={{ display: 'block', color: '#314E57', fontSize: '26rpx', fontWeight: 600 }}>议题加载失败</Text>
-              <Text style={{ display: 'block', marginTop: '4rpx', color: '#5F7178', fontSize: '24rpx' }}>点此重新加载</Text>
+              <Text style={{ display: 'block', color: '#344054', fontSize: '26rpx', fontWeight: 600 }}>议题加载失败</Text>
+              <Text style={{ display: 'block', marginTop: '4rpx', color: HOME_COLOR.secondaryText, fontSize: '24rpx' }}>点此重新加载</Text>
             </View>
-            <MiniIcon name="refresh" size={28} color="#0D6570" />
+            <MiniIcon name="refresh" size={28} color={HOME_COLOR.primary} />
           </View>
         ) : !subjects.loaded ? (
-          <View className="bg-white" style={{ padding: '40rpx 0', border: '1rpx solid #DFE9E7', borderRadius: '16rpx' }}>
-            <Text style={{ display: 'block', color: '#5F7178', fontSize: '24rpx', textAlign: 'center' }}>正在加载议题</Text>
+          <View className="bg-white" style={{ padding: '40rpx 0', border: `1rpx solid ${HOME_COLOR.line}`, borderRadius: '16rpx' }}>
+            <Text style={{ display: 'block', color: HOME_COLOR.secondaryText, fontSize: '24rpx', textAlign: 'center' }}>正在加载议题</Text>
           </View>
         ) : subjects.data.length === 0 ? (
           <View
             className="bg-white flex flex-col items-center"
-            style={{ padding: '42rpx 0', border: '1rpx solid #DFE9E7', borderRadius: '16rpx' }}
+            style={{ padding: '42rpx 0', border: `1rpx solid ${HOME_COLOR.line}`, borderRadius: '16rpx' }}
           >
             <MiniIcon name="vote" size={40} color="#738890" />
-            <Text style={{ marginTop: '12rpx', color: '#5A7078', fontSize: '24rpx' }}>当前小区暂无进行中的议题</Text>
+            <Text style={{ marginTop: '12rpx', color: HOME_COLOR.secondaryText, fontSize: '24rpx' }}>当前小区暂无进行中的议题</Text>
           </View>
         ) : (
-          <View className="bg-white" style={{ border: '1rpx solid #DFE9E7', borderRadius: '16rpx', overflow: 'hidden' }}>
+          <View className="bg-white" style={{ border: `1rpx solid ${HOME_COLOR.line}`, borderRadius: '16rpx', overflow: 'hidden' }}>
             {subjects.data.slice(0, 3).map((subject, index) => {
               const meta = TYPE_META[subject.subjectType]
               return (
@@ -498,7 +507,7 @@ export default function OwnerHome() {
                   key={subject.subjectId}
                   onClick={() => Taro.navigateTo({ url: subjectDetailUrl(subject) })}
                   className="motion-card"
-                  style={{ padding: '24rpx', borderTop: index > 0 ? '1rpx solid #E6EEED' : 'none' }}
+                  style={{ padding: '24rpx', borderTop: index > 0 ? `1rpx solid ${HOME_COLOR.line}` : 'none' }}
                 >
                   <View className="flex items-start justify-between" style={{ gap: '18rpx' }}>
                     <View className="flex-1" style={{ minWidth: 0 }}>
@@ -506,12 +515,12 @@ export default function OwnerHome() {
                         <Text style={{ fontSize: '24rpx', color: meta.color, fontWeight: 700 }}>{meta.label}</Text>
                       </View>
                       <Text
-                        style={{ display: 'block', marginTop: '12rpx', color: '#19343B', fontSize: '28rpx', fontWeight: 600, lineHeight: 1.45 }}
+                        style={{ display: 'block', marginTop: '12rpx', color: HOME_COLOR.text, fontSize: '28rpx', fontWeight: 600, lineHeight: 1.45 }}
                       >
                         {subject.title}
                       </Text>
                     </View>
-                    <MiniIcon name="chevron-right" size={26} color="#6A7F86" stroke={2.2} />
+                    <MiniIcon name="chevron-right" size={26} color="#6B7687" stroke={2.2} />
                   </View>
                   <View className="flex items-center" style={{ gap: '6rpx', marginTop: '16rpx' }}>
                     <MiniIcon name="clock" size={23} color="#A9500D" stroke={2} />
