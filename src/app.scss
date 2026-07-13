@@ -665,10 +665,122 @@ scroll-view {
   transform: scale(0.94);
 }
 
+/* 关联业务：业主议事、报修和基层工作端使用相同的触达反馈，避免高频事务因装饰性动效增加认知负担。 */
+.motion-screen-enter {
+  animation: screen-enter 340ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.motion-stagger {
+  animation: stagger-enter 400ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.motion-stagger-1 {
+  animation-delay: 50ms;
+}
+
+.motion-stagger-2 {
+  animation-delay: 100ms;
+}
+
+.motion-stagger-3 {
+  animation-delay: 150ms;
+}
+
+.motion-stagger-4 {
+  animation-delay: 200ms;
+}
+
+.motion-card {
+  transition: transform 160ms ease, box-shadow 160ms ease, opacity 160ms ease;
+}
+
+.motion-card:active {
+  opacity: 0.92;
+  transform: scale(0.985);
+}
+
+.motion-tab-item {
+  transition: transform 160ms ease, opacity 160ms ease;
+}
+
+.motion-tab-item:active {
+  opacity: 0.72;
+  transform: scale(0.9);
+}
+
+.motion-tab-item.is-active {
+  animation: tab-select 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.motion-progress-fill {
+  transform-origin: left center;
+  animation: progress-fill 520ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.motion-skeleton {
+  background-color: #E8EDF3;
+  animation: skeleton-pulse 1300ms ease-in-out infinite;
+}
+
+@keyframes screen-enter {
+  from {
+    opacity: 0;
+    transform: translateY(14rpx);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes stagger-enter {
+  from {
+    opacity: 0;
+    transform: translateY(18rpx);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes tab-select {
+  0% {
+    transform: scale(0.92);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes progress-fill {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+@keyframes skeleton-pulse {
+  0%,
+  100% {
+    opacity: 0.62;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .motion-page-enter,
   .motion-nav-enter,
   .motion-bell-attention,
+  .motion-screen-enter,
+  .motion-stagger,
+  .motion-tab-item.is-active,
+  .motion-progress-fill,
+  .motion-skeleton,
   .launch-backdrop,
   .launch-shield-mark,
   .launch-animate,

@@ -1,3 +1,4 @@
+// 关联业务：业主在社区议事、维修和个人资料间高频切换时，提供清晰且可触达的主导航反馈。
 import { View, Text } from '@tarojs/components'
 import Taro, { useDidShow } from '@tarojs/taro'
 import { useState } from 'react'
@@ -59,9 +60,10 @@ export default function CustomTabBar() {
         bottom: 0,
         left: 0,
         right: 0,
-        paddingBottom: '44rpx',
+        paddingBottom: 'calc(14rpx + env(safe-area-inset-bottom))',
         backgroundColor: 'rgba(255,255,255,0.96)',
         borderTop: '1rpx solid #ECEEF2',
+        boxShadow: '0 -10rpx 30rpx rgba(23, 61, 114, 0.05)',
         zIndex: 99
       }}
     >
@@ -78,6 +80,7 @@ export default function CustomTabBar() {
             <View
               key={t.pagePath}
               onClick={() => switchTo(t, i)}
+              className={`motion-tab-item${on ? ' is-active' : ''}`}
               style={{
                 flex: 1,
                 display: 'flex',
@@ -92,9 +95,10 @@ export default function CustomTabBar() {
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  width: '56rpx',
+                  width: '64rpx',
                   height: '56rpx',
-                  borderRadius: '18rpx'
+                  borderRadius: '18rpx',
+                  backgroundColor: on ? '#EAF1FB' : 'transparent'
                 }}
               >
                 <MiniIcon
@@ -102,7 +106,6 @@ export default function CustomTabBar() {
                   size={46}
                   color={on ? '#1B4F9C' : '#8A93A2'}
                   stroke={on ? 4 : 3}
-                  fill={on ? '#EAF1FB' : 'transparent'}
                 />
               </View>
               <Text

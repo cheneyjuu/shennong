@@ -1,3 +1,4 @@
+// 关联业务：基层工作人员在责任范围内处理维修工单、现场勘验与验收留痕，确保任务状态和操作入口清晰可达。
 import { View, Text, ScrollView, Button, Input, Textarea, Picker, Image, Video } from '@tarojs/components'
 import Taro, { useDidShow, usePullDownRefresh } from '@tarojs/taro'
 import { useRef, useState } from 'react'
@@ -21,6 +22,8 @@ import {
 } from '@/lib/repair'
 import useStore from '@/lib/store'
 import { MiniappRichText } from '@/components/common/MiniappRichText'
+import { WorkerTabBar } from '@/components/worker/WorkerTabBar'
+import { getWorkerRoleView } from '@/lib/worker-role'
 
 const STATUS_TONE: Record<RepairStatus, Tone> = {
   SUBMITTED: 'neutral',
@@ -95,6 +98,8 @@ function fmtDate(value?: string | null): string {
 export default function WorkerRepairList() {
   const mediaPickerActiveRef = useRef(false)
   const mediaPickerClosedAtRef = useRef(0)
+  const user = useStore((s) => s.user)
+  const role = getWorkerRoleView(user)
   const canRead = useStore((s) => s.hasPermission('repair:workorder:read'))
   const canField = useStore((s) => s.hasPermission('repair:workorder:field'))
   const canLocalDecision = useStore((s) => s.hasPermission('repair:workorder:local-decision'))
@@ -375,8 +380,9 @@ export default function WorkerRepairList() {
   }
 
   return (
-    <ScrollView scrollY className="min-h-screen" style={{ backgroundColor: '#F4F5F7' }}>
-      <View style={{ padding: '24rpx 24rpx 180rpx' }}>
+    <View className="min-h-screen flex flex-col motion-screen-enter" style={{ backgroundColor: '#F4F5F7' }}>
+      <ScrollView scrollY className="flex-1" style={{ minHeight: 0 }}>
+      <View style={{ padding: '24rpx 24rpx 220rpx' }}>
         <View className="flex items-center justify-between" style={{ marginBottom: '24rpx' }}>
           <View>
             <Text style={{ display: 'block', fontSize: '34rpx', fontWeight: 700, color: '#111827' }}>
@@ -791,7 +797,9 @@ export default function WorkerRepairList() {
           </View>
         )}
       </View>
-    </ScrollView>
+      </ScrollView>
+      <WorkerTabBar active="repairs" role={role} />
+    </View>
   )
 }
 

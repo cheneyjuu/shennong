@@ -1,9 +1,10 @@
+// 关联业务：基层工作者在工作台、责任田、维修工单和个人资料间切换，避免出现无法抵达的导航入口。
 import { View, Text } from '@tarojs/components'
 import Taro from '@tarojs/taro'
 import MiniIcon, { type MiniIconName } from '@/components/common/MiniIcon'
 import type { WorkerRoleView } from '@/lib/worker-role'
 
-type WorkerTabKey = 'workbench' | 'buildings' | 'tasks' | 'profile'
+type WorkerTabKey = 'workbench' | 'buildings' | 'repairs' | 'profile'
 
 interface Props {
   active: WorkerTabKey
@@ -13,7 +14,7 @@ interface Props {
 const TABS: { key: WorkerTabKey; label: string; icon: MiniIconName; url: string }[] = [
   { key: 'workbench', label: '工作台', icon: 'dashboard', url: '/pages/worker/workbench/index' },
   { key: 'buildings', label: '责任田', icon: 'building', url: '/pages/worker/building-list/index' },
-  { key: 'tasks', label: '任务', icon: 'task', url: '' },
+  { key: 'repairs', label: '工单', icon: 'task', url: '/pages/worker/repair-list/index' },
   { key: 'profile', label: '我的', icon: 'user', url: '/pages/worker/profile/index' }
 ]
 
@@ -25,9 +26,10 @@ export function WorkerTabBar({ active, role }: Props) {
         left: 0,
         right: 0,
         bottom: 0,
-        padding: '12rpx 16rpx 44rpx',
+        padding: '12rpx 16rpx calc(14rpx + env(safe-area-inset-bottom))',
         backgroundColor: 'rgba(255,255,255,0.97)',
         borderTop: '1rpx solid #ECEEF2',
+        boxShadow: '0 -10rpx 30rpx rgba(19, 35, 58, 0.05)',
         zIndex: 99
       }}
     >
@@ -37,20 +39,16 @@ export function WorkerTabBar({ active, role }: Props) {
           return (
             <View
               key={tab.key}
-              className="flex-1 flex flex-col items-center"
+              className={`motion-tab-item flex-1 flex flex-col items-center${on ? ' is-active' : ''}`}
               style={{ gap: '6rpx', padding: '6rpx 0' }}
               onClick={() => {
-                if (tab.key === 'tasks') {
-                  Taro.showToast({ title: '任务列表待接入', icon: 'none' })
-                  return
-                }
                 if (!on) Taro.redirectTo({ url: tab.url })
               }}
             >
               <View
                 className="flex items-center justify-center"
                 style={{
-                  width: '56rpx',
+                  width: '64rpx',
                   height: '56rpx',
                   borderRadius: '18rpx',
                   backgroundColor: on ? role.soft : 'transparent'

@@ -1,3 +1,4 @@
+// 关联业务：业主在认证、表决、报修等二级流程中可稳定返回上一级，避免复杂事务流程迷失。
 import { View, Text } from '@tarojs/components'
 import Taro from '@tarojs/taro'
 import { ReactNode } from 'react'
@@ -33,7 +34,12 @@ export default function OwnerNavHeader({ title, right, light = false, transparen
         <View
           className="motion-press flex items-center justify-center"
           onClick={onBack ?? (() => Taro.navigateBack())}
-          style={{ width: '72rpx', height: '72rpx' }}
+          style={{
+            width: '72rpx',
+            height: '72rpx',
+            borderRadius: '999rpx',
+            backgroundColor: light ? 'rgba(255,255,255,0.14)' : '#F1F5F9'
+          }}
         >
           <MiniIcon name="chevron-left" size={40} color={color} />
         </View>
