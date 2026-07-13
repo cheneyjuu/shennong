@@ -1,3 +1,4 @@
+// 关联业务：业主可在设置中安全退出当前会话，退出后回到可浏览的首页并按需重新授权。
 import { View, Text, Button, ScrollView } from '@tarojs/components'
 import Taro from '@tarojs/taro'
 import useStore from '@/lib/store'
@@ -72,7 +73,7 @@ export default function SettingsPage() {
       success: (res) => {
         if (res.confirm) {
           clearSessionState()
-          Taro.reLaunch({ url: '/pages/auth/login/index' })
+          Taro.reLaunch({ url: '/pages/owner/home/index' })
         }
       }
     })

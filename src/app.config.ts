@@ -10,7 +10,6 @@
 export default defineAppConfig({
   pages: [
     'pages/auth/onboarding/index',
-    'pages/auth/login/index',
     'pages/owner/home/index',
     'pages/owner/voting-list/index',
     'pages/owner/disclosure/index',

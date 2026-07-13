@@ -1,6 +1,6 @@
 /**
  * 关联业务：业主首次进入小程序时的社区自治启动页。
- * 以可感知的小区场景、核心服务价值和低干扰的原生动效，帮助业主平稳进入手机号登录与身份核验流程。
+ * 以可感知的小区场景、核心服务价值和低干扰的原生动效，帮助业主先进入首页浏览，再按需授权手机号。
  */
 import { Button, Image, Text, View } from '@tarojs/components'
 import Taro from '@tarojs/taro'
@@ -15,8 +15,8 @@ const TRUST_POINTS = [
   { icon: 'lock' as const, title: '过程可查', desc: '重要操作留存记录' }
 ]
 
-function goLogin() {
-  Taro.reLaunch({ url: '/pages/auth/login/index' })
+function goHome() {
+  Taro.reLaunch({ url: '/pages/owner/home/index' })
 }
 
 export default function Onboarding() {
@@ -42,7 +42,7 @@ export default function Onboarding() {
             </View>
             <Text>盘古 · 业主自治</Text>
           </View>
-          <Text className="launch-skip motion-press" onClick={goLogin}>
+          <Text className="launch-skip motion-press" onClick={goHome}>
             跳过
           </Text>
         </View>
@@ -79,8 +79,8 @@ export default function Onboarding() {
         </View>
 
         <View className="launch-footer launch-animate launch-footer-enter">
-          <Text className="launch-footer-hint">手机号验证后，即可进入所在小区的业主服务</Text>
-          <Button className="launch-primary motion-press" onClick={goLogin}>
+          <Text className="launch-footer-hint">进入后可在“我的”授权微信手机号，查看本人社区服务</Text>
+          <Button className="launch-primary motion-press" onClick={goHome}>
             <Text>进入社区</Text>
             <MiniIcon name="chevron-right" size={36} color="#173D72" stroke={3} />
           </Button>

@@ -148,8 +148,8 @@ function MetricAction({ label, value, hint, icon, color, soft, divided, onClick 
   )
 }
 
-/** 业主首页只呈现已接入后端的房产、议题和报修事实，不用占位数据模拟业务结果。 */
-export default function OwnerHome() {
+/** 已授权业主首页只呈现后端房产、议题和报修事实，不用占位数据模拟业务结果。 */
+function AuthenticatedOwnerHome() {
   const user = useStore((state) => state.user)
   const activeOpid = useStore((state) => state.activeOpid)
   const setActiveOpid = useStore((state) => state.setActiveOpid)
@@ -534,4 +534,107 @@ export default function OwnerHome() {
       </View>
     </ScrollView>
   )
+}
+
+/**
+ * 未授权用户可先浏览小程序首页，但不加载任何本人事务或房产数据。
+ * 身份资料、报修记录与表决资格始终等用户在“我的”完成微信手机号授权后再由后端下发。
+ */
+function GuestOwnerHome() {
+  const capsuleRightInset = getMiniProgramCapsuleRightInset()
+
+  return (
+    <ScrollView
+      scrollY
+      className="min-h-screen motion-screen-enter"
+      style={{ backgroundColor: HOME_COLOR.page, paddingBottom: '180rpx' }}
+    >
+      <View style={{ backgroundColor: HOME_COLOR.primary }}>
+        <MockStatusBar light />
+        <View style={{ padding: '12rpx 32rpx 28rpx', paddingRight: capsuleRightInset }}>
+          <Text style={{ color: '#FFFFFF', fontSize: '28rpx', fontWeight: 700 }}>盘古 · 业主自治</Text>
+          <Text
+            style={{ display: 'block', marginTop: '8rpx', color: 'rgba(255,255,255,0.76)', fontSize: '24rpx' }}
+          >
+            先浏览社区服务，按需授权本人信息
+          </Text>
+        </View>
+      </View>
+
+      <View style={{ padding: '28rpx 32rpx 0' }}>
+        <View
+          className="motion-card bg-white"
+          style={{ padding: '32rpx 28rpx', borderRadius: '18rpx', border: `1rpx solid ${HOME_COLOR.line}` }}
+        >
+          <View className="flex items-center" style={{ gap: '18rpx' }}>
+            <View
+              className="flex items-center justify-center"
+              style={{ flexShrink: 0, width: '72rpx', height: '72rpx', borderRadius: '18rpx', backgroundColor: HOME_COLOR.primarySoft }}
+            >
+              <MiniIcon name="shield" size={38} color={HOME_COLOR.primary} />
+            </View>
+            <View className="flex-1" style={{ minWidth: 0 }}>
+              <Text style={{ display: 'block', color: HOME_COLOR.text, fontSize: '32rpx', fontWeight: 700 }}>
+                欢迎来到社区服务
+              </Text>
+              <Text style={{ display: 'block', marginTop: '8rpx', color: HOME_COLOR.secondaryText, fontSize: '25rpx', lineHeight: 1.55 }}>
+                授权微信手机号后，系统会按已登记资料匹配您的房产、报修和议事服务。
+              </Text>
+            </View>
+          </View>
+          <View
+            onClick={() => Taro.switchTab({ url: '/pages/owner/profile/index' })}
+            className="motion-press flex items-center justify-center"
+            style={{ height: '88rpx', marginTop: '28rpx', borderRadius: '14rpx', backgroundColor: HOME_COLOR.primary, gap: '8rpx' }}
+          >
+            <Text style={{ color: '#FFFFFF', fontSize: '28rpx', fontWeight: 700 }}>到“我的”授权</Text>
+            <MiniIcon name="chevron-right" size={26} color="#FFFFFF" stroke={2.8} />
+          </View>
+        </View>
+
+        <View style={{ marginTop: '36rpx', marginBottom: '16rpx' }}>
+          <Text style={{ color: HOME_COLOR.text, fontSize: '32rpx', fontWeight: 700 }}>社区服务</Text>
+          <Text style={{ display: 'block', marginTop: '6rpx', color: HOME_COLOR.secondaryText, fontSize: '24rpx' }}>
+            授权后可使用与本人相关的服务
+          </Text>
+        </View>
+
+        {[
+          { icon: 'vote' as const, title: '业主表决', description: '查看本人有资格参与的议题与结果' },
+          { icon: 'wrench' as const, title: '物业报修', description: '提交报修并跟进处理进度' },
+          { icon: 'home' as const, title: '我的房产', description: '核对已登记的房产与表决代表关系' }
+        ].map((item) => (
+          <View
+            key={item.title}
+            onClick={() => Taro.switchTab({ url: '/pages/owner/profile/index' })}
+            className="motion-press bg-white flex items-center"
+            style={{
+              marginTop: '16rpx',
+              padding: '24rpx',
+              borderRadius: '16rpx',
+              border: `1rpx solid ${HOME_COLOR.line}`,
+              gap: '18rpx'
+            }}
+          >
+            <View
+              className="flex items-center justify-center"
+              style={{ flexShrink: 0, width: '56rpx', height: '56rpx', borderRadius: '14rpx', backgroundColor: '#F0F5F7' }}
+            >
+              <MiniIcon name={item.icon} size={30} color="#345B70" />
+            </View>
+            <View className="flex-1" style={{ minWidth: 0 }}>
+              <Text style={{ display: 'block', color: HOME_COLOR.text, fontSize: '28rpx', fontWeight: 600 }}>{item.title}</Text>
+              <Text style={{ display: 'block', marginTop: '4rpx', color: HOME_COLOR.secondaryText, fontSize: '23rpx' }}>{item.description}</Text>
+            </View>
+            <MiniIcon name="chevron-right" size={26} color="#6B7687" stroke={2.2} />
+          </View>
+        ))}
+      </View>
+    </ScrollView>
+  )
+}
+
+export default function OwnerHome() {
+  const user = useStore((state) => state.user)
+  return user ? <AuthenticatedOwnerHome /> : <GuestOwnerHome />
 }

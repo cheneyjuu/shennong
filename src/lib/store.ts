@@ -80,10 +80,10 @@ const useStore = create<StoreState>((set, get) => {
   }
 })
 
-// 注册 401 回调：清 session 并跳登录页
+// 注册 401 回调：清 session 并回到可匿名浏览的首页；用户可在“我的”重新授权微信手机号。
 setUnauthorizedHandler(() => {
   useStore.getState().clearSessionState()
-  Taro.reLaunch({ url: '/pages/auth/login/index' })
+  Taro.reLaunch({ url: '/pages/owner/home/index' })
 })
 
 export default useStore

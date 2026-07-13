@@ -3,6 +3,7 @@ import { View, Text } from '@tarojs/components'
 import Taro, { useDidShow } from '@tarojs/taro'
 import { useState } from 'react'
 import MiniIcon, { type MiniIconName } from '@/components/common/MiniIcon'
+import useStore from '@/lib/store'
 
 /**
  * 自定义 TabBar——对齐 shennong 设计稿 TabBar.tsx。
@@ -40,6 +41,7 @@ function getCurrentTabIndex(): number {
 
 export default function CustomTabBar() {
   const [active, setActive] = useState(0)
+  const user = useStore((state) => state.user)
   const currentActive = getCurrentTabIndex()
   const activeIndex = currentActive >= 0 ? currentActive : active
 
@@ -48,9 +50,26 @@ export default function CustomTabBar() {
   })
 
   function switchTo(item: TabItem, idx: number) {
-    if (idx === activeIndex) return
-    setActive(idx)
-    Taro.switchTab({ url: item.pagePath })
+    // 未授权用户仍可浏览首页；其余个人服务统一从“我的”底部授权入口进入，避免空 token 请求。
+    const requireOwnerAuthorization = !user && idx !== 0
+    const targetIndex = requireOwnerAuthorization ? TABS.length - 1 : idx
+    const target = TABS[targetIndex]
+    if (!target) return
+
+    if (targetIndex === activeIndex) {
+      if (requireOwnerAuthorization) {
+        Taro.eventCenter.trigger('owner:request-login')
+      }
+      return
+    }
+    setActive(targetIndex)
+    Taro.switchTab({ url: target.pagePath })
+      .then(() => {
+        if (requireOwnerAuthorization) {
+          Taro.eventCenter.trigger('owner:request-login')
+        }
+      })
+      .catch(() => undefined)
   }
 
   return (

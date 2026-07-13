@@ -53,7 +53,7 @@ export default function WorkerProfile() {
       success: (res) => {
         if (res.confirm) {
           clearSessionState()
-          Taro.reLaunch({ url: '/pages/auth/login/index' })
+          Taro.reLaunch({ url: '/pages/owner/home/index' })
         }
       }
     })

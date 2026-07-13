@@ -1,10 +1,18 @@
-// 关联业务：展示当前登录业主的实际会话资料与本人名下房产，禁止展示固定测试身份。
-import { View, Text, ScrollView } from '@tarojs/components'
+// 关联业务：业主从“我的”按需授权微信手机号，并可单独授权头像昵称；展示资料不替代实名、产权或表决资格核验。
+import { Button, Image, ScrollView, Text, View } from '@tarojs/components'
 import Taro, { useDidShow } from '@tarojs/taro'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import useStore from '@/lib/store'
+import { ApiError } from '@/lib/api'
 import { listMyRepairs } from '@/lib/repair'
 import { listMyProperties } from '@/lib/owner-properties'
+import {
+  loginByWechatPhone,
+  resolveDefaultPage,
+  type Session,
+  type UserInfo,
+  updateWechatProfile
+} from '@/lib/auth'
 import MockStatusBar from '@/components/common/MockStatusBar'
 import MiniIcon, { type MiniIconName } from '@/components/common/MiniIcon'
 
@@ -14,27 +22,351 @@ const AUTH_LEVEL_META: Record<number, { color: string; bg: string; label: string
   1: { color: '#8A93A2', bg: '#F1F3F7', label: 'L1 注册' }
 }
 
-/**
- * 个人中心——对齐 shennong 设计稿 Profile.tsx。
- *
- * 布局：
- * 1. 蓝色头部：圆形头像（首字母）+ 姓名 + 认证徽章 + 小区/房产数
- * 2. 数据概览三列卡片（累计投票 / 名下房产 / 报修记录）
- * 3. 两个功能分组卡片（带 ChevronRight）：
- *    组1：我的房产、投票历史、报修单
- *    组2：消息中心、实名认证、设置
- * 4. 帮助 / 关于卡片
- * 5. 版本号
- */
-export default function OwnerProfile() {
-  const user = useStore((s) => s.user)
-  const authLevel = user?.auth_level ?? 1
+interface ProfileRow {
+  icon: MiniIconName
+  label: string
+  sub?: string
+  badge?: number
+  onClick: () => void
+}
+
+/** 仅用于显示，不从产权名册或手机号反向虚构用户姓名。 */
+function displayNameOf(user: UserInfo): string {
+  return user.wechat_nickname?.trim() || user.display_name?.trim() || '微信用户'
+}
+
+function avatarTextOf(displayName: string): string {
+  return displayName.slice(0, 1) || '我'
+}
+
+function profileToast(error: unknown, fallback: string) {
+  const title = error instanceof ApiError || error instanceof Error ? error.message : fallback
+  Taro.showToast({ title, icon: 'none' })
+}
+
+/** 用户独立确认授权微信头像、昵称的底部面板，不能与手机号授权合并为默认同意。 */
+function WechatProfileConsentSheet({
+  visible,
+  onSkip,
+  onComplete
+}: {
+  visible: boolean
+  onSkip: () => void
+  onComplete: (session: Session) => void
+}) {
+  const [saving, setSaving] = useState(false)
+
+  async function authorizeProfile() {
+    setSaving(true)
+    try {
+      const profile = await Taro.getUserProfile({
+        desc: '用于在个人中心展示您的微信头像和昵称'
+      })
+      const nickname = profile.userInfo?.nickName?.trim() || null
+      const avatarUrl = profile.userInfo?.avatarUrl?.trim() || null
+      if (!nickname && !avatarUrl) {
+        throw new Error('未获取到微信头像或昵称')
+      }
+      const session = await updateWechatProfile(nickname, avatarUrl)
+      onComplete(session)
+    } catch (error) {
+      profileToast(error, '未获取微信头像昵称，可稍后在“我的”补充')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  if (!visible) return null
+
+  return (
+    <View
+      onClick={onSkip}
+      style={{
+        position: 'fixed',
+        inset: 0,
+        zIndex: 300,
+        display: 'flex',
+        flexDirection: 'column',
+        justifyContent: 'flex-end',
+        backgroundColor: 'rgba(16, 27, 43, 0.48)'
+      }}
+    >
+      <View
+        onClick={(event) => event.stopPropagation()}
+        style={{
+          padding: '18rpx 32rpx calc(36rpx + env(safe-area-inset-bottom))',
+          borderRadius: '28rpx 28rpx 0 0',
+          backgroundColor: '#FFFFFF'
+        }}
+      >
+        <View style={{ width: '72rpx', height: '8rpx', margin: '0 auto', borderRadius: '999rpx', backgroundColor: '#DDE3EC' }} />
+        <View className="flex items-center" style={{ gap: '16rpx', marginTop: '28rpx' }}>
+          <View
+            className="flex items-center justify-center"
+            style={{ width: '64rpx', height: '64rpx', borderRadius: '18rpx', backgroundColor: '#EAF1FB' }}
+          >
+            <MiniIcon name="user" size={34} color="#1B4F9C" />
+          </View>
+          <View className="flex-1">
+            <Text style={{ display: 'block', color: '#1A2230', fontSize: '32rpx', fontWeight: 700 }}>添加微信头像和昵称</Text>
+            <Text style={{ display: 'block', marginTop: '6rpx', color: '#5A6677', fontSize: '24rpx' }}>仅用于“我的”页面展示，可稍后再设置</Text>
+          </View>
+        </View>
+        <Text style={{ display: 'block', marginTop: '28rpx', color: '#5A6677', fontSize: '25rpx', lineHeight: 1.65 }}>
+          头像和昵称由您本次单独确认后才会保存，不用于实名认证、房产核验或表决资格判断。
+        </Text>
+        <Button
+          disabled={saving}
+          onClick={() => void authorizeProfile()}
+          style={{
+            height: '92rpx',
+            marginTop: '30rpx',
+            borderRadius: '14rpx',
+            backgroundColor: '#1B4F9C',
+            color: '#FFFFFF',
+            fontSize: '30rpx',
+            fontWeight: 700,
+            lineHeight: '92rpx'
+          }}
+        >
+          {saving ? '正在保存' : '授权微信头像和昵称'}
+        </Button>
+        <View
+          onClick={onSkip}
+          className="motion-press flex items-center justify-center"
+          style={{ height: '76rpx', marginTop: '8rpx' }}
+        >
+          <Text style={{ color: '#5A6677', fontSize: '28rpx' }}>暂不授权</Text>
+        </View>
+      </View>
+    </View>
+  )
+}
+
+/** 未授权时的“我的”：只提供授权入口，不展示任何本人数据或空白占位业务记录。 */
+function GuestOwnerProfile() {
+  const setSession = useStore((state) => state.setSession)
+  const clearSessionState = useStore((state) => state.clearSessionState)
+  const [phoneSheetVisible, setPhoneSheetVisible] = useState(true)
+  const [profileSheetVisible, setProfileSheetVisible] = useState(false)
+  const [noticeVisible, setNoticeVisible] = useState(false)
+  const [agreed, setAgreed] = useState(false)
+  const [phoneLoading, setPhoneLoading] = useState(false)
+  const [pendingSession, setPendingSession] = useState<Session | null>(null)
+
+  useDidShow(() => {
+    setPhoneSheetVisible(true)
+  })
+
+  useEffect(() => {
+    const openAuthorization = () => setPhoneSheetVisible(true)
+    Taro.eventCenter.on('owner:request-login', openAuthorization)
+    return () => {
+      Taro.eventCenter.off('owner:request-login', openAuthorization)
+    }
+  }, [])
+
+  function completeLogin(session: Session) {
+    const destination = resolveDefaultPage(session.user)
+    if (!destination) {
+      clearSessionState()
+      Taro.showToast({ title: '当前身份请使用管理端登录', icon: 'none' })
+      void Taro.reLaunch({ url: '/pages/owner/home/index' })
+      return
+    }
+    setSession(session)
+    void Taro.reLaunch({ url: destination })
+  }
+
+  async function authorizePhone(phoneCode?: string) {
+    if (!agreed) {
+      Taro.showToast({ title: '请先阅读并确认授权说明', icon: 'none' })
+      return
+    }
+    if (!phoneCode) {
+      Taro.showToast({ title: '未授权微信手机号，暂不能匹配个人服务', icon: 'none' })
+      return
+    }
+    setPhoneLoading(true)
+    try {
+      const wxLogin = await Taro.login()
+      if (!wxLogin.code) {
+        throw new Error('未获取到微信登录凭证，请重试')
+      }
+      const session = await loginByWechatPhone(wxLogin.code, phoneCode)
+      setPendingSession(session)
+      setPhoneSheetVisible(false)
+      setProfileSheetVisible(true)
+    } catch (error) {
+      profileToast(error, '微信授权失败，请稍后再试')
+    } finally {
+      setPhoneLoading(false)
+    }
+  }
+
+  return (
+    <View className="min-h-screen motion-screen-enter" style={{ minHeight: '100vh', backgroundColor: '#F4F6FA', paddingBottom: '160rpx' }}>
+      <View style={{ backgroundColor: '#1B4F9C', paddingBottom: '84rpx' }}>
+        <MockStatusBar light />
+        <View style={{ padding: '22rpx 40rpx 0' }}>
+          <View
+            className="flex items-center justify-center"
+            style={{ width: '112rpx', height: '112rpx', borderRadius: '999rpx', backgroundColor: 'rgba(255,255,255,0.16)' }}
+          >
+            <MiniIcon name="user" size={56} color="#FFFFFF" />
+          </View>
+          <Text style={{ display: 'block', marginTop: '24rpx', color: '#FFFFFF', fontSize: '40rpx', fontWeight: 700 }}>我的社区服务</Text>
+          <Text style={{ display: 'block', marginTop: '10rpx', color: 'rgba(255,255,255,0.78)', fontSize: '26rpx' }}>
+            授权后查看本人房产、报修与表决服务
+          </Text>
+        </View>
+      </View>
+
+      <View style={{ padding: '0 32rpx', marginTop: '-38rpx' }}>
+        <View className="bg-white" style={{ padding: '30rpx 28rpx', borderRadius: '20rpx', boxShadow: '0 8rpx 24rpx rgba(18,55,100,0.10)' }}>
+          <Text style={{ display: 'block', color: '#1A2230', fontSize: '32rpx', fontWeight: 700 }}>先授权，再匹配服务</Text>
+          <Text style={{ display: 'block', marginTop: '10rpx', color: '#5A6677', fontSize: '25rpx', lineHeight: 1.6 }}>
+            使用微信授权手机号后，系统只会按后台已登记的信息为您匹配服务，不会自动认定房产或投票资格。
+          </Text>
+          <View
+            onClick={() => setPhoneSheetVisible(true)}
+            className="motion-press flex items-center justify-center"
+            style={{ height: '88rpx', marginTop: '26rpx', borderRadius: '14rpx', backgroundColor: '#1B4F9C' }}
+          >
+            <Text style={{ color: '#FFFFFF', fontSize: '29rpx', fontWeight: 700 }}>授权微信手机号</Text>
+          </View>
+        </View>
+      </View>
+
+      <View style={{ padding: '36rpx 32rpx 0' }}>
+        {[
+          { icon: 'home' as const, title: '我的房产', description: '核对后台已登记的房产和表决代表关系' },
+          { icon: 'wrench' as const, title: '我的报修单', description: '提交报修并查看真实处理进度' },
+          { icon: 'vote' as const, title: '我的投票', description: '仅展示当前账户具有资格的议题' }
+        ].map((item) => (
+          <View key={item.title} className="bg-white flex items-center" style={{ marginTop: '16rpx', padding: '24rpx', borderRadius: '16rpx', gap: '18rpx' }}>
+            <View className="flex items-center justify-center" style={{ flexShrink: 0, width: '56rpx', height: '56rpx', borderRadius: '14rpx', backgroundColor: '#F0F5F7' }}>
+              <MiniIcon name={item.icon} size={30} color="#345B70" />
+            </View>
+            <View className="flex-1">
+              <Text style={{ display: 'block', color: '#1A2230', fontSize: '28rpx', fontWeight: 600 }}>{item.title}</Text>
+              <Text style={{ display: 'block', marginTop: '4rpx', color: '#5A6677', fontSize: '23rpx' }}>{item.description}</Text>
+            </View>
+          </View>
+        ))}
+      </View>
+
+      {phoneSheetVisible && (
+        <View
+          onClick={() => setPhoneSheetVisible(false)}
+          style={{
+            position: 'fixed',
+            inset: 0,
+            zIndex: 200,
+            display: 'flex',
+            flexDirection: 'column',
+            justifyContent: 'flex-end',
+            backgroundColor: 'rgba(16, 27, 43, 0.48)'
+          }}
+        >
+          <View
+            onClick={(event) => event.stopPropagation()}
+            style={{
+              padding: '18rpx 32rpx calc(36rpx + env(safe-area-inset-bottom))',
+              borderRadius: '28rpx 28rpx 0 0',
+              backgroundColor: '#FFFFFF'
+            }}
+          >
+            <View style={{ width: '72rpx', height: '8rpx', margin: '0 auto', borderRadius: '999rpx', backgroundColor: '#DDE3EC' }} />
+            <Text style={{ display: 'block', marginTop: '28rpx', color: '#1A2230', fontSize: '34rpx', fontWeight: 700 }}>授权登录</Text>
+            <Text style={{ display: 'block', marginTop: '10rpx', color: '#5A6677', fontSize: '25rpx', lineHeight: 1.6 }}>
+              微信将向您确认手机号授权。授权后，系统使用该号码匹配后台已登记的社区服务。
+            </Text>
+            <View
+              onClick={() => setAgreed((current) => !current)}
+              className="motion-press flex items-start"
+              style={{ marginTop: '28rpx', gap: '14rpx' }}
+            >
+              <View
+                className="flex items-center justify-center"
+                style={{ flexShrink: 0, width: '32rpx', height: '32rpx', marginTop: '2rpx', borderRadius: '999rpx', backgroundColor: agreed ? '#1B4F9C' : '#FFFFFF', border: agreed ? '1rpx solid #1B4F9C' : '1rpx solid #AAB5C4' }}
+              >
+                {agreed && <MiniIcon name="check" size={21} color="#FFFFFF" stroke={3.2} />}
+              </View>
+              <Text style={{ flex: 1, color: '#5A6677', fontSize: '24rpx', lineHeight: 1.55 }}>
+                我已阅读授权说明，知悉手机号仅用于登录和匹配本人服务。
+              </Text>
+            </View>
+            <View onClick={() => setNoticeVisible(true)} className="motion-press" style={{ marginTop: '14rpx', paddingLeft: '46rpx' }}>
+              <Text style={{ color: '#1B4F9C', fontSize: '24rpx', fontWeight: 600 }}>查看授权说明</Text>
+            </View>
+            <Button
+              openType="getPhoneNumber"
+              disabled={!agreed || phoneLoading}
+              onGetPhoneNumber={(event) => void authorizePhone(event.detail?.code)}
+              style={{
+                height: '92rpx',
+                marginTop: '28rpx',
+                borderRadius: '14rpx',
+                backgroundColor: agreed ? '#1B4F9C' : '#B7C5DC',
+                color: '#FFFFFF',
+                fontSize: '30rpx',
+                fontWeight: 700,
+                lineHeight: '92rpx'
+              }}
+            >
+              {phoneLoading ? '正在授权' : '授权微信手机号登录'}
+            </Button>
+          </View>
+        </View>
+      )}
+
+      <WechatProfileConsentSheet
+        visible={profileSheetVisible}
+        onSkip={() => pendingSession && completeLogin(pendingSession)}
+        onComplete={completeLogin}
+      />
+
+      {noticeVisible && (
+        <View
+          onClick={() => setNoticeVisible(false)}
+          style={{
+            position: 'fixed',
+            inset: 0,
+            zIndex: 400,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: '48rpx',
+            backgroundColor: 'rgba(16, 27, 43, 0.48)'
+          }}
+        >
+          <View onClick={(event) => event.stopPropagation()} style={{ padding: '32rpx', borderRadius: '20rpx', backgroundColor: '#FFFFFF' }}>
+            <Text style={{ display: 'block', color: '#1A2230', fontSize: '32rpx', fontWeight: 700 }}>授权说明</Text>
+            <Text style={{ display: 'block', marginTop: '18rpx', color: '#5A6677', fontSize: '25rpx', lineHeight: 1.7 }}>
+              1. 微信手机号授权用于建立登录会话和匹配已登记的服务；{`\n`}2. 手机号不自动证明房产、实名或投票资格；{`\n`}3. 微信头像和昵称将在下一步另行询问，只用于本人资料展示。
+            </Text>
+            <View onClick={() => setNoticeVisible(false)} className="motion-press flex items-center justify-center" style={{ height: '76rpx', marginTop: '20rpx' }}>
+              <Text style={{ color: '#1B4F9C', fontSize: '28rpx', fontWeight: 700 }}>我知道了</Text>
+            </View>
+          </View>
+        </View>
+      )}
+    </View>
+  )
+}
+
+/** 已登录业主的真实资料页。 */
+function AuthenticatedOwnerProfile({ user }: { user: UserInfo }) {
+  const setSession = useStore((state) => state.setSession)
+  const authLevel = user.auth_level ?? 1
   const authMeta = AUTH_LEVEL_META[authLevel] ?? AUTH_LEVEL_META[1]
   const [repairCount, setRepairCount] = useState(0)
   const [propertyCount, setPropertyCount] = useState(0)
   const [communityName, setCommunityName] = useState<string | null>(null)
-  const displayName = user?.display_name?.trim() || '未实名用户'
-  const avatarText = displayName.slice(0, 1)
+  const [profileSheetVisible, setProfileSheetVisible] = useState(false)
+  const displayName = displayNameOf(user)
+  const avatarUrl = user.wechat_avatar_url?.trim() || null
 
   useDidShow(async () => {
     try {
@@ -53,80 +385,47 @@ export default function OwnerProfile() {
     Taro.showToast({ title: `${label} 敬请期待`, icon: 'none' })
   }
 
-  const groups: { items: { icon: MiniIconName; label: string; sub?: string; badge?: number; onClick: () => void }[] }[] = [
+  const groups: { items: ProfileRow[] }[] = [
     {
       items: [
-        {
-          icon: 'home',
-          label: '我的房产',
-          sub: `${propertyCount} 套`,
-          onClick: () => Taro.navigateTo({ url: '/pages/owner/my-properties/index' })
-        },
+        { icon: 'home', label: '我的房产', sub: `${propertyCount} 套`, onClick: () => Taro.navigateTo({ url: '/pages/owner/my-properties/index' }) },
         { icon: 'file', label: '我的投票历史', onClick: () => Taro.navigateTo({ url: '/pages/owner/vote-history/index' }) },
         { icon: 'wrench', label: '我的报修单', badge: repairCount, onClick: () => Taro.switchTab({ url: '/pages/owner/repair-list/index' }) }
       ]
     },
     {
       items: [
+        { icon: 'user', label: '微信头像和昵称', sub: avatarUrl || user.wechat_nickname ? '已授权' : '未设置', onClick: () => setProfileSheetVisible(true) },
         { icon: 'bell', label: '消息中心', onClick: () => Taro.navigateTo({ url: '/pages/owner/messages/index' }) },
-        {
-          icon: 'shield',
-          label: '实名认证',
-          sub: `L${authLevel}`,
-          onClick: () => Taro.navigateTo({ url: '/pages/auth/auth-overview/index' })
-        },
+        { icon: 'shield', label: '实名认证', sub: `L${authLevel}`, onClick: () => Taro.navigateTo({ url: '/pages/auth/auth-overview/index' }) },
         { icon: 'settings', label: '设置', onClick: () => Taro.navigateTo({ url: '/pages/owner/settings/index' }) }
       ]
     }
   ]
 
   return (
-    <ScrollView
-      scrollY
-      className="min-h-screen motion-screen-enter"
-      style={{ backgroundColor: '#F4F6FA', paddingBottom: '200rpx' }}
-    >
-      {/* 蓝色头部 */}
+    <ScrollView scrollY className="min-h-screen motion-screen-enter" style={{ backgroundColor: '#F4F6FA', paddingBottom: '200rpx' }}>
       <View style={{ backgroundColor: '#1B4F9C', paddingBottom: '48rpx' }}>
         <MockStatusBar light />
-        <View
-          className="flex items-center"
-          style={{ gap: '24rpx', padding: '16rpx 40rpx 0' }}
-        >
+        <View className="flex items-center" style={{ gap: '24rpx', padding: '16rpx 40rpx 0' }}>
           <View
             className="flex items-center justify-center shrink-0"
-            style={{
-              width: '120rpx',
-              height: '120rpx',
-              borderRadius: '999rpx',
-              backgroundColor: 'rgba(255,255,255,0.16)'
-            }}
+            style={{ width: '120rpx', height: '120rpx', borderRadius: '999rpx', backgroundColor: 'rgba(255,255,255,0.16)', overflow: 'hidden' }}
           >
-            <Text style={{ color: '#FFFFFF', fontSize: '48rpx', fontWeight: 700 }}>{avatarText}</Text>
+            {avatarUrl ? (
+              <Image src={avatarUrl} mode="aspectFill" style={{ width: '120rpx', height: '120rpx' }} />
+            ) : (
+              <Text style={{ color: '#FFFFFF', fontSize: '48rpx', fontWeight: 700 }}>{avatarTextOf(displayName)}</Text>
+            )}
           </View>
-          <View className="flex-1">
+          <View className="flex-1" style={{ minWidth: 0 }}>
             <View className="flex items-center" style={{ gap: '16rpx' }}>
-              <Text style={{ fontSize: '38rpx', fontWeight: 700, color: '#FFFFFF' }}>{displayName}</Text>
-              <View
-                style={{
-                  padding: '4rpx 12rpx',
-                  borderRadius: '8rpx',
-                  backgroundColor: 'rgba(255,255,255,0.18)'
-                }}
-              >
-                <Text style={{ fontSize: '20rpx', color: '#FFFFFF', fontWeight: 600 }}>
-                  {authMeta.label}
-                </Text>
+              <Text style={{ color: '#FFFFFF', fontSize: '38rpx', fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{displayName}</Text>
+              <View style={{ flexShrink: 0, padding: '4rpx 12rpx', borderRadius: '8rpx', backgroundColor: 'rgba(255,255,255,0.18)' }}>
+                <Text style={{ color: '#FFFFFF', fontSize: '20rpx', fontWeight: 600 }}>{authMeta.label}</Text>
               </View>
             </View>
-            <Text
-              style={{
-                fontSize: '26rpx',
-                color: 'rgba(255,255,255,0.78)',
-                marginTop: '8rpx',
-                display: 'block'
-              }}
-            >
+            <Text style={{ display: 'block', marginTop: '8rpx', color: 'rgba(255,255,255,0.78)', fontSize: '26rpx' }}>
               {communityName ? `${communityName} · 名下 ${propertyCount} 套房产` : '尚未绑定房产'}
             </Text>
           </View>
@@ -134,126 +433,77 @@ export default function OwnerProfile() {
       </View>
 
       <View style={{ padding: '0 32rpx', marginTop: '-24rpx' }}>
-        {/* 数据概览三列 */}
-        <View
-          className="flex bg-white"
-          style={{ borderRadius: '24rpx', padding: '8rpx', boxShadow: '0 2rpx 16rpx rgba(20,60,120,0.06)' }}
-        >
+        <View className="flex bg-white" style={{ borderRadius: '20rpx', padding: '8rpx', boxShadow: '0 2rpx 16rpx rgba(20,60,120,0.06)' }}>
           {[
             { n: String(propertyCount), l: '名下房产' },
             { n: String(repairCount), l: '报修记录' }
-          ].map((x, i) => (
-            <View
-              key={x.l}
-              className="flex-1 flex flex-col items-center"
-              style={{
-                padding: '28rpx 0',
-                borderLeft: i > 0 ? '1rpx solid #ECEEF2' : 'none'
-              }}
-            >
-              <Text style={{ fontSize: '40rpx', fontWeight: 700, color: '#1A2230' }}>{x.n}</Text>
-              <Text style={{ fontSize: '24rpx', color: '#5A6677', marginTop: '6rpx' }}>{x.l}</Text>
+          ].map((item, index) => (
+            <View key={item.l} className="flex-1 flex flex-col items-center" style={{ padding: '28rpx 0', borderLeft: index > 0 ? '1rpx solid #ECEEF2' : 'none' }}>
+              <Text style={{ color: '#1A2230', fontSize: '40rpx', fontWeight: 700 }}>{item.n}</Text>
+              <Text style={{ marginTop: '6rpx', color: '#5A6677', fontSize: '24rpx' }}>{item.l}</Text>
             </View>
           ))}
         </View>
 
-        {/* 功能分组 */}
-        {groups.map((g, gi) => (
+        {groups.map((group, groupIndex) => (
           <View
-            key={gi}
-            className={`motion-stagger motion-stagger-${gi + 1} bg-white`}
-            style={{
-              marginTop: '24rpx',
-              padding: '4rpx 32rpx',
-              borderRadius: '24rpx',
-              boxShadow: '0 2rpx 16rpx rgba(20,60,120,0.06)'
-            }}
+            key={groupIndex}
+            className={`motion-stagger motion-stagger-${groupIndex + 1} bg-white`}
+            style={{ marginTop: '24rpx', padding: '4rpx 32rpx', borderRadius: '20rpx', boxShadow: '0 2rpx 16rpx rgba(20,60,120,0.06)' }}
           >
-            {g.items.map((it, i) => (
+            {group.items.map((item, index) => (
               <View
-                key={it.label}
+                key={item.label}
                 className="motion-press flex items-center"
-                onClick={it.onClick}
-                style={{
-                  gap: '20rpx',
-                  padding: '28rpx 0',
-                  borderTop: i > 0 ? '1rpx solid #ECEEF2' : 'none'
-                }}
+                onClick={item.onClick}
+                style={{ gap: '20rpx', padding: '28rpx 0', borderTop: index > 0 ? '1rpx solid #ECEEF2' : 'none' }}
               >
-                <MiniIcon name={it.icon} size={40} color="#1B4F9C" />
-                <Text className="flex-1" style={{ fontSize: '30rpx', color: '#1A2230' }}>
-                  {it.label}
-                </Text>
-                {it.badge ? (
-                  <View
-                    className="flex items-center justify-center"
-                    style={{
-                      minWidth: '36rpx',
-                      height: '36rpx',
-                      padding: '0 10rpx',
-                      borderRadius: '999rpx',
-                      backgroundColor: '#D14343'
-                    }}
-                  >
-                    <Text style={{ color: '#FFFFFF', fontSize: '22rpx', fontWeight: 700 }}>
-                      {it.badge}
-                    </Text>
+                <MiniIcon name={item.icon} size={40} color="#1B4F9C" />
+                <Text className="flex-1" style={{ color: '#1A2230', fontSize: '30rpx' }}>{item.label}</Text>
+                {item.badge ? (
+                  <View className="flex items-center justify-center" style={{ minWidth: '36rpx', height: '36rpx', padding: '0 10rpx', borderRadius: '999rpx', backgroundColor: '#D14343' }}>
+                    <Text style={{ color: '#FFFFFF', fontSize: '22rpx', fontWeight: 700 }}>{item.badge}</Text>
                   </View>
-                ) : it.sub ? (
-                  <Text style={{ fontSize: '26rpx', color: '#8A93A2' }}>{it.sub}</Text>
+                ) : item.sub ? (
+                  <Text style={{ color: '#8A93A2', fontSize: '26rpx' }}>{item.sub}</Text>
                 ) : null}
-                <Text style={{ fontSize: '32rpx', color: '#8A93A2' }}>›</Text>
+                <Text style={{ color: '#8A93A2', fontSize: '32rpx' }}>›</Text>
               </View>
             ))}
           </View>
         ))}
 
-        {/* 帮助 / 关于 */}
-        <View
-          className="motion-stagger motion-stagger-3 bg-white"
-          style={{
-            marginTop: '24rpx',
-            padding: '4rpx 32rpx',
-            borderRadius: '24rpx',
-            boxShadow: '0 2rpx 16rpx rgba(20,60,120,0.06)'
-          }}
-        >
+        <View className="bg-white" style={{ marginTop: '24rpx', padding: '4rpx 32rpx', borderRadius: '20rpx', boxShadow: '0 2rpx 16rpx rgba(20,60,120,0.06)' }}>
           {[
             { icon: 'help' as const, label: '帮助与反馈' },
             { icon: 'file' as const, label: '关于盘古·业主自治' }
-          ].map((it, i) => (
-            <View
-              key={it.label}
-              className="motion-press flex items-center"
-              onClick={() => toast(it.label)}
-              style={{
-                gap: '20rpx',
-                padding: '28rpx 0',
-                borderTop: i > 0 ? '1rpx solid #ECEEF2' : 'none'
-              }}
-            >
-              <MiniIcon name={it.icon} size={38} color="#5A6677" />
-              <Text className="flex-1" style={{ fontSize: '30rpx', color: '#1A2230' }}>
-                {it.label}
-              </Text>
-              <Text style={{ fontSize: '32rpx', color: '#8A93A2' }}>›</Text>
+          ].map((item, index) => (
+            <View key={item.label} className="motion-press flex items-center" onClick={() => toast(item.label)} style={{ gap: '20rpx', padding: '28rpx 0', borderTop: index > 0 ? '1rpx solid #ECEEF2' : 'none' }}>
+              <MiniIcon name={item.icon} size={38} color="#5A6677" />
+              <Text className="flex-1" style={{ color: '#1A2230', fontSize: '30rpx' }}>{item.label}</Text>
+              <Text style={{ color: '#8A93A2', fontSize: '32rpx' }}>›</Text>
             </View>
           ))}
         </View>
 
-        {/* 版本号 */}
-        <Text
-          className="text-center"
-          style={{
-            display: 'block',
-            fontSize: '22rpx',
-            color: '#8A93A2',
-            margin: '40rpx 0 24rpx'
-          }}
-        >
+        <Text className="text-center" style={{ display: 'block', margin: '40rpx 0 24rpx', color: '#8A93A2', fontSize: '22rpx' }}>
           盘古·业主自治 v2.6.0
         </Text>
       </View>
+
+      <WechatProfileConsentSheet
+        visible={profileSheetVisible}
+        onSkip={() => setProfileSheetVisible(false)}
+        onComplete={(session) => {
+          setSession(session)
+          setProfileSheetVisible(false)
+        }}
+      />
     </ScrollView>
   )
+}
+
+export default function OwnerProfile() {
+  const user = useStore((state) => state.user)
+  return user ? <AuthenticatedOwnerProfile user={user} /> : <GuestOwnerProfile />
 }

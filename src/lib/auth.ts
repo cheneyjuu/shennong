@@ -29,6 +29,10 @@ export interface UserInfo {
   tenant_name?: string | null
   /** 当前小区的物业管理模式，仅用于按后端事实展示。 */
   property_mode?: string | null
+  /** 用户单独授权的微信昵称，仅用于 C 端个人资料展示。 */
+  wechat_nickname?: string | null
+  /** 用户单独授权的微信头像地址，仅用于 C 端个人资料展示。 */
+  wechat_avatar_url?: string | null
 }
 
 export interface Session {
@@ -124,15 +128,13 @@ export async function loginByPhone(phone: string, smsCode: string): Promise<Sess
 }
 
 /**
- * 微信一键登录（主路径，需小程序企业主体 + 开通 getPhoneNumber 类目）。
- *
- * 流程：wx.login 拿 code → wx.getPhoneNumber 拿 encryptedData/iv →
- * 调后端 /auth/wechat-login 后端用 code 换 session_key 解密手机号 → 签 token。
+ * 微信小程序原生手机号授权。
+ * 小程序只传递一次性授权码，AppSecret、session_key 与原始 openid 均不进入客户端。
  */
-export async function loginByWechat(code: string, encryptedData: string, iv: string): Promise<Session> {
+export async function loginByWechatPhone(loginCode: string, phoneCode: string): Promise<Session> {
   const data = await apiPost<LoginResponse>(
-    '/auth/wechat-login',
-    { code, encryptedData, iv, clientPortal: 'AUTO' },
+    '/auth/wechat-phone-login',
+    { loginCode, phoneCode },
     { auth: false }
   )
   const session: Session = {
@@ -140,6 +142,21 @@ export async function loginByWechat(code: string, encryptedData: string, iv: str
     expiresIn: data.expires_in,
     user: data.user_info
   }
+  saveSession(session)
+  return session
+}
+
+/**
+ * 保存用户再次明确确认的微信昵称和头像。
+ * 展示资料不是实名、产权或投票资格依据。
+ */
+export async function updateWechatProfile(nickname: string | null, avatarUrl: string | null): Promise<Session> {
+  const current = loadSession()
+  if (!current) {
+    throw new Error('当前登录状态已失效，请重新授权')
+  }
+  const data = await apiPost<{ user_info: UserInfo }>('/auth/wechat-profile', { nickname, avatarUrl })
+  const session: Session = { ...current, user: data.user_info }
   saveSession(session)
   return session
 }
