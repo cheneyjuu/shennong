@@ -20,6 +20,8 @@ interface VoteDraft {
 interface StoreState {
   session: Session | null
   user: UserInfo | null
+  /** 业主端弹层是否占用底部导航，避免授权确认按钮被自定义 TabBar 覆盖。 */
+  ownerModalVisible: boolean
   /** 当前活跃的房产（c_owner_property.opid），一户多房用户切换用。 */
   activeOpid: number | null
   /** 投票草稿（刷脸跳页前缓存；持久化到 Taro.Storage）。 */
@@ -27,6 +29,7 @@ interface StoreState {
 
   setSession: (s: Session) => void
   clearSessionState: () => void
+  setOwnerModalVisible: (visible: boolean) => void
   setActiveOpid: (opid: number | null) => void
   saveVoteDraft: (d: VoteDraft | null) => void
   hasPermission: (key: string) => boolean
@@ -49,6 +52,7 @@ const useStore = create<StoreState>((set, get) => {
   return {
     session: initial,
     user: initial?.user ?? null,
+    ownerModalVisible: false,
     activeOpid: null,
     voteDraft: initialDraft,
 
@@ -59,8 +63,10 @@ const useStore = create<StoreState>((set, get) => {
 
     clearSessionState: () => {
       clearSession()
-      set({ session: null, user: null, activeOpid: null })
+      set({ session: null, user: null, ownerModalVisible: false, activeOpid: null })
     },
+
+    setOwnerModalVisible: (visible) => set({ ownerModalVisible: visible }),
 
     setActiveOpid: (opid) => set({ activeOpid: opid }),
 

@@ -44,6 +44,20 @@ function profileToast(error: unknown, fallback: string) {
   Taro.showToast({ title, icon: 'none' })
 }
 
+/**
+ * 关联业务：业主授权手机号或头像时，暂时隐藏自定义 TabBar，保证底部确认按钮完整可点击。
+ */
+function useOwnerModalTabBarVisibility(modalVisible: boolean) {
+  const setOwnerModalVisible = useStore((state) => state.setOwnerModalVisible)
+
+  useEffect(() => {
+    setOwnerModalVisible(modalVisible)
+    return () => {
+      setOwnerModalVisible(false)
+    }
+  }, [modalVisible, setOwnerModalVisible])
+}
+
 /** 用户独立确认授权微信头像、昵称的底部面板，不能与手机号授权合并为默认同意。 */
 function WechatProfileConsentSheet({
   visible,
@@ -155,6 +169,8 @@ function GuestOwnerProfile() {
   const [agreed, setAgreed] = useState(false)
   const [phoneLoading, setPhoneLoading] = useState(false)
   const [pendingSession, setPendingSession] = useState<Session | null>(null)
+
+  useOwnerModalTabBarVisibility(phoneSheetVisible || profileSheetVisible || noticeVisible)
 
   useDidShow(() => {
     setPhoneSheetVisible(true)
@@ -367,6 +383,7 @@ function AuthenticatedOwnerProfile({ user }: { user: UserInfo }) {
   const [propertyCount, setPropertyCount] = useState(0)
   const [communityName, setCommunityName] = useState<string | null>(null)
   const [profileSheetVisible, setProfileSheetVisible] = useState(false)
+  useOwnerModalTabBarVisibility(profileSheetVisible)
   const displayName = displayNameOf(user)
   const avatarUrl = user.wechat_avatar_url?.trim() || null
 

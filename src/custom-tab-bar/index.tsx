@@ -42,6 +42,7 @@ function getCurrentTabIndex(): number {
 export default function CustomTabBar() {
   const [active, setActive] = useState(0)
   const user = useStore((state) => state.user)
+  const ownerModalVisible = useStore((state) => state.ownerModalVisible)
   const currentActive = getCurrentTabIndex()
   const activeIndex = currentActive >= 0 ? currentActive : active
 
@@ -76,6 +77,7 @@ export default function CustomTabBar() {
     <View
       style={{
         position: 'fixed',
+        display: ownerModalVisible ? 'none' : 'block',
         bottom: 0,
         left: 0,
         right: 0,
