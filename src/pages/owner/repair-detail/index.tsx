@@ -15,15 +15,11 @@ import {
   type RepairAttachmentPreviewTicket,
   type RepairWorkOrder
 } from '@/lib/repair'
-import {
-  formatRepairDate,
-  repairStep,
-  REPAIR_STATUS_COLOR,
-  REPAIR_STEPS
-} from '@/lib/repair-view'
+import { formatRepairDate, REPAIR_STATUS_COLOR } from '@/lib/repair-view'
 import { MiniappRichText } from '@/components/common/MiniappRichText'
 import MiniIcon, { type MiniIconName } from '@/components/common/MiniIcon'
 import OwnerNavHeader from '@/components/common/OwnerNavHeader'
+import OwnerRepairProgress from '@/components/common/OwnerRepairProgress'
 
 const ACCEPTANCE_STATUSES = ['PENDING_ACCEPTANCE', 'ACCEPTANCE_EXCEPTION', 'RECTIFICATION_REQUIRED']
 
@@ -200,7 +196,6 @@ export default function OwnerRepairDetail() {
   }
 
   const statusColor = REPAIR_STATUS_COLOR[order.status]
-  const currentStep = repairStep(order.status)
   const showDecisionPanel = order.status === 'LOCAL_DECISION_PENDING' && selectedDecision !== null
 
   return (
@@ -230,29 +225,7 @@ export default function OwnerRepairDetail() {
 
           <View className="bg-white" style={{ padding: '28rpx', borderRadius: '24rpx', marginTop: '22rpx' }}>
             <Text style={{ display: 'block', fontSize: '29rpx', fontWeight: 600, color: '#1A2230' }}>处理进度</Text>
-            <View className="flex items-center" style={{ marginTop: '28rpx' }}>
-              {REPAIR_STEPS.map((step, index) => {
-                const reached = index < currentStep
-                return (
-                  <View key={step} className="flex items-center" style={{ flex: index < REPAIR_STEPS.length - 1 ? 1 : 'none' }}>
-                    <View className="flex flex-col items-center" style={{ width: 0 }}>
-                      <View
-                        className="flex items-center justify-center"
-                        style={{ width: '38rpx', height: '38rpx', borderRadius: '999rpx', backgroundColor: reached ? statusColor : '#ECEEF2' }}
-                      >
-                        {reached && <MiniIcon name="check" size={22} color="#FFFFFF" />}
-                      </View>
-                      <Text style={{ marginTop: '8rpx', fontSize: '21rpx', color: reached ? '#1A2230' : '#8A93A2', whiteSpace: 'nowrap' }}>
-                        {step}
-                      </Text>
-                    </View>
-                    {index < REPAIR_STEPS.length - 1 && (
-                      <View style={{ flex: 1, height: '4rpx', margin: '0 4rpx 32rpx', backgroundColor: index < currentStep - 1 ? statusColor : '#ECEEF2' }} />
-                    )}
-                  </View>
-                )
-              })}
-            </View>
+            <OwnerRepairProgress status={order.status} />
           </View>
 
           {decisions.length > 0 && (
@@ -363,10 +336,6 @@ export default function OwnerRepairDetail() {
                 <Text style={{ display: 'block', marginTop: '12rpx', fontSize: '24rpx', color: '#5A6677' }}>{order.satisfactionComment}</Text>
               )}
             </View>
-          )}
-
-          {order.fundGateBlocked && (
-            <Text style={{ display: 'block', marginTop: '20rpx', textAlign: 'center', color: '#A85F1F', fontSize: '23rpx' }}>资金闸门暂未打开</Text>
           )}
 
           {showDecisionPanel && <View style={{ height: '420rpx' }} />}

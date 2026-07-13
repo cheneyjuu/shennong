@@ -10,15 +10,11 @@ import {
   type RepairOwnerLocalDecision,
   type RepairWorkOrder
 } from '@/lib/repair'
-import {
-  formatRepairDate,
-  repairStep,
-  REPAIR_STATUS_COLOR,
-  REPAIR_STEPS
-} from '@/lib/repair-view'
+import { formatRepairDate, REPAIR_STATUS_COLOR } from '@/lib/repair-view'
 import { MiniappRichText } from '@/components/common/MiniappRichText'
 import MockStatusBar from '@/components/common/MockStatusBar'
 import MiniIcon from '@/components/common/MiniIcon'
+import OwnerRepairProgress from '@/components/common/OwnerRepairProgress'
 
 export default function OwnerRepairList() {
   const [items, setItems] = useState<RepairWorkOrder[]>([])
@@ -121,52 +117,7 @@ export default function OwnerRepairList() {
                       {formatRepairPlace(order)} · {order.orderNo} · {formatRepairDate(order.createTime)}
                     </Text>
 
-                    <View className="flex items-center" style={{ marginTop: '28rpx' }}>
-                      {REPAIR_STEPS.map((step, index) => {
-                        const reached = index < repairStep(order.status)
-                        return (
-                          <View
-                            key={step}
-                            className="flex items-center"
-                            style={{ flex: index < REPAIR_STEPS.length - 1 ? 1 : 'none' }}
-                          >
-                            <View className="flex flex-col items-center" style={{ width: 0 }}>
-                              <View
-                                className="flex items-center justify-center"
-                                style={{
-                                  width: '36rpx',
-                                  height: '36rpx',
-                                  borderRadius: '999rpx',
-                                  backgroundColor: reached ? statusColor : '#ECEEF2'
-                                }}
-                              >
-                                {reached && <MiniIcon name="check" size={22} color="#FFFFFF" />}
-                              </View>
-                              <Text
-                                style={{
-                                  fontSize: '20rpx',
-                                  color: reached ? '#1A2230' : '#8A93A2',
-                                  marginTop: '8rpx',
-                                  whiteSpace: 'nowrap'
-                                }}
-                              >
-                                {step}
-                              </Text>
-                            </View>
-                            {index < REPAIR_STEPS.length - 1 && (
-                              <View
-                                style={{
-                                  flex: 1,
-                                  height: '4rpx',
-                                  margin: '0 4rpx 32rpx',
-                                  backgroundColor: index < repairStep(order.status) - 1 ? statusColor : '#ECEEF2'
-                                }}
-                              />
-                            )}
-                          </View>
-                        )
-                      })}
-                    </View>
+                    <OwnerRepairProgress status={order.status} compact />
                   </View>
                 )
               })}

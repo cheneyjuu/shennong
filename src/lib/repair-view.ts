@@ -1,6 +1,6 @@
 import type { RepairStatus } from './repair'
 
-export const REPAIR_STEPS = ['接报', '处理中', '已完成', '已评价'] as const
+export const REPAIR_STEPS = ['已提交', '处理中', '已完成', '已评价'] as const
 
 export const REPAIR_STATUS_COLOR: Record<RepairStatus, string> = {
   SUBMITTED: '#5A6677',
@@ -48,6 +48,9 @@ export const REPAIR_STATUS_COLOR: Record<RepairStatus, string> = {
 }
 
 const PROCESSING_STATUSES: RepairStatus[] = [
+  'PENDING_VERIFY',
+  'NEED_MANUAL_LOCATION',
+  'VERIFIED',
   'ASSIGNED',
   'SURVEYING',
   'SURVEY_COMPLETED',
