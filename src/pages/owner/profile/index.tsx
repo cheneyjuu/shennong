@@ -76,7 +76,9 @@ function WechatProfileConsentSheet({
     }
   }
 
-  if (!visible) return null
+  // Tailwind scans raw TypeScript tokens as potential utility classes.
+  // Keep this explicit Boolean comparison so WXSS stays valid for WeChat compilation.
+  if (visible === false) return null
 
   return (
     <View
