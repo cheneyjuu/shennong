@@ -155,142 +155,160 @@ export default function OwnerHome() {
     <ScrollView
       scrollY
       className="min-h-screen motion-screen-enter"
-      style={{ backgroundColor: '#F4F6FA', paddingBottom: '200rpx' }}
+      style={{ backgroundColor: '#F5F8F8', paddingBottom: '200rpx' }}
     >
-      {/* 蓝色头部 */}
-      <View style={{ backgroundColor: '#1B4F9C', paddingBottom: '48rpx' }}>
+      {/* 社区身份头部：把小区与房产拆成两层，避免多房产用户误将小区切换等同于投票身份切换。 */}
+      <View style={{ backgroundColor: '#0D5265' }}>
         <MockStatusBar light />
         <View
-          className="flex items-start justify-between"
-          style={{ padding: '18rpx 32rpx 0', paddingRight: capsuleRightInset }}
+          className="flex items-center justify-between"
+          style={{ padding: '10rpx 32rpx 18rpx', paddingRight: capsuleRightInset }}
         >
-          <View className="flex flex-col flex-1" style={{ minWidth: 0 }}>
-            <Text style={{ fontSize: '22rpx', color: 'rgba(255,255,255,0.7)' }}>当前小区</Text>
-            <View
-              onClick={selectCommunity}
-              className="motion-press flex items-center"
-              style={{ gap: '10rpx', marginTop: '8rpx', minWidth: 0 }}
-            >
-              <Text
-                className="flex-1"
-                style={{
-                  minWidth: 0,
-                  color: '#FFFFFF',
-                  fontSize: '42rpx',
-                  fontWeight: 700,
-                  lineHeight: 1.2,
-                  overflow: 'hidden',
-                  textOverflow: 'ellipsis',
-                  whiteSpace: 'nowrap'
-                }}
-              >
-                {activeProperty ? ownerPropertyCommunity(activeProperty) : '未关联小区'}
-              </Text>
-              {communityGroups.length > 1 && (
-                <Text
-                  style={{
-                    flexShrink: 0,
-                    padding: '5rpx 10rpx',
-                    borderRadius: '10rpx',
-                    color: '#DCEAFF',
-                    fontSize: '20rpx',
-                    backgroundColor: 'rgba(255,255,255,0.14)'
-                  }}
-                >
-                  {communityGroups.length} 个小区
-                </Text>
-              )}
-              <MiniIcon name="chevron-down" size={28} color="#FFFFFF" stroke={2.4} />
-            </View>
-            <View
-              onClick={() => Taro.navigateTo({ url: '/pages/owner/property-list/index' })}
-              className="motion-press flex items-center"
-              style={{
-                gap: '14rpx',
-                marginTop: '24rpx',
-                paddingTop: '22rpx',
-                borderTop: '1rpx solid rgba(255,255,255,0.22)'
-              }}
-            >
-              <View
-                className="flex items-center justify-center"
-                style={{
-                  flexShrink: 0,
-                  width: '56rpx',
-                  height: '56rpx',
-                  borderRadius: '14rpx',
-                  backgroundColor: 'rgba(255,255,255,0.14)'
-                }}
-              >
-                <MiniIcon name="home" size={28} color="#FFFFFF" />
-              </View>
-              <View className="flex flex-col flex-1" style={{ minWidth: 0 }}>
-                <Text style={{ fontSize: '20rpx', color: 'rgba(255,255,255,0.66)' }}>当前房产</Text>
-                <Text
-                  style={{
-                    marginTop: '3rpx',
-                    color: '#FFFFFF',
-                    fontSize: '30rpx',
-                    fontWeight: 600,
-                    lineHeight: 1.3,
-                    overflow: 'hidden',
-                    textOverflow: 'ellipsis',
-                    whiteSpace: 'nowrap'
-                  }}
-                >
-                  {activeProperty ? ownerPropertyTitle(activeProperty) : '未关联房产'}
-                </Text>
-              </View>
-              <MiniIcon name="chevron-right" size={28} color="rgba(255,255,255,0.82)" stroke={2} />
-            </View>
-          </View>
+          <Text style={{ color: 'rgba(255,255,255,0.82)', fontSize: '25rpx', fontWeight: 600 }}>
+            我的社区
+          </Text>
           <View
             className="motion-press motion-bell-attention relative flex items-center justify-center"
             onClick={() => Taro.navigateTo({ url: '/pages/owner/messages/index' })}
             style={{
-              flexShrink: 0,
-              marginLeft: '18rpx',
-              marginTop: '30rpx',
-              width: '76rpx',
-              height: '76rpx',
-              borderRadius: '999rpx',
-              backgroundColor: 'rgba(255,255,255,0.14)'
+              width: '64rpx',
+              height: '64rpx',
+              borderRadius: '16rpx',
+              border: '1rpx solid rgba(255,255,255,0.26)',
+              backgroundColor: 'rgba(255,255,255,0.08)'
             }}
           >
-            <MiniIcon name="bell" size={34} color="#FFFFFF" />
+            <MiniIcon name="bell" size={30} color="#FFFFFF" />
           </View>
         </View>
       </View>
 
-      <View style={{ padding: '0 32rpx', marginTop: '-16rpx' }}>
-        {/* 待办卡片 */}
+      <View style={{ padding: '30rpx 32rpx 28rpx', backgroundColor: '#FFFFFF', borderBottom: '1rpx solid #DCE8E7' }}>
         <View
-          className="motion-stagger motion-stagger-1 flex bg-white"
-          style={{ borderRadius: '24rpx', padding: '8rpx', boxShadow: '0 2rpx 16rpx rgba(20,60,120,0.06)' }}
+          onClick={selectCommunity}
+          className="motion-press flex items-center"
+          style={{ gap: '18rpx', minWidth: 0 }}
         >
-          {([
-            { label: '待投议题', icon: 'vote', num: subjects.length, color: '#1B4F9C', onClick: () => Taro.switchTab({ url: '/pages/owner/voting-list/index' }) },
-            { label: '未读公告', icon: 'megaphone', num: unreadCount, color: '#0E9DA8', onClick: () => Taro.navigateTo({ url: '/pages/owner/messages/index' }) },
-            { label: '待处理报修', icon: 'wrench', num: repairPendingCount, color: '#E08A1E', onClick: () => Taro.switchTab({ url: '/pages/owner/repair-list/index' }) }
-          ] as { label: string; icon: MiniIconName; num: number; color: string; onClick: () => void }[]).map((t, i) => (
-            <View
-              key={t.label}
-              className="motion-card flex-1 flex flex-col items-center"
-              onClick={t.onClick}
+          <View
+            className="flex items-center justify-center"
+            style={{
+              flexShrink: 0,
+              width: '68rpx',
+              height: '68rpx',
+              borderRadius: '16rpx',
+              backgroundColor: '#E5F2F0'
+            }}
+          >
+            <MiniIcon name="building" size={34} color="#0D6570" />
+          </View>
+          <View className="flex flex-col flex-1" style={{ minWidth: 0 }}>
+            <Text style={{ color: '#71838A', fontSize: '21rpx' }}>服务小区</Text>
+            <Text
               style={{
-                padding: '28rpx 0',
-                borderLeft: i > 0 ? '1rpx solid #ECEEF2' : 'none'
+                display: 'block',
+                marginTop: '4rpx',
+                color: '#16343D',
+                fontSize: '40rpx',
+                fontWeight: 700,
+                lineHeight: 1.2,
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+                whiteSpace: 'nowrap'
               }}
             >
-              <View className="flex items-center" style={{ gap: '10rpx' }}>
-                <MiniIcon name={t.icon} size={34} color={t.color} />
-                <Text style={{ fontSize: '40rpx', fontWeight: 700, color: '#1A2230' }}>
-                  {t.num}
-                </Text>
+              {activeProperty ? ownerPropertyCommunity(activeProperty) : '未关联小区'}
+            </Text>
+          </View>
+          <View className="flex items-center" style={{ flexShrink: 0, gap: '8rpx' }}>
+            <Text style={{ color: '#0D6570', fontSize: '21rpx', fontWeight: 600 }}>
+              {communityGroups.length > 1 ? `${communityGroups.length} 个小区` : '切换'}
+            </Text>
+            <MiniIcon name="chevron-down" size={25} color="#0D6570" stroke={2.4} />
+          </View>
+        </View>
+
+        <View
+          onClick={() => Taro.navigateTo({ url: '/pages/owner/property-list/index' })}
+          className="motion-press flex items-center"
+          style={{ gap: '16rpx', marginTop: '28rpx', paddingTop: '24rpx', borderTop: '1rpx solid #E4ECEB' }}
+        >
+          <View
+            className="flex items-center justify-center"
+            style={{
+              flexShrink: 0,
+              width: '60rpx',
+              height: '60rpx',
+              borderRadius: '14rpx',
+              backgroundColor: '#F0F5F7'
+            }}
+          >
+            <MiniIcon name="home" size={30} color="#345B70" />
+          </View>
+          <View className="flex flex-col flex-1" style={{ minWidth: 0 }}>
+            <Text style={{ color: '#71838A', fontSize: '21rpx' }}>当前房产</Text>
+            <Text
+              style={{
+                display: 'block',
+                marginTop: '3rpx',
+                color: '#1C3440',
+                fontSize: '29rpx',
+                fontWeight: 600,
+                lineHeight: 1.3,
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+                whiteSpace: 'nowrap'
+              }}
+            >
+              {activeProperty ? ownerPropertyTitle(activeProperty) : '未关联房产'}
+            </Text>
+          </View>
+          <MiniIcon name="chevron-right" size={28} color="#80939A" stroke={2.2} />
+        </View>
+      </View>
+
+      <View style={{ padding: '32rpx 32rpx 0' }}>
+        {/* 优先处理：用一个可扫读的事务面板承接投票、公告与报修，而非三个互相竞争的卡片。 */}
+        <View className="flex items-end justify-between" style={{ marginBottom: '16rpx' }}>
+          <View>
+            <Text style={{ color: '#19343B', fontSize: '32rpx', fontWeight: 700 }}>优先处理</Text>
+            <Text style={{ display: 'block', marginTop: '3rpx', color: '#81949A', fontSize: '21rpx' }}>
+              今日有 {subjects.length + unreadCount + repairPendingCount} 项需要关注
+            </Text>
+          </View>
+          <MiniIcon name="task" size={34} color="#0D6570" />
+        </View>
+        <View
+          className="motion-stagger motion-stagger-1 flex bg-white"
+          style={{ borderRadius: '16rpx', border: '1rpx solid #DFE9E7', overflow: 'hidden' }}
+        >
+          {([
+            { label: '待投议题', hint: '参与表决', icon: 'vote', num: subjects.length, color: '#0D6570', soft: '#E5F2F0', onClick: () => Taro.switchTab({ url: '/pages/owner/voting-list/index' }) },
+            { label: '未读公告', hint: '查看通知', icon: 'megaphone', num: unreadCount, color: '#315E93', soft: '#EAF1FB', onClick: () => Taro.navigateTo({ url: '/pages/owner/messages/index' }) },
+            { label: '待处理报修', hint: '跟进进度', icon: 'wrench', num: repairPendingCount, color: '#C46A1A', soft: '#FFF0DF', onClick: () => Taro.switchTab({ url: '/pages/owner/repair-list/index' }) }
+          ] as { label: string; hint: string; icon: MiniIconName; num: number; color: string; soft: string; onClick: () => void }[]).map((t, i) => (
+            <View
+              key={t.label}
+              className="motion-card flex-1 flex flex-col"
+              onClick={t.onClick}
+              style={{
+                minWidth: 0,
+                padding: '24rpx 18rpx 22rpx',
+                borderLeft: i > 0 ? '1rpx solid #E6EEED' : 'none'
+              }}
+            >
+              <View
+                className="flex items-center justify-center"
+                style={{ width: '52rpx', height: '52rpx', borderRadius: '12rpx', backgroundColor: t.soft }}
+              >
+                <MiniIcon name={t.icon} size={27} color={t.color} />
               </View>
-              <Text style={{ fontSize: '24rpx', color: '#5A6677', marginTop: '8rpx' }}>
+              <Text style={{ marginTop: '18rpx', color: '#19343B', fontSize: '38rpx', fontWeight: 700 }}>
+                {t.num}
+              </Text>
+              <Text style={{ marginTop: '2rpx', color: '#435D65', fontSize: '23rpx', fontWeight: 600 }}>
                 {t.label}
               </Text>
+              <Text style={{ marginTop: '2rpx', color: '#90A0A4', fontSize: '19rpx' }}>{t.hint}</Text>
             </View>
           ))}
         </View>
@@ -302,166 +320,185 @@ export default function OwnerHome() {
             className="motion-card motion-stagger motion-stagger-2"
             style={{
               marginTop: '24rpx',
-              padding: '28rpx',
-              borderRadius: '24rpx',
-              backgroundColor: '#FBF1E2'
+              padding: '24rpx 22rpx',
+              border: '1rpx solid #F0DEBA',
+              borderLeft: '6rpx solid #D47B20',
+              borderRadius: '16rpx',
+              backgroundColor: '#FFF8E9'
             }}
           >
-            <View className="flex items-center" style={{ gap: '20rpx' }}>
-              <MiniIcon name="shield" size={36} color="#E08A1E" />
-              <View className="flex-1">
+            <View className="flex items-center" style={{ gap: '16rpx' }}>
+              <View
+                className="flex items-center justify-center"
+                style={{ flexShrink: 0, width: '56rpx', height: '56rpx', borderRadius: '12rpx', backgroundColor: '#FBE8C7' }}
+              >
+                <MiniIcon name="shield" size={30} color="#C46A1A" />
+              </View>
+              <View className="flex-1" style={{ minWidth: 0 }}>
                 <Text
-                  style={{ fontSize: '26rpx', fontWeight: 600, color: '#9A5B12', display: 'block' }}
+                  style={{ fontSize: '26rpx', fontWeight: 700, color: '#7C4913', display: 'block' }}
                 >
                   完成 L3 刷脸认证，解锁重大决议投票
                 </Text>
                 <Text
-                  style={{ fontSize: '24rpx', color: '#B07A33', marginTop: '4rpx', display: 'block' }}
+                  style={{ fontSize: '22rpx', color: '#9B6B35', marginTop: '4rpx', display: 'block' }}
                 >
                   当前为 L{authLevel}，电梯更换议案需 L3 才能投票
                 </Text>
               </View>
-              <Text style={{ fontSize: '26rpx', color: '#E08A1E' }}>去认证 ›</Text>
+              <View className="flex items-center" style={{ flexShrink: 0, gap: '4rpx' }}>
+                <Text style={{ fontSize: '22rpx', color: '#A96116', fontWeight: 600 }}>去认证</Text>
+                <MiniIcon name="chevron-right" size={22} color="#A96116" stroke={2.5} />
+              </View>
             </View>
           </View>
         )}
 
-        {/* 关键指标双列 */}
-        <View className="flex" style={{ gap: '24rpx', marginTop: '24rpx' }}>
+        {/* 账户概览：以同一信息面板呈现与当前房产有关的资金数据。 */}
+        <View className="flex items-end justify-between" style={{ marginTop: '40rpx', marginBottom: '16rpx' }}>
+          <View>
+            <Text style={{ color: '#19343B', fontSize: '32rpx', fontWeight: 700 }}>账户概览</Text>
+            <Text style={{ display: 'block', marginTop: '3rpx', color: '#81949A', fontSize: '21rpx' }}>
+              当前房产的资金与公共收益
+            </Text>
+          </View>
+          <MiniIcon name="wallet" size={34} color="#315E93" />
+        </View>
+        <View
+          className="motion-card flex bg-white"
+          style={{ borderRadius: '16rpx', border: '1rpx solid #DFE9E7', overflow: 'hidden' }}
+        >
           <View
-            className="motion-card flex-1 bg-white"
-            style={{ padding: '28rpx', borderRadius: '24rpx', boxShadow: '0 2rpx 16rpx rgba(20,60,120,0.06)' }}
+            className="motion-press flex-1"
+            style={{ minWidth: 0, padding: '26rpx 22rpx 24rpx', borderRight: '1rpx solid #E6EEED' }}
             onClick={() => Taro.navigateTo({ url: '/pages/owner/fund-detail/index' })}
           >
-            <View className="flex items-center" style={{ gap: '12rpx' }}>
-              <MiniIcon name="wallet" size={28} color="#1B4F9C" />
-              <Text style={{ fontSize: '24rpx', color: '#5A6677' }}>维修资金余额</Text>
+            <View className="flex items-center" style={{ gap: '10rpx' }}>
+              <MiniIcon name="wallet" size={27} color="#315E93" />
+              <Text style={{ fontSize: '23rpx', color: '#536D76' }}>维修资金余额</Text>
             </View>
-            <View style={{ marginTop: '16rpx' }}>
-              <Text style={{ fontSize: '38rpx', fontWeight: 700, color: '#1A2230' }}>¥1,864</Text>
-              <Text style={{ fontSize: '26rpx', fontWeight: 500, color: '#1A2230' }}>.0万</Text>
+            <View style={{ marginTop: '18rpx' }}>
+              <Text style={{ fontSize: '38rpx', fontWeight: 700, color: '#19343B' }}>¥1,864</Text>
+              <Text style={{ fontSize: '24rpx', fontWeight: 600, color: '#19343B' }}>.0万</Text>
             </View>
-            <Text style={{ fontSize: '22rpx', color: '#8A93A2', marginTop: '4rpx', display: 'block' }}>
+            <Text style={{ fontSize: '20rpx', color: '#8B9BA0', marginTop: '5rpx', display: 'block' }}>
               账户总额 · 脱敏展示
             </Text>
           </View>
           <View
-            className="motion-card flex-1 bg-white"
-            style={{ padding: '28rpx', borderRadius: '24rpx', boxShadow: '0 2rpx 16rpx rgba(20,60,120,0.06)' }}
+            className="motion-press flex-1"
+            style={{ minWidth: 0, padding: '26rpx 22rpx 24rpx' }}
             onClick={() => Taro.navigateTo({ url: '/pages/owner/income-detail/index' })}
           >
-            <View className="flex items-center" style={{ gap: '12rpx' }}>
-              <MiniIcon name="trend" size={28} color="#2E9E5B" />
-              <Text style={{ fontSize: '24rpx', color: '#5A6677' }}>本月公共收益</Text>
+            <View className="flex items-center" style={{ gap: '10rpx' }}>
+              <MiniIcon name="trend" size={27} color="#18845A" />
+              <Text style={{ fontSize: '23rpx', color: '#536D76' }}>本月公共收益</Text>
             </View>
-            <View style={{ marginTop: '16rpx' }}>
-              <Text style={{ fontSize: '38rpx', fontWeight: 700, color: '#2E9E5B' }}>¥6.2</Text>
-              <Text style={{ fontSize: '26rpx', fontWeight: 500, color: '#2E9E5B' }}>万</Text>
+            <View style={{ marginTop: '18rpx' }}>
+              <Text style={{ fontSize: '38rpx', fontWeight: 700, color: '#18845A' }}>¥6.2</Text>
+              <Text style={{ fontSize: '24rpx', fontWeight: 600, color: '#18845A' }}>万</Text>
             </View>
-            <Text style={{ fontSize: '22rpx', color: '#8A93A2', marginTop: '4rpx', display: 'block' }}>
+            <Text style={{ fontSize: '20rpx', color: '#8B9BA0', marginTop: '5rpx', display: 'block' }}>
               较上月 +14.8%
             </Text>
           </View>
         </View>
 
-        {/* 正在进行的议题（横滑） */}
-        <View
-          className="flex items-center justify-between"
-          style={{ marginTop: '40rpx', marginBottom: '16rpx' }}
-        >
-          <Text style={{ fontSize: '30rpx', fontWeight: 600, color: '#1A2230' }}>
-            正在进行的议题
-          </Text>
-          <Text
-            className="motion-press"
-            style={{ fontSize: '26rpx', color: '#1B4F9C' }}
+        {/* 社区议事：列表直接呈现可参与事项，避免横滑后遗漏仍在投票的议题。 */}
+        <View className="flex items-end justify-between" style={{ marginTop: '40rpx', marginBottom: '16rpx' }}>
+          <View>
+            <Text style={{ color: '#19343B', fontSize: '32rpx', fontWeight: 700 }}>社区议事</Text>
+            <Text style={{ display: 'block', marginTop: '3rpx', color: '#81949A', fontSize: '21rpx' }}>
+              需要您参与的公开表决
+            </Text>
+          </View>
+          <View
             onClick={() => Taro.switchTab({ url: '/pages/owner/voting-list/index' })}
+            className="motion-press flex items-center"
+            style={{ gap: '4rpx', padding: '8rpx 0 8rpx 18rpx' }}
           >
-            全部 ›
-          </Text>
+            <Text style={{ fontSize: '23rpx', color: '#0D6570', fontWeight: 600 }}>全部议题</Text>
+            <MiniIcon name="chevron-right" size={22} color="#0D6570" stroke={2.4} />
+          </View>
         </View>
         {loading ? (
           <View style={{ padding: '40rpx 0' }}>
-            <Text style={{ color: '#8A93A2', display: 'block', textAlign: 'center' }}>加载中…</Text>
+            <Text style={{ color: '#8A9A9F', display: 'block', textAlign: 'center' }}>加载中…</Text>
           </View>
         ) : subjects.length === 0 ? (
           <View
-            className="bg-white text-center"
-            style={{ padding: '48rpx 0', borderRadius: '24rpx' }}
+            className="bg-white flex flex-col items-center"
+            style={{ padding: '48rpx 0', border: '1rpx solid #DFE9E7', borderRadius: '16rpx' }}
           >
-            <Text style={{ color: '#8A93A2' }}>当前小区暂无投票中的议题</Text>
+            <MiniIcon name="vote" size={42} color="#AABBC0" />
+            <Text style={{ marginTop: '12rpx', color: '#82949A', fontSize: '24rpx' }}>当前小区暂无投票中的议题</Text>
           </View>
         ) : (
-          <ScrollView scrollX style={{ whiteSpace: 'nowrap' }} enableFlex>
-            <View className="flex" style={{ gap: '24rpx', paddingBottom: '12rpx' }}>
-              {subjects.map((s) => {
-                const meta = TYPE_META[s.subjectType]
-                return (
-                  <View
-                    key={s.subjectId}
-                    onClick={() => Taro.navigateTo({ url: subjectDetailUrl(s) })}
-                    className="motion-card bg-white"
-                    style={{
-                      width: '500rpx',
-                      flexShrink: 0,
-                      padding: '28rpx',
-                      borderRadius: '24rpx',
-                      boxShadow: '0 2rpx 16rpx rgba(20,60,120,0.06)'
-                    }}
-                  >
-                    <View className="flex items-start justify-between" style={{ gap: '16rpx' }}>
+          <View
+            className="bg-white"
+            style={{ border: '1rpx solid #DFE9E7', borderRadius: '16rpx', overflow: 'hidden' }}
+          >
+            {subjects.map((s, index) => {
+              const meta = TYPE_META[s.subjectType]
+              return (
+                <View
+                  key={s.subjectId}
+                  onClick={() => Taro.navigateTo({ url: subjectDetailUrl(s) })}
+                  className="motion-card"
+                  style={{
+                    padding: '26rpx 24rpx',
+                    borderTop: index > 0 ? '1rpx solid #E6EEED' : 'none'
+                  }}
+                >
+                  <View className="flex items-start justify-between" style={{ gap: '18rpx' }}>
+                    <View className="flex-1" style={{ minWidth: 0 }}>
                       <View
+                        className="flex items-center"
+                        style={{ alignSelf: 'flex-start', padding: '4rpx 12rpx', borderRadius: '8rpx', backgroundColor: meta.soft }}
+                      >
+                        <Text style={{ fontSize: '20rpx', color: meta.color, fontWeight: 700 }}>{meta.label}</Text>
+                      </View>
+                      <Text
                         style={{
-                          padding: '4rpx 16rpx',
-                          borderRadius: '8rpx',
-                          backgroundColor: meta.soft
+                          fontSize: '28rpx',
+                          fontWeight: 600,
+                          color: '#19343B',
+                          marginTop: '14rpx',
+                          lineHeight: 1.45,
+                          display: 'block'
                         }}
                       >
-                        <Text style={{ fontSize: '22rpx', color: meta.color, fontWeight: 600 }}>
-                          {meta.label}
-                        </Text>
-                      </View>
-                    </View>
-                    <Text
-                      style={{
-                        fontSize: '28rpx',
-                        fontWeight: 600,
-                        color: '#1A2230',
-                        marginTop: '16rpx',
-                        lineHeight: 1.45,
-                        display: 'block'
-                      }}
-                    >
-                      {s.title}
-                    </Text>
-                    <View
-                      className="flex items-center justify-between"
-                      style={{ marginTop: '16rpx' }}
-                    >
-                      <View className="flex items-center" style={{ gap: '6rpx' }}>
-                        <MiniIcon name="clock" size={22} color="#E08A1E" stroke={2} />
-                        <Text style={{ fontSize: '22rpx', color: '#E08A1E' }}>{fmtDeadline(s.voteEndAt)}</Text>
-                      </View>
-                      <Text style={{ fontSize: '24rpx', color: '#1B4F9C', fontWeight: 600 }}>
-                        去投票 ›
+                        {s.title}
                       </Text>
                     </View>
+                    <MiniIcon name="chevron-right" size={26} color="#90A0A4" stroke={2.2} />
                   </View>
-                )
-              })}
-            </View>
-          </ScrollView>
+                  <View className="flex items-center justify-between" style={{ marginTop: '18rpx' }}>
+                    <View className="flex items-center" style={{ gap: '6rpx' }}>
+                      <MiniIcon name="clock" size={22} color="#C46A1A" stroke={2} />
+                      <Text style={{ fontSize: '21rpx', color: '#A95B17' }}>{fmtDeadline(s.voteEndAt)}</Text>
+                    </View>
+                    <Text style={{ fontSize: '21rpx', color: '#0D6570', fontWeight: 600 }}>查看议题</Text>
+                  </View>
+                </View>
+              )
+            })}
+          </View>
         )}
 
-        {/* 小区动态 timeline */}
-        <View style={{ marginTop: '40rpx', marginBottom: '16rpx' }}>
-          <Text style={{ fontSize: '30rpx', fontWeight: 600, color: '#1A2230' }}>
-            我的小区动态
-          </Text>
+        {/* 小区动态：以时间线保留公开过程的可追溯性。 */}
+        <View className="flex items-end justify-between" style={{ marginTop: '40rpx', marginBottom: '16rpx' }}>
+          <View>
+            <Text style={{ color: '#19343B', fontSize: '32rpx', fontWeight: 700 }}>小区动态</Text>
+            <Text style={{ display: 'block', marginTop: '3rpx', color: '#81949A', fontSize: '21rpx' }}>
+              最近公开的社区事项
+            </Text>
+          </View>
+          <MiniIcon name="megaphone" size={34} color="#315E93" />
         </View>
         <View
           className="bg-white"
-          style={{ padding: '12rpx 32rpx', borderRadius: '24rpx', boxShadow: '0 2rpx 16rpx rgba(20,60,120,0.06)' }}
+          style={{ padding: '8rpx 24rpx', border: '1rpx solid #DFE9E7', borderRadius: '16rpx' }}
         >
           {[
             { color: '#2E9E5B', title: '「车库防水维修」议案已结算', time: '今天 09:12', tag: '议题结算' },
@@ -469,40 +506,40 @@ export default function OwnerHome() {
             { color: '#0E9DA8', title: '「监控升级方案」进入公示期', time: '6-22 10:00', tag: '公示' },
             { color: '#E08A1E', title: '「电梯更换」重大决议开始投票', time: '6-18 20:00', tag: '议题' }
           ].map((tl, i, arr) => (
-            <View key={tl.title} className="flex" style={{ gap: '20rpx', padding: '20rpx 0' }}>
+            <View key={tl.title} className="flex" style={{ gap: '16rpx', padding: '22rpx 0' }}>
               <View className="flex flex-col items-center">
                 <View
                   className="flex items-center justify-center"
                   style={{
-                    width: '56rpx',
-                    height: '56rpx',
-                    borderRadius: '999rpx',
-                    backgroundColor: `${tl.color}1A`
+                    width: '46rpx',
+                    height: '46rpx',
+                    borderRadius: '14rpx',
+                    backgroundColor: `${tl.color}16`
                   }}
                 >
                   <View
-                    style={{ width: '16rpx', height: '16rpx', borderRadius: '999rpx', backgroundColor: tl.color }}
+                    style={{ width: '12rpx', height: '12rpx', borderRadius: '999rpx', backgroundColor: tl.color }}
                   />
                 </View>
                 {i < arr.length - 1 && (
-                  <View style={{ width: '2rpx', flex: 1, backgroundColor: '#ECEEF2', marginTop: '8rpx' }} />
+                  <View style={{ width: '2rpx', flex: 1, backgroundColor: '#E3EBEA', marginTop: '8rpx' }} />
                 )}
               </View>
               <View className="flex-1" style={{ paddingBottom: '8rpx' }}>
-                <Text style={{ fontSize: '26rpx', color: '#1A2230', lineHeight: 1.4, display: 'block' }}>
+                <Text style={{ fontSize: '25rpx', color: '#263E46', lineHeight: 1.45, display: 'block' }}>
                   {tl.title}
                 </Text>
                 <View className="flex items-center" style={{ gap: '16rpx', marginTop: '8rpx' }}>
                   <View
                     style={{
-                      padding: '2rpx 12rpx',
+                      padding: '2rpx 10rpx',
                       borderRadius: '6rpx',
                       backgroundColor: `${tl.color}14`
                     }}
                   >
-                    <Text style={{ fontSize: '20rpx', color: tl.color }}>{tl.tag}</Text>
+                    <Text style={{ fontSize: '19rpx', color: tl.color, fontWeight: 600 }}>{tl.tag}</Text>
                   </View>
-                  <Text style={{ fontSize: '20rpx', color: '#8A93A2' }}>{tl.time}</Text>
+                  <Text style={{ fontSize: '19rpx', color: '#8B9BA0' }}>{tl.time}</Text>
                 </View>
               </View>
             </View>
@@ -511,10 +548,10 @@ export default function OwnerHome() {
 
         <View
           className="flex items-center justify-center"
-          style={{ gap: '12rpx', marginTop: '32rpx', marginBottom: '48rpx' }}
+          style={{ gap: '12rpx', marginTop: '34rpx', marginBottom: '48rpx' }}
         >
-          <MiniIcon name="file" size={24} color="#8A93A2" stroke={2} />
-          <Text style={{ fontSize: '20rpx', color: '#8A93A2' }}>盘古·业主自治 · 数据司法链存证</Text>
+          <MiniIcon name="file" size={22} color="#8B9BA0" stroke={2} />
+          <Text style={{ fontSize: '19rpx', color: '#8B9BA0' }}>盘古·业主自治 · 数据司法链存证</Text>
         </View>
       </View>
     </ScrollView>
