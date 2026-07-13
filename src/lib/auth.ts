@@ -158,7 +158,12 @@ export async function switchOwnerTenant(targetTenantId: number): Promise<TenantS
   const session: Session = {
     token: data.new_access_token,
     expiresIn: data.expires_in ?? current.expiresIn,
-    user: data.user_info ?? { ...current.user, tenant_id: data.active_tenant_id }
+    user: data.user_info ?? {
+      ...current.user,
+      tenant_id: data.active_tenant_id,
+      tenant_name: null,
+      property_mode: null
+    }
   }
   saveSession(session)
 
