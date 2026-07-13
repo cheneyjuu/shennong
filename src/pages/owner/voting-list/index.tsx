@@ -1,3 +1,4 @@
+// 关联业务：业主在议事大厅查看公示、投票与结算状态，按法定程序清晰区分每个议题可执行的动作。
 import { View, Text, ScrollView } from '@tarojs/components'
 import Taro, { useDidShow } from '@tarojs/taro'
 import { useState } from 'react'
@@ -5,6 +6,7 @@ import { listOwnerSubjects, type OwnerSubject, type SubjectStatus } from '@/lib/
 import { getSubjectProgress, type SubjectProgress } from '@/lib/voting-progress'
 import MockStatusBar from '@/components/common/MockStatusBar'
 import MiniIcon from '@/components/common/MiniIcon'
+import { CardListSkeleton } from '@/components/common/CardListSkeleton'
 
 /* ─── Tab 与议题类型 token（对齐设计稿） ─── */
 const TABS: { key: SubjectStatus; label: string }[] = [
@@ -144,7 +146,7 @@ export default function VotingList() {
   const filtered = allSubjects.filter((s) => s.status === tab)
 
   return (
-    <View className="min-h-screen flex flex-col" style={{ backgroundColor: '#F4F6FA' }}>
+    <View className="min-h-screen flex flex-col motion-screen-enter" style={{ backgroundColor: '#F4F6FA' }}>
       {/* 顶部标题 + Tab 栏 */}
       <View className="bg-white sticky top-0 z-10">
         <MockStatusBar />
@@ -161,7 +163,7 @@ export default function VotingList() {
             return (
               <View
                 key={t.key}
-                className="flex-1 relative text-center"
+                className={`motion-tab-item flex-1 relative text-center${on ? ' is-active' : ''}`}
                 onClick={() => setTab(t.key)}
                 style={{ padding: '8rpx 0 20rpx' }}
               >
@@ -202,9 +204,7 @@ export default function VotingList() {
       <ScrollView scrollY className="flex-1" style={{ minHeight: 0 }}>
         <View style={{ padding: '24rpx 32rpx 200rpx' }}>
           {loading ? (
-            <View style={{ padding: '120rpx 0', textAlign: 'center' }}>
-            <Text style={{ color: '#8A93A2' }}>加载中…</Text>
-          </View>
+            <CardListSkeleton count={3} cardHeight="248rpx" />
           ) : filtered.length === 0 ? (
             <View
               className="flex flex-col items-center"
@@ -224,7 +224,7 @@ export default function VotingList() {
                 <View
                   key={s.subjectId}
                   onClick={() => Taro.navigateTo({ url: subjectDetailUrl(s) })}
-                  className="bg-white"
+                  className="motion-card bg-white"
                   style={{
                     padding: '32rpx',
                     borderRadius: '24rpx',

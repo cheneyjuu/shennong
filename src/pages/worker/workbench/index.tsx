@@ -1,3 +1,4 @@
+// 关联业务：基层工作人员在工作台判断当前责任范围的待办、催票进度和最近现场动作，再进入相应任务。
 import { View, Text, ScrollView } from '@tarojs/components'
 import Taro, { useDidShow } from '@tarojs/taro'
 import { useState } from 'react'
@@ -8,6 +9,7 @@ import { isRepairClosed, pageRepairWorkOrders } from '@/lib/repair'
 import { WorkerTabBar } from '@/components/worker/WorkerTabBar'
 import MiniIcon, { type MiniIconName } from '@/components/common/MiniIcon'
 import { clampPct, getWorkerRoleView } from '@/lib/worker-role'
+import { CardListSkeleton } from '@/components/common/CardListSkeleton'
 
 function pct(task: ReminderTask): number {
   if (task.totalCount <= 0) return 0
@@ -71,7 +73,7 @@ export default function Workbench() {
     : 0
 
   return (
-    <View className="min-h-screen" style={{ backgroundColor: '#F4F5F7', paddingBottom: '180rpx' }}>
+    <View className="min-h-screen motion-screen-enter" style={{ backgroundColor: '#F4F5F7', paddingBottom: '180rpx' }}>
       <View style={{ background: `linear-gradient(135deg, ${role.color}, ${role.colorDark})` }}>
         <View className="flex items-center justify-between" style={{ padding: '34rpx 40rpx 38rpx' }}>
           <View className="flex items-center" style={{ gap: '20rpx' }}>
@@ -148,7 +150,7 @@ export default function Workbench() {
               <View
                 key={item.label}
                 onClick={item.onClick}
-                className="flex-1 bg-white"
+                className="motion-card flex-1 bg-white"
                 style={{ padding: '24rpx', borderRadius: '28rpx', border: '1rpx solid rgba(0,0,0,0.05)' }}
               >
                 <View
@@ -169,6 +171,7 @@ export default function Workbench() {
 
           <View
             onClick={() => Taro.redirectTo({ url: '/pages/worker/building-list/index' })}
+            className="motion-card"
             style={{
               marginTop: '28rpx',
               padding: '32rpx',
@@ -208,9 +211,7 @@ export default function Workbench() {
           </View>
 
           {loading ? (
-            <Text style={{ display: 'block', textAlign: 'center', color: '#9A9AA5', padding: '40rpx 0' }}>
-              加载中…
-            </Text>
+            <CardListSkeleton count={1} cardHeight="224rpx" />
           ) : tasks.length === 0 ? (
             <View className="bg-white" style={{ padding: '48rpx 0', borderRadius: '28rpx', textAlign: 'center' }}>
               <Text style={{ color: '#9A9AA5' }}>当前小区暂无投票中议题</Text>
@@ -224,7 +225,7 @@ export default function Workbench() {
                     <View
                       key={task.subjectId}
                       onClick={() => Taro.navigateTo({ url: `/pages/worker/reminder-list/index?id=${task.subjectId}` })}
-                      className="bg-white"
+                      className="motion-card bg-white"
                       style={{
                         width: '460rpx',
                         flexShrink: 0,
@@ -259,7 +260,7 @@ export default function Workbench() {
                         </Text>
                       </View>
                       <View style={{ height: '12rpx', borderRadius: '999rpx', backgroundColor: '#EDEDF0', overflow: 'hidden' }}>
-                        <View style={{ width: `${progress}%`, height: '12rpx', borderRadius: '999rpx', backgroundColor: role.color }} />
+                        <View className="motion-progress-fill" style={{ width: `${progress}%`, height: '12rpx', borderRadius: '999rpx', backgroundColor: role.color }} />
                       </View>
                     </View>
                   )

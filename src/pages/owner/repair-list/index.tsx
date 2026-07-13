@@ -1,3 +1,4 @@
+// 关联业务：业主查看本人及名下房屋公共维修工单，并从列表直接进入进度、表决与验收流程。
 import { View, Text, ScrollView } from '@tarojs/components'
 import Taro, { useDidShow, usePullDownRefresh } from '@tarojs/taro'
 import { useState } from 'react'
@@ -15,6 +16,7 @@ import { MiniappRichText } from '@/components/common/MiniappRichText'
 import MockStatusBar from '@/components/common/MockStatusBar'
 import MiniIcon from '@/components/common/MiniIcon'
 import OwnerRepairProgress from '@/components/common/OwnerRepairProgress'
+import { CardListSkeleton } from '@/components/common/CardListSkeleton'
 
 export default function OwnerRepairList() {
   const [items, setItems] = useState<RepairWorkOrder[]>([])
@@ -47,7 +49,7 @@ export default function OwnerRepairList() {
   const pendingWorkOrderIds = new Set(localDecisions.map((decision) => decision.workOrderId))
 
   return (
-    <View className="min-h-screen flex flex-col" style={{ backgroundColor: '#F4F6FA' }}>
+    <View className="min-h-screen flex flex-col motion-screen-enter" style={{ backgroundColor: '#F4F6FA' }}>
       <View className="bg-white" style={{ position: 'sticky', top: 0, zIndex: 10 }}>
         <MockStatusBar />
         <View
@@ -71,9 +73,7 @@ export default function OwnerRepairList() {
           </Text>
 
           {loading ? (
-            <Text style={{ display: 'block', textAlign: 'center', color: '#8A93A2', padding: '48rpx 0' }}>
-              加载中…
-            </Text>
+            <CardListSkeleton count={3} cardHeight="224rpx" />
           ) : items.length === 0 ? (
             <View className="bg-white" style={{ padding: '64rpx 32rpx', borderRadius: '24rpx', textAlign: 'center' }}>
               <Text style={{ display: 'block', color: '#5A6677', fontSize: '28rpx' }}>暂无报修记录</Text>
@@ -86,7 +86,7 @@ export default function OwnerRepairList() {
                 return (
                   <View
                     key={order.workOrderId}
-                    className="bg-white"
+                    className="motion-card bg-white"
                     hoverClass="repair-card-hover"
                     onClick={() => Taro.navigateTo({ url: `/pages/owner/repair-detail/index?id=${order.workOrderId}` })}
                     style={{
@@ -134,6 +134,7 @@ export default function OwnerRepairList() {
 
       <View
         onClick={() => Taro.navigateTo({ url: '/pages/owner/repair-submit/index' })}
+        className="motion-press"
         style={{
           position: 'fixed',
           right: '32rpx',

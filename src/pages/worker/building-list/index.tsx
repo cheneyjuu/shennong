@@ -1,3 +1,4 @@
+// 关联业务：网格员、志愿者和业主代表查看本人获授权的责任楼栋，并据此进入楼栋事务处理。
 import { View, Text, ScrollView } from '@tarojs/components'
 import Taro, { useDidShow } from '@tarojs/taro'
 import { useState } from 'react'
@@ -6,6 +7,7 @@ import { listMyBuildings, type MyBuilding } from '@/lib/owner'
 import { WorkerTabBar } from '@/components/worker/WorkerTabBar'
 import MiniIcon from '@/components/common/MiniIcon'
 import { clampPct, getWorkerRoleView } from '@/lib/worker-role'
+import { CardListSkeleton } from '@/components/common/CardListSkeleton'
 
 function rateOf(building: MyBuilding): number {
   return clampPct((building.reminderCompletionRate ?? 0) * 100)
@@ -31,7 +33,7 @@ export default function BuildingList() {
   const households = items.reduce((sum, b) => sum + b.unitCount, 0)
 
   return (
-    <View className="min-h-screen" style={{ backgroundColor: '#F4F5F7', paddingBottom: '180rpx' }}>
+    <View className="min-h-screen motion-screen-enter" style={{ backgroundColor: '#F4F5F7', paddingBottom: '180rpx' }}>
       <View className="bg-white" style={{ padding: '34rpx 40rpx 28rpx' }}>
         <View className="flex items-center justify-between">
           <View>
@@ -46,7 +48,7 @@ export default function BuildingList() {
             className="flex items-center justify-center"
             style={{ width: '76rpx', height: '76rpx', borderRadius: '999rpx', backgroundColor: '#F3F3F5' }}
           >
-            <MiniIcon name="search" size={34} color="#717182" stroke={3} />
+            <MiniIcon name="building" size={34} color={role.color} stroke={3} />
           </View>
         </View>
       </View>
@@ -54,9 +56,7 @@ export default function BuildingList() {
       <ScrollView scrollY>
         <View style={{ padding: '24rpx 32rpx 210rpx' }}>
           {loading ? (
-            <Text style={{ display: 'block', padding: '120rpx 0', textAlign: 'center', color: '#9A9AA5' }}>
-              加载中…
-            </Text>
+            <CardListSkeleton count={4} cardHeight="208rpx" />
           ) : items.length === 0 ? (
             <View className="bg-white" style={{ padding: '64rpx 32rpx', borderRadius: '28rpx', textAlign: 'center' }}>
               <Text style={{ color: '#9A9AA5' }}>等待居委会/业委会主任为您分配责任田</Text>
@@ -70,7 +70,7 @@ export default function BuildingList() {
                   <View
                     key={building.buildingId}
                     onClick={() => Taro.navigateTo({ url: `/pages/worker/building-detail/index?id=${building.buildingId}` })}
-                    className="bg-white"
+                    className="motion-card bg-white"
                     style={{ padding: '28rpx', borderRadius: '28rpx', border: '1rpx solid rgba(0,0,0,0.05)' }}
                   >
                     <View className="flex items-center" style={{ gap: '22rpx' }}>
@@ -105,6 +105,7 @@ export default function BuildingList() {
                     </View>
                     <View style={{ height: '12rpx', borderRadius: '999rpx', backgroundColor: '#EDEDF0', overflow: 'hidden' }}>
                       <View
+                        className="motion-progress-fill"
                         style={{
                           width: `${rate}%`,
                           height: '12rpx',

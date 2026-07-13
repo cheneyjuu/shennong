@@ -1,3 +1,4 @@
+// 关联业务：业主从首页快速进入议事、报修、账务和认证流程，优先呈现当前需要处理的社区事务。
 import { View, Text, ScrollView } from '@tarojs/components'
 import Taro, { useDidShow, usePullDownRefresh } from '@tarojs/taro'
 import { useState } from 'react'
@@ -96,7 +97,7 @@ export default function OwnerHome() {
   return (
     <ScrollView
       scrollY
-      className="min-h-screen motion-page-enter"
+      className="min-h-screen motion-screen-enter"
       style={{ backgroundColor: '#F4F6FA', paddingBottom: '200rpx' }}
     >
       {/* 蓝色头部 */}
@@ -108,7 +109,7 @@ export default function OwnerHome() {
         >
           <View
             onClick={() => Taro.navigateTo({ url: '/pages/owner/property-list/index' })}
-            className="flex flex-col"
+            className="motion-press flex flex-col"
           >
             <Text style={{ fontSize: '22rpx', color: 'rgba(255,255,255,0.7)' }}>
               {activeProperty ? ownerPropertyCommunity(activeProperty) : '未关联小区'}
@@ -138,7 +139,7 @@ export default function OwnerHome() {
       <View style={{ padding: '0 32rpx', marginTop: '-16rpx' }}>
         {/* 待办卡片 */}
         <View
-          className="flex bg-white"
+          className="motion-stagger motion-stagger-1 flex bg-white"
           style={{ borderRadius: '24rpx', padding: '8rpx', boxShadow: '0 2rpx 16rpx rgba(20,60,120,0.06)' }}
         >
           {([
@@ -148,7 +149,7 @@ export default function OwnerHome() {
           ] as { label: string; icon: MiniIconName; num: number; color: string; onClick: () => void }[]).map((t, i) => (
             <View
               key={t.label}
-              className="flex-1 flex flex-col items-center"
+              className="motion-card flex-1 flex flex-col items-center"
               onClick={t.onClick}
               style={{
                 padding: '28rpx 0',
@@ -172,6 +173,7 @@ export default function OwnerHome() {
         {authLevel < 3 && (
           <View
             onClick={() => Taro.navigateTo({ url: '/pages/auth/auth-overview/index' })}
+            className="motion-card motion-stagger motion-stagger-2"
             style={{
               marginTop: '24rpx',
               padding: '28rpx',
@@ -201,7 +203,7 @@ export default function OwnerHome() {
         {/* 关键指标双列 */}
         <View className="flex" style={{ gap: '24rpx', marginTop: '24rpx' }}>
           <View
-            className="flex-1 bg-white"
+            className="motion-card flex-1 bg-white"
             style={{ padding: '28rpx', borderRadius: '24rpx', boxShadow: '0 2rpx 16rpx rgba(20,60,120,0.06)' }}
             onClick={() => Taro.navigateTo({ url: '/pages/owner/fund-detail/index' })}
           >
@@ -218,7 +220,7 @@ export default function OwnerHome() {
             </Text>
           </View>
           <View
-            className="flex-1 bg-white"
+            className="motion-card flex-1 bg-white"
             style={{ padding: '28rpx', borderRadius: '24rpx', boxShadow: '0 2rpx 16rpx rgba(20,60,120,0.06)' }}
             onClick={() => Taro.navigateTo({ url: '/pages/owner/income-detail/index' })}
           >
@@ -245,6 +247,7 @@ export default function OwnerHome() {
             正在进行的议题
           </Text>
           <Text
+            className="motion-press"
             style={{ fontSize: '26rpx', color: '#1B4F9C' }}
             onClick={() => Taro.switchTab({ url: '/pages/owner/voting-list/index' })}
           >
@@ -271,7 +274,7 @@ export default function OwnerHome() {
                   <View
                     key={s.subjectId}
                     onClick={() => Taro.navigateTo({ url: subjectDetailUrl(s) })}
-                    className="bg-white"
+                    className="motion-card bg-white"
                     style={{
                       width: '500rpx',
                       flexShrink: 0,

@@ -83,7 +83,7 @@ export default function OwnerProfile() {
   return (
     <ScrollView
       scrollY
-      className="min-h-screen"
+      className="min-h-screen motion-screen-enter"
       style={{ backgroundColor: '#F4F6FA', paddingBottom: '200rpx' }}
     >
       {/* 蓝色头部 */}
@@ -161,7 +161,7 @@ export default function OwnerProfile() {
         {groups.map((g, gi) => (
           <View
             key={gi}
-            className="bg-white"
+            className={`motion-stagger motion-stagger-${gi + 1} bg-white`}
             style={{
               marginTop: '24rpx',
               padding: '4rpx 32rpx',
@@ -172,7 +172,7 @@ export default function OwnerProfile() {
             {g.items.map((it, i) => (
               <View
                 key={it.label}
-                className="flex items-center"
+                className="motion-press flex items-center"
                 onClick={it.onClick}
                 style={{
                   gap: '20rpx',
@@ -210,7 +210,7 @@ export default function OwnerProfile() {
 
         {/* 帮助 / 关于 */}
         <View
-          className="bg-white"
+          className="motion-stagger motion-stagger-3 bg-white"
           style={{
             marginTop: '24rpx',
             padding: '4rpx 32rpx',
@@ -224,7 +224,7 @@ export default function OwnerProfile() {
           ].map((it, i) => (
             <View
               key={it.label}
-              className="flex items-center"
+              className="motion-press flex items-center"
               onClick={() => toast(it.label)}
               style={{
                 gap: '20rpx',

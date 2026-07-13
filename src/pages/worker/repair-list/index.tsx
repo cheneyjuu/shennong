@@ -24,6 +24,7 @@ import useStore from '@/lib/store'
 import { MiniappRichText } from '@/components/common/MiniappRichText'
 import { WorkerTabBar } from '@/components/worker/WorkerTabBar'
 import { getWorkerRoleView } from '@/lib/worker-role'
+import { CardListSkeleton } from '@/components/common/CardListSkeleton'
 
 const STATUS_TONE: Record<RepairStatus, Tone> = {
   SUBMITTED: 'neutral',
@@ -756,9 +757,7 @@ export default function WorkerRepairList() {
         )}
 
         {loading ? (
-          <Text style={{ display: 'block', textAlign: 'center', color: '#9A9AA5', padding: '48rpx 0' }}>
-            加载中…
-          </Text>
+          <CardListSkeleton count={2} cardHeight="176rpx" />
         ) : items.length === 0 ? (
           <View className="bg-white" style={{ padding: '52rpx 0', borderRadius: '16rpx', textAlign: 'center' }}>
             <Text style={{ color: '#9A9AA5' }}>当前责任范围暂无维修工单</Text>
@@ -775,7 +774,7 @@ export default function WorkerRepairList() {
               <View
                 key={order.workOrderId}
                 onClick={() => select(order)}
-                className="bg-white"
+                className="motion-card bg-white"
                 style={{
                   padding: '22rpx',
                   borderRadius: '16rpx',

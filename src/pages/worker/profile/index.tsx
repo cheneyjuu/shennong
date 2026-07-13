@@ -1,3 +1,4 @@
+// 关联业务：基层工作者核对工作身份、责任范围和账号安全状态，并在真实的角色边界内切换身份或退出会话。
 import { View, Text, Button, ScrollView } from '@tarojs/components'
 import Taro from '@tarojs/taro'
 import useStore from '@/lib/store'
@@ -19,7 +20,7 @@ function RowGroup({ rows, color }: { rows: Row[]; color: string }) {
       {rows.map((row, i) => (
         <View
           key={row.label}
-          className="flex items-center"
+          className="motion-press flex items-center"
           onClick={row.onClick}
           style={{ padding: '28rpx 32rpx', borderTop: i > 0 ? '1rpx solid #F1F1F4' : 'none', gap: '22rpx' }}
         >
@@ -73,7 +74,7 @@ export default function WorkerProfile() {
   ]
 
   return (
-    <View className="min-h-screen" style={{ backgroundColor: '#F4F5F7', paddingBottom: '180rpx' }}>
+    <View className="min-h-screen motion-screen-enter" style={{ backgroundColor: '#F4F5F7', paddingBottom: '180rpx' }}>
       <View style={{ background: `linear-gradient(135deg, ${role.color}, ${role.colorDark})` }}>
         <View style={{ padding: '36rpx 40rpx 48rpx' }}>
           <View className="flex items-center" style={{ gap: '28rpx' }}>
@@ -141,7 +142,7 @@ export default function WorkerProfile() {
           <RowGroup rows={settingRows} color={role.color} />
 
           <View
-            className="bg-white flex items-center"
+            className="motion-card bg-white flex items-center"
             onClick={() => Taro.navigateTo({ url: '/pages/auth/identity-switch/index' })}
             style={{ marginTop: '24rpx', padding: '28rpx 32rpx', borderRadius: '28rpx', border: '1rpx solid rgba(0,0,0,0.05)', gap: '22rpx' }}
           >
