@@ -1,3 +1,7 @@
+/**
+ * 关联业务：业主端手机号登录与首次注册。
+ * 登录页只收集进入社区服务所必需的手机号、验证码和协议确认，后续房产绑定与表决资格仍由后端身份核验决定。
+ */
 import { View, Text, Input, Button } from '@tarojs/components'
 import Taro from '@tarojs/taro'
 import { useState } from 'react'
@@ -7,17 +11,6 @@ import { ApiError } from '@/lib/api'
 import MockStatusBar from '@/components/common/MockStatusBar'
 import MiniIcon from '@/components/common/MiniIcon'
 
-/**
- * 业主端登录页——对齐 shennong 设计稿 Login.tsx。
- *
- * 设计要点：
- * - 顶部蓝色盾牌图标（64×64 圆角 18px）+ 主标题「盘古 · 业主自治」+ 副标题
- * - 浅灰底色输入框 #F4F6FA，无边框；高 50px = 100rpx
- * - 验证码按钮浅蓝底 #E8F0FB，宽 116px = 232rpx
- * - 圆形复选框 + 协议链接 + 协议弹层 Sheet
- * - 登录按钮必须勾协议才可点
- * - 底部提示「未注册手机号验证后将自动创建账号（L1）」
- */
 export default function Login() {
   const setSession = useStore((s) => s.setSession)
   const [phone, setPhone] = useState('')
@@ -36,13 +29,13 @@ export default function Login() {
     }
     Taro.showToast({ title: '验证码已发送', icon: 'none' })
     setCountdown(60)
-    const t = setInterval(() => {
-      setCountdown((c) => {
-        if (c <= 1) {
-          clearInterval(t)
+    const timer = setInterval(() => {
+      setCountdown((current) => {
+        if (current <= 1) {
+          clearInterval(timer)
           return 0
         }
-        return c - 1
+        return current - 1
       })
     }, 1000)
   }
@@ -63,158 +56,123 @@ export default function Login() {
         return
       }
       Taro.reLaunch({ url: target })
-    } catch (e) {
-      const msg = e instanceof ApiError ? e.message : '登录失败'
-      Taro.showToast({ title: msg, icon: 'none' })
+    } catch (error) {
+      const message = error instanceof ApiError ? error.message : '登录失败'
+      Taro.showToast({ title: message, icon: 'none' })
     } finally {
       setLoading(false)
     }
   }
 
   return (
-    <View className="min-h-screen bg-white">
+    <View className="login-screen">
       <MockStatusBar />
-      <View style={{ padding: '80rpx 56rpx 0' }}>
-        {/* 盾牌图标 */}
-        <View
-          className="flex items-center justify-center"
-          style={{
-            width: '128rpx',
-            height: '128rpx',
-            borderRadius: '36rpx',
-            backgroundColor: '#1B4F9C',
-            marginBottom: '40rpx'
-          }}
-        >
-          <MiniIcon name="shield" size={70} color="#FFFFFF" stroke={4} />
+
+      <View className="login-content">
+        <View className="login-brand-row login-animate login-brand-enter">
+          <View className="login-brand-mark">
+            <MiniIcon name="shield" size={58} color="#FFFFFF" stroke={3} />
+          </View>
+          <View className="login-brand-copy">
+            <Text className="login-brand-name">盘古 · 业主自治</Text>
+            <Text className="login-brand-caption">社区共同事务服务</Text>
+          </View>
         </View>
 
-        {/* 主标题 */}
-        <Text style={{ fontSize: '52rpx', fontWeight: 700, color: '#2C3440', display: 'block' }}>
-          盘古 · 业主自治
-        </Text>
-        <Text style={{ fontSize: '28rpx', color: '#97A3B5', marginTop: '16rpx', display: 'block' }}>
-          手机号登录 / 注册，让业主的声音真正算数
-        </Text>
+        <View className="login-intro login-animate login-intro-enter">
+          <Text className="login-title">欢迎回来</Text>
+          <Text className="login-subtitle">用手机号进入你所在的小区服务</Text>
+        </View>
 
-        {/* 表单 */}
-        <View style={{ marginTop: '80rpx' }}>
-          <Text style={{ fontSize: '26rpx', color: '#5A6677', display: 'block' }}>手机号</Text>
-          <Input
-            type="number"
-            maxlength={11}
-            placeholder="请输入手机号"
-            value={phone}
-            onInput={(e) => setPhone(e.detail.value)}
-            style={{
-              marginTop: '16rpx',
-              height: '100rpx',
-              borderRadius: '16rpx',
-              backgroundColor: '#F4F6FA',
-              padding: '0 32rpx',
-              fontSize: '32rpx'
-            }}
-          />
+        <View className="login-trust-strip login-animate login-trust-enter">
+          <View className="login-trust-item">
+            <MiniIcon name="shield" size={30} color="#245BA6" stroke={2.8} />
+            <Text>身份核验</Text>
+          </View>
+          <View className="login-trust-divider" />
+          <View className="login-trust-item">
+            <MiniIcon name="vote" size={30} color="#245BA6" stroke={2.8} />
+            <Text>有序参与</Text>
+          </View>
+          <View className="login-trust-divider" />
+          <View className="login-trust-item">
+            <MiniIcon name="lock" size={30} color="#245BA6" stroke={2.8} />
+            <Text>过程留痕</Text>
+          </View>
+        </View>
 
-          <Text style={{ fontSize: '26rpx', color: '#5A6677', display: 'block', marginTop: '36rpx' }}>
-            短信验证码
-          </Text>
-          <View className="flex items-center" style={{ gap: '16rpx', marginTop: '16rpx' }}>
-            <Input
-              className="flex-1"
-              type="number"
-              maxlength={6}
-              placeholder="6 位验证码"
-              value={smsCode}
-              onInput={(e) => setSmsCode(e.detail.value)}
-              style={{
-                height: '100rpx',
-                borderRadius: '16rpx',
-                backgroundColor: '#F4F6FA',
-                padding: '0 32rpx',
-                fontSize: '32rpx'
-              }}
-            />
-            <Button
-              disabled={countdown > 0}
-              onClick={sendSms}
-              style={{
-                width: '232rpx',
-                height: '100rpx',
-                borderRadius: '16rpx',
-                backgroundColor: '#E8F0FB',
-                color: countdown > 0 ? '#97A3B5' : '#1B4F9C',
-                fontSize: '28rpx',
-                fontWeight: 600,
-                lineHeight: '100rpx',
-                padding: 0,
-                margin: 0
-              }}
+        <View className="login-form login-animate login-form-enter">
+          <Text className="login-section-label">手机号登录</Text>
+
+          <View className="login-field">
+            <Text className="login-field-label">手机号</Text>
+            <View className="login-input-shell">
+              <MiniIcon name="phone" size={34} color="#6F7D91" stroke={2.6} />
+              <Input
+                className="login-input"
+                type="number"
+                maxlength={11}
+                placeholder="请输入手机号"
+                value={phone}
+                onInput={(event) => setPhone(event.detail.value)}
+              />
+            </View>
+          </View>
+
+          <View className="login-field">
+            <Text className="login-field-label">短信验证码</Text>
+            <View className="login-code-row">
+              <View className="login-input-shell login-code-shell">
+                <MiniIcon name="lock" size={32} color="#6F7D91" stroke={2.6} />
+                <Input
+                  className="login-input"
+                  type="number"
+                  maxlength={6}
+                  placeholder="6 位验证码"
+                  value={smsCode}
+                  onInput={(event) => setSmsCode(event.detail.value)}
+                />
+              </View>
+              <Button className="login-code-button motion-press" disabled={countdown > 0} onClick={sendSms}>
+                {countdown > 0 ? `${countdown}s 后重试` : '获取验证码'}
+              </Button>
+            </View>
+          </View>
+
+          <Text className="login-security-note">首次使用将创建基础身份，绑定房产后可参与相应社区服务。</Text>
+
+          <View className="login-agreement">
+            <View
+              className={`login-check${agreed ? ' is-checked' : ''}`}
+              onClick={() => setAgreed((current) => !current)}
             >
-              {countdown > 0 ? `${countdown}s` : '获取验证码'}
-            </Button>
+              {agreed && <MiniIcon name="check" size={22} color="#FFFFFF" stroke={4} />}
+            </View>
+            <Text className="login-agreement-copy">
+              我已阅读并同意
+              <Text className="login-policy-link" onClick={() => setShowPolicy(true)}>
+                《用户协议》
+              </Text>
+              与
+              <Text className="login-policy-link" onClick={() => setShowPolicy(true)}>
+                《隐私政策》
+              </Text>
+            </Text>
           </View>
-        </View>
 
-        {/* 协议勾选 */}
-        <View className="flex items-start" style={{ marginTop: '48rpx', gap: '16rpx' }}>
-          <View
-            onClick={() => setAgreed(!agreed)}
-            className="flex items-center justify-center shrink-0"
-            style={{
-              width: '36rpx',
-              height: '36rpx',
-              borderRadius: '999rpx',
-              backgroundColor: agreed ? '#1B4F9C' : 'transparent',
-              border: agreed ? 'none' : '3rpx solid #97A3B5',
-              marginTop: '4rpx'
-            }}
+          <Button
+            className="login-submit motion-press"
+            loading={loading}
+            disabled={!canLogin}
+            onClick={submit}
+            style={{ opacity: canLogin ? 1 : 0.42 }}
           >
-            {agreed && <MiniIcon name="check" size={24} color="#FFFFFF" stroke={4} />}
-          </View>
-          <Text style={{ fontSize: '24rpx', color: '#5A6677', lineHeight: 1.6, flex: 1 }}>
-            我已阅读并同意
-            <Text style={{ color: '#1B4F9C' }} onClick={() => setShowPolicy(true)}>
-              《用户协议》
-            </Text>
-            与
-            <Text style={{ color: '#1B4F9C' }} onClick={() => setShowPolicy(true)}>
-              《隐私政策》
-            </Text>
-            ，授权将身份信息用于业主身份核验。
-          </Text>
+            登录 / 注册
+          </Button>
+          <Text className="login-footer-note">登录后将按已核验的身份与房产范围为你提供服务</Text>
         </View>
-
-        {/* 登录按钮 */}
-        <Button
-          loading={loading}
-          disabled={!canLogin}
-          onClick={submit}
-          style={{
-            marginTop: '48rpx',
-            height: '100rpx',
-            borderRadius: '16rpx',
-            backgroundColor: '#1B4F9C',
-            color: '#FFFFFF',
-            fontSize: '32rpx',
-            fontWeight: 600,
-            lineHeight: '100rpx',
-            opacity: canLogin ? 1 : 0.4
-          }}
-        >
-          登录 / 注册
-        </Button>
-
-        {/* 底部提示 */}
-        <Text
-          className="block text-center"
-          style={{ fontSize: '24rpx', color: '#97A3B5', marginTop: '32rpx' }}
-        >
-          未注册手机号验证后将自动创建账号（L1）
-        </Text>
       </View>
 
-      {/* 协议弹层 Sheet */}
       {showPolicy && (
         <View
           className="fixed inset-0 z-50 flex items-end"
@@ -228,7 +186,7 @@ export default function Login() {
               borderTopRightRadius: '40rpx',
               maxHeight: '76vh'
             }}
-            onClick={(e) => e.stopPropagation?.()}
+            onClick={(event) => event.stopPropagation?.()}
             catchMove
           >
             <View

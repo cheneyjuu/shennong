@@ -1,3 +1,4 @@
+/* 关联业务：业主端身份登录、首次启动与高频服务页面的全局视觉基础和低干扰动效。 */
 @tailwind utilities;
 
 @font-face {
@@ -52,6 +53,556 @@ scroll-view {
   font-weight: normal;
   line-height: 1;
   text-align: center;
+}
+
+/* 关联业务：启动页以真实小区场景建立社区共同体感知，动效仅用于品牌与内容的分层进入。 */
+.launch-screen {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  overflow: hidden;
+  background-color: #12345F;
+}
+
+.launch-backdrop,
+.launch-scrim {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+}
+
+.launch-backdrop {
+  width: 100%;
+  height: 100%;
+  transform: scale(1.045);
+  transform-origin: center center;
+}
+
+.launch-scrim {
+  background-color: rgba(14, 40, 71, 0.64);
+}
+
+.launch-content {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 100vh;
+}
+
+.launch-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8rpx 48rpx 0;
+}
+
+.launch-wordmark,
+.launch-brand-row,
+.launch-trust-item,
+.launch-primary,
+.login-brand-row,
+.login-input-shell,
+.login-code-row,
+.login-agreement,
+.login-trust-item {
+  display: flex;
+  align-items: center;
+}
+
+.launch-wordmark {
+  gap: 14rpx;
+  color: rgba(255, 255, 255, 0.92);
+  font-size: 25rpx;
+  font-weight: 600;
+}
+
+.launch-wordmark-mark {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 46rpx;
+  height: 46rpx;
+  border: 1rpx solid rgba(255, 255, 255, 0.64);
+  border-radius: 12rpx;
+  background-color: rgba(19, 74, 134, 0.88);
+  color: #FFFFFF;
+  font-size: 26rpx;
+  font-weight: 700;
+}
+
+.launch-skip {
+  padding: 14rpx 0 14rpx 24rpx;
+  color: rgba(255, 255, 255, 0.78);
+  font-size: 26rpx;
+}
+
+.launch-main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: flex-end;
+  padding: 76rpx 48rpx 36rpx;
+}
+
+.launch-brand-row {
+  gap: 22rpx;
+}
+
+.launch-shield-mark {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 108rpx;
+  height: 108rpx;
+  border: 1rpx solid rgba(255, 255, 255, 0.42);
+  border-radius: 30rpx;
+  background-color: rgba(29, 85, 153, 0.94);
+  box-shadow: 0 18rpx 44rpx rgba(2, 18, 38, 0.24);
+}
+
+.launch-eyebrow {
+  display: block;
+  color: rgba(255, 255, 255, 0.76);
+  font-size: 24rpx;
+  letter-spacing: 2rpx;
+}
+
+.launch-brand-name {
+  display: block;
+  margin-top: 2rpx;
+  color: #FFFFFF;
+  font-size: 42rpx;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.launch-title {
+  display: block;
+  margin-top: 54rpx;
+  color: #FFFFFF;
+  font-size: 58rpx;
+  font-weight: 700;
+  line-height: 1.25;
+  white-space: pre-line;
+}
+
+.launch-description {
+  display: block;
+  margin-top: 28rpx;
+  color: rgba(255, 255, 255, 0.86);
+  font-size: 28rpx;
+  line-height: 1.76;
+}
+
+.launch-trust-list {
+  margin-top: 48rpx;
+  border-top: 1rpx solid rgba(255, 255, 255, 0.3);
+  border-bottom: 1rpx solid rgba(255, 255, 255, 0.22);
+}
+
+.launch-trust-item {
+  min-height: 78rpx;
+  gap: 18rpx;
+}
+
+.launch-trust-item + .launch-trust-item {
+  border-top: 1rpx solid rgba(255, 255, 255, 0.16);
+}
+
+.launch-trust-copy {
+  display: flex;
+  align-items: baseline;
+  gap: 18rpx;
+}
+
+.launch-trust-title {
+  color: #FFFFFF;
+  font-size: 27rpx;
+  font-weight: 600;
+}
+
+.launch-trust-desc {
+  color: rgba(255, 255, 255, 0.7);
+  font-size: 24rpx;
+}
+
+.launch-footer {
+  padding: 0 48rpx calc(42rpx + env(safe-area-inset-bottom));
+}
+
+.launch-footer-hint {
+  display: block;
+  margin-bottom: 20rpx;
+  color: rgba(255, 255, 255, 0.72);
+  font-size: 23rpx;
+  text-align: center;
+}
+
+.launch-primary {
+  justify-content: center;
+  height: 104rpx;
+  gap: 14rpx;
+  border-radius: 20rpx;
+  background-color: #FFFFFF;
+  color: #173D72;
+  font-size: 31rpx;
+  font-weight: 700;
+  line-height: 104rpx;
+}
+
+.launch-primary::after,
+.login-code-button::after,
+.login-submit::after {
+  border: 0;
+}
+
+.launch-animate {
+  opacity: 0;
+}
+
+.launch-topbar-enter {
+  transform: translateY(-14rpx);
+}
+
+.launch-brand-enter,
+.launch-title-enter,
+.launch-description-enter,
+.launch-trust-enter,
+.launch-footer-enter {
+  transform: translateY(26rpx);
+}
+
+.launch-screen.is-ready .launch-backdrop {
+  animation: launch-backdrop-drift 7200ms cubic-bezier(0.33, 1, 0.68, 1) both infinite alternate;
+}
+
+.launch-screen.is-ready .launch-topbar-enter {
+  animation: launch-reveal-top 520ms cubic-bezier(0.22, 1, 0.36, 1) 80ms both;
+}
+
+.launch-screen.is-ready .launch-brand-enter {
+  animation: launch-reveal-up 620ms cubic-bezier(0.22, 1, 0.36, 1) 180ms both;
+}
+
+.launch-screen.is-ready .launch-title-enter {
+  animation: launch-reveal-up 660ms cubic-bezier(0.22, 1, 0.36, 1) 280ms both;
+}
+
+.launch-screen.is-ready .launch-description-enter {
+  animation: launch-reveal-up 620ms cubic-bezier(0.22, 1, 0.36, 1) 390ms both;
+}
+
+.launch-screen.is-ready .launch-trust-enter {
+  animation: launch-reveal-up 620ms cubic-bezier(0.22, 1, 0.36, 1) 510ms both;
+}
+
+.launch-screen.is-ready .launch-footer-enter {
+  animation: launch-reveal-up 560ms cubic-bezier(0.22, 1, 0.36, 1) 620ms both;
+}
+
+.launch-screen.is-ready .launch-shield-mark {
+  animation: launch-mark-breathe 2800ms ease-in-out 900ms infinite;
+}
+
+@keyframes launch-backdrop-drift {
+  from {
+    transform: scale(1.045) translate3d(0, 0, 0);
+  }
+  to {
+    transform: scale(1.09) translate3d(-12rpx, -16rpx, 0);
+  }
+}
+
+@keyframes launch-reveal-top {
+  from {
+    opacity: 0;
+    transform: translateY(-14rpx);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes launch-reveal-up {
+  from {
+    opacity: 0;
+    transform: translateY(26rpx);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes launch-mark-breathe {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.045);
+  }
+}
+
+/* 关联业务：手机号登录页以清晰的身份进入路径减少首次使用时的焦虑与误操作。 */
+.login-screen {
+  min-height: 100vh;
+  background-color: #F5F8FD;
+}
+
+.login-content {
+  padding: 34rpx 48rpx calc(56rpx + env(safe-area-inset-bottom));
+}
+
+.login-brand-row {
+  gap: 20rpx;
+}
+
+.login-brand-mark {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100rpx;
+  height: 100rpx;
+  border-radius: 28rpx;
+  background-color: #1B4F9C;
+  box-shadow: 0 14rpx 30rpx rgba(27, 79, 156, 0.18);
+}
+
+.login-brand-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 6rpx;
+}
+
+.login-brand-name {
+  color: #24334A;
+  font-size: 34rpx;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.login-brand-caption {
+  color: #7B8798;
+  font-size: 23rpx;
+}
+
+.login-intro {
+  margin-top: 58rpx;
+}
+
+.login-title {
+  display: block;
+  color: #1B2A40;
+  font-size: 52rpx;
+  font-weight: 700;
+  line-height: 1.22;
+}
+
+.login-subtitle {
+  display: block;
+  margin-top: 16rpx;
+  color: #6D7A8D;
+  font-size: 28rpx;
+  line-height: 1.6;
+}
+
+.login-trust-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 40rpx;
+  padding: 20rpx 16rpx;
+  border: 1rpx solid #D8E5F5;
+  border-radius: 18rpx;
+  background-color: #EDF4FD;
+}
+
+.login-trust-item {
+  flex: 1;
+  justify-content: center;
+  gap: 8rpx;
+  color: #315678;
+  font-size: 23rpx;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.login-trust-divider {
+  width: 1rpx;
+  height: 28rpx;
+  background-color: #C6D8ED;
+}
+
+.login-form {
+  margin-top: 48rpx;
+}
+
+.login-section-label {
+  display: block;
+  margin-bottom: 30rpx;
+  color: #25364D;
+  font-size: 30rpx;
+  font-weight: 700;
+}
+
+.login-field + .login-field {
+  margin-top: 32rpx;
+}
+
+.login-field-label {
+  display: block;
+  margin-bottom: 14rpx;
+  color: #526177;
+  font-size: 25rpx;
+  font-weight: 600;
+}
+
+.login-input-shell {
+  height: 104rpx;
+  gap: 20rpx;
+  padding: 0 28rpx;
+  border: 2rpx solid #E0E7F0;
+  border-radius: 18rpx;
+  background-color: #FFFFFF;
+}
+
+.login-input {
+  flex: 1;
+  height: 104rpx;
+  color: #22334A;
+  font-size: 31rpx;
+}
+
+.login-code-row {
+  align-items: stretch;
+  gap: 16rpx;
+}
+
+.login-code-shell {
+  flex: 1;
+}
+
+.login-code-button {
+  width: 218rpx;
+  height: 104rpx;
+  margin: 0;
+  padding: 0;
+  border: 1rpx solid #B9D0EE;
+  border-radius: 18rpx;
+  background-color: #E7F0FC;
+  color: #1B4F9C;
+  font-size: 26rpx;
+  font-weight: 700;
+  line-height: 104rpx;
+}
+
+.login-code-button[disabled] {
+  border-color: #E1E7EE;
+  background-color: #F2F5F8;
+  color: #95A0AF;
+}
+
+.login-security-note {
+  display: block;
+  margin-top: 22rpx;
+  color: #778497;
+  font-size: 22rpx;
+  line-height: 1.6;
+}
+
+.login-agreement {
+  align-items: flex-start;
+  gap: 14rpx;
+  margin-top: 42rpx;
+}
+
+.login-check {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 34rpx;
+  height: 34rpx;
+  margin-top: 3rpx;
+  border: 2rpx solid #AAB5C3;
+  border-radius: 50%;
+  background-color: #FFFFFF;
+}
+
+.login-check.is-checked {
+  border-color: #1B4F9C;
+  background-color: #1B4F9C;
+}
+
+.login-agreement-copy {
+  flex: 1;
+  color: #67758A;
+  font-size: 23rpx;
+  line-height: 1.6;
+}
+
+.login-policy-link {
+  color: #1B4F9C;
+  font-weight: 600;
+}
+
+.login-submit {
+  height: 106rpx;
+  margin: 44rpx 0 0;
+  padding: 0;
+  border-radius: 20rpx;
+  background-color: #1B4F9C;
+  color: #FFFFFF;
+  font-size: 31rpx;
+  font-weight: 700;
+  line-height: 106rpx;
+}
+
+.login-footer-note {
+  display: block;
+  margin-top: 26rpx;
+  color: #8995A5;
+  font-size: 22rpx;
+  line-height: 1.55;
+  text-align: center;
+}
+
+.login-animate {
+  animation: login-reveal-up 560ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.login-brand-enter {
+  animation-delay: 50ms;
+}
+
+.login-intro-enter {
+  animation-delay: 130ms;
+}
+
+.login-trust-enter {
+  animation-delay: 220ms;
+}
+
+.login-form-enter {
+  animation-delay: 310ms;
+}
+
+@keyframes login-reveal-up {
+  from {
+    opacity: 0;
+    transform: translateY(22rpx);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 /* 关联业务：为业主端高频查看、返回和消息入口提供轻量反馈，避免动画干扰表决与报修操作。 */
@@ -117,7 +668,17 @@ scroll-view {
 @media (prefers-reduced-motion: reduce) {
   .motion-page-enter,
   .motion-nav-enter,
-  .motion-bell-attention {
+  .motion-bell-attention,
+  .launch-backdrop,
+  .launch-shield-mark,
+  .launch-animate,
+  .login-animate {
     animation: none;
+  }
+
+  .launch-animate,
+  .login-animate {
+    opacity: 1;
+    transform: none;
   }
 }

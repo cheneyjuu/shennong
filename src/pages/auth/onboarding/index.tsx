@@ -1,193 +1,89 @@
-import { View, Text } from '@tarojs/components'
+/**
+ * 关联业务：业主首次进入小程序时的社区自治启动页。
+ * 以可感知的小区场景、核心服务价值和低干扰的原生动效，帮助业主平稳进入手机号登录与身份核验流程。
+ */
+import { Button, Image, Text, View } from '@tarojs/components'
 import Taro from '@tarojs/taro'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import MockStatusBar from '@/components/common/MockStatusBar'
+import MiniIcon from '@/components/common/MiniIcon'
+import communityCourtyard from '@/assets/onboarding/community-courtyard-launch.jpg'
 
-type SlideKind = 'vote' | 'scale' | 'shield'
-
-const SLIDES: { kind: SlideKind; title: string; desc: string }[] = [
-  {
-    kind: 'vote',
-    title: '你的小区，你来做主',
-    desc: '实名参与小区议事投票，一般决议、重大决议、业委会选举，业主自治从这里开始。'
-  },
-  {
-    kind: 'scale',
-    title: '双过半，决议才合法',
-    desc: '参与表决的专有面积与人数均需达到 2/3，议题方再过半，决议方可依法生效。'
-  },
-  {
-    kind: 'shield',
-    title: '分级认证，安全可信',
-    desc: 'L2 实名参与一般决议，重大决议须 L3 刷脸。每一票均司法链存证，公开可查。'
-  }
+const TRUST_POINTS = [
+  { icon: 'shield' as const, title: '身份清晰', desc: '按房产与身份进入服务' },
+  { icon: 'vote' as const, title: '共同参与', desc: '议事与表决有序进行' },
+  { icon: 'lock' as const, title: '过程可查', desc: '重要操作留存记录' }
 ]
 
 function goLogin() {
   Taro.reLaunch({ url: '/pages/auth/login/index' })
 }
 
-function OnboardingIcon({ kind }: { kind: SlideKind }) {
-  if (kind === 'vote') {
-    return (
-      <View style={{ width: '120rpx', height: '120rpx', position: 'relative' }}>
-        <View
-          style={{
-            position: 'absolute',
-            left: '26rpx',
-            top: '34rpx',
-            width: '68rpx',
-            height: '52rpx',
-            border: '5rpx solid #FFFFFF',
-            borderRadius: '10rpx'
-          }}
-        />
-        <View
-          style={{
-            position: 'absolute',
-            left: '40rpx',
-            top: '18rpx',
-            width: '40rpx',
-            height: '32rpx',
-            border: '5rpx solid #FFFFFF',
-            borderBottom: 'none',
-            borderRadius: '8rpx 8rpx 0 0',
-            transform: 'skew(-8deg)'
-          }}
-        />
-        <View
-          style={{
-            position: 'absolute',
-            left: '42rpx',
-            top: '56rpx',
-            width: '36rpx',
-            height: '18rpx',
-            borderLeft: '6rpx solid #FFFFFF',
-            borderBottom: '6rpx solid #FFFFFF',
-            transform: 'rotate(-45deg)'
-          }}
-        />
-      </View>
-    )
-  }
-
-  if (kind === 'scale') {
-    return (
-      <View style={{ width: '120rpx', height: '120rpx', position: 'relative' }}>
-        <View style={{ position: 'absolute', left: '56rpx', top: '24rpx', width: '8rpx', height: '66rpx', backgroundColor: '#FFFFFF', borderRadius: '999rpx' }} />
-        <View style={{ position: 'absolute', left: '26rpx', top: '38rpx', width: '68rpx', height: '6rpx', backgroundColor: '#FFFFFF', borderRadius: '999rpx' }} />
-        <View style={{ position: 'absolute', left: '33rpx', top: '42rpx', width: '28rpx', height: '36rpx', borderLeft: '4rpx solid #FFFFFF', borderRight: '4rpx solid #FFFFFF', transform: 'skew(-18deg)' }} />
-        <View style={{ position: 'absolute', right: '33rpx', top: '42rpx', width: '28rpx', height: '36rpx', borderLeft: '4rpx solid #FFFFFF', borderRight: '4rpx solid #FFFFFF', transform: 'skew(18deg)' }} />
-        <View style={{ position: 'absolute', left: '24rpx', top: '76rpx', width: '42rpx', height: '6rpx', backgroundColor: '#FFFFFF', borderRadius: '999rpx' }} />
-        <View style={{ position: 'absolute', right: '24rpx', top: '76rpx', width: '42rpx', height: '6rpx', backgroundColor: '#FFFFFF', borderRadius: '999rpx' }} />
-        <View style={{ position: 'absolute', left: '42rpx', top: '88rpx', width: '36rpx', height: '6rpx', backgroundColor: '#FFFFFF', borderRadius: '999rpx' }} />
-      </View>
-    )
-  }
-
-  return (
-    <View style={{ width: '120rpx', height: '120rpx', position: 'relative' }}>
-      <View
-        style={{
-          position: 'absolute',
-          left: '30rpx',
-          top: '16rpx',
-          width: '60rpx',
-          height: '76rpx',
-          border: '5rpx solid #FFFFFF',
-          borderRadius: '30rpx 30rpx 18rpx 18rpx',
-          transform: 'perspective(100rpx) rotateX(8deg)'
-        }}
-      />
-      <View
-        style={{
-          position: 'absolute',
-          left: '43rpx',
-          top: '50rpx',
-          width: '34rpx',
-          height: '18rpx',
-          borderLeft: '6rpx solid #FFFFFF',
-          borderBottom: '6rpx solid #FFFFFF',
-          transform: 'rotate(-45deg)'
-        }}
-      />
-    </View>
-  )
-}
-
 export default function Onboarding() {
-  const [index, setIndex] = useState(0)
-  const slide = SLIDES[index]
-  const last = index === SLIDES.length - 1
+  const [ready, setReady] = useState(false)
+
+  useEffect(() => {
+    const timer = setTimeout(() => setReady(true), 24)
+    return () => clearTimeout(timer)
+  }, [])
 
   return (
-    <View className="min-h-screen flex flex-col" style={{ backgroundColor: '#1B4F9C' }}>
-      <MockStatusBar light />
-      <View className="flex justify-end" style={{ padding: '2rpx 48rpx 0' }}>
-        <Text onClick={goLogin} style={{ color: 'rgba(255,255,255,0.8)', fontSize: '28rpx' }}>
-          跳过
-        </Text>
-      </View>
+    <View className={`launch-screen${ready ? ' is-ready' : ''}`}>
+      <Image className="launch-backdrop" src={communityCourtyard} mode="aspectFill" />
+      <View className="launch-scrim" />
 
-      <View
-        className="flex-1 flex flex-col items-center justify-center text-center"
-        style={{ padding: '0 80rpx' }}
-      >
-        <View
-          className="flex items-center justify-center"
-          style={{
-            width: '264rpx',
-            height: '264rpx',
-            borderRadius: '72rpx',
-            backgroundColor: 'rgba(255,255,255,0.12)',
-            marginBottom: '80rpx'
-          }}
-        >
-          <OnboardingIcon kind={slide.kind} />
-        </View>
-        <Text style={{ fontSize: '48rpx', fontWeight: 700, color: '#FFFFFF' }}>
-          {slide.title}
-        </Text>
-        <Text
-          style={{
-            display: 'block',
-            fontSize: '30rpx',
-            color: 'rgba(255,255,255,0.82)',
-            marginTop: '28rpx',
-            lineHeight: 1.7
-          }}
-        >
-          {slide.desc}
-        </Text>
-      </View>
+      <View className="launch-content">
+        <MockStatusBar light />
 
-      <View className="flex justify-center" style={{ gap: '16rpx', marginBottom: '64rpx' }}>
-        {SLIDES.map((item, i) => (
-          <View
-            key={item.title}
-            style={{
-              width: i === index ? '44rpx' : '14rpx',
-              height: '14rpx',
-              borderRadius: '999rpx',
-              backgroundColor: i === index ? '#FFFFFF' : 'rgba(255,255,255,0.4)'
-            }}
-          />
-        ))}
-      </View>
-
-      <View style={{ padding: '0 48rpx calc(80rpx + env(safe-area-inset-bottom))' }}>
-        <View
-          onClick={() => (last ? goLogin() : setIndex(index + 1))}
-          className="flex items-center justify-center"
-          style={{
-            height: '100rpx',
-            borderRadius: '20rpx',
-            backgroundColor: '#FFFFFF'
-          }}
-        >
-          <Text style={{ color: '#1B4F9C', fontSize: '32rpx', fontWeight: 600 }}>
-            {last ? '立即开始' : '下一步'}
+        <View className="launch-topbar launch-animate launch-topbar-enter">
+          <View className="launch-wordmark">
+            <View className="launch-wordmark-mark">
+              <Text>盘</Text>
+            </View>
+            <Text>盘古 · 业主自治</Text>
+          </View>
+          <Text className="launch-skip motion-press" onClick={goLogin}>
+            跳过
           </Text>
+        </View>
+
+        <View className="launch-main">
+          <View className="launch-brand-row launch-animate launch-brand-enter">
+            <View className="launch-shield-mark">
+              <MiniIcon name="shield" size={66} color="#FFFFFF" stroke={3} />
+            </View>
+            <View>
+              <Text className="launch-eyebrow">社区共同事务服务</Text>
+              <Text className="launch-brand-name">盘古</Text>
+            </View>
+          </View>
+
+          <Text className="launch-title launch-animate launch-title-enter">
+            把社区的事，{`\n`}办在阳光下
+          </Text>
+          <Text className="launch-description launch-animate launch-description-enter">
+            从身份核验、物业报修到业主表决，重要事项由业主共同参与，也让每一步都有记录。
+          </Text>
+
+          <View className="launch-trust-list launch-animate launch-trust-enter">
+            {TRUST_POINTS.map((point, index) => (
+              <View className={`launch-trust-item launch-trust-item-${index + 1}`} key={point.title}>
+                <MiniIcon name={point.icon} size={34} color="#C6D9F3" stroke={2.6} />
+                <View className="launch-trust-copy">
+                  <Text className="launch-trust-title">{point.title}</Text>
+                  <Text className="launch-trust-desc">{point.desc}</Text>
+                </View>
+              </View>
+            ))}
+          </View>
+        </View>
+
+        <View className="launch-footer launch-animate launch-footer-enter">
+          <Text className="launch-footer-hint">手机号验证后，即可进入所在小区的业主服务</Text>
+          <Button className="launch-primary motion-press" onClick={goLogin}>
+            <Text>进入社区</Text>
+            <MiniIcon name="chevron-right" size={36} color="#173D72" stroke={3} />
+          </Button>
         </View>
       </View>
     </View>
