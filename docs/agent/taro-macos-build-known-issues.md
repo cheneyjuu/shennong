@@ -14,14 +14,14 @@ Repeated behavior:
 
 - `npm run build:weapp` prints the panic and then remains running without producing a bundle.
 - The failure occurs in the Taro macOS Rust toolchain before a normal application compilation result is returned.
-- The exact macOS environment trigger is not yet confirmed, so this cannot be reported as an application-code failure or as a successful build.
+- The panic occurs in the restricted execution environment; the same repository and command complete successfully when allowed to read the macOS system configuration outside that restriction.
 
 Correct handling:
 
 - Stop the hung build process; do not leave it running in the background.
 - Run `npm run type-check` as the independent TypeScript contract check.
 - Report the Taro build as unverified even when type checking succeeds.
-- Do not repeatedly run the same build command without first changing or validating the toolchain environment.
+- After approval, rerun the build outside the restricted execution environment instead of repeating it unchanged in the sandbox.
 
 Pre-check before retrying:
 
