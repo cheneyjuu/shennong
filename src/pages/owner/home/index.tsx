@@ -8,7 +8,6 @@ import { switchOwnerTenant } from '@/lib/auth'
 import {
   listMyPropertyPortfolio,
   ownerPropertyCommunity,
-  ownerPropertyTitle,
   type OwnerProperty
 } from '@/lib/owner-properties'
 import { listOwnerSubjects, type OwnerSubject } from '@/lib/owner-voting'
@@ -241,27 +240,14 @@ function AuthenticatedOwnerHome() {
   ).length
   const metricsReady = subjects.loaded && !subjects.error && repairs.loaded && !repairs.error
   const prioritySummary = metricsReady
-    ? `当前小区有 ${subjects.data.length + pendingRepairCount} 项进行中事务`
+    ? `${subjects.data.length + pendingRepairCount} 项事项待处理`
     : refreshing
-      ? '正在同步当前小区事务'
+      ? '正在同步当前服务范围'
       : '部分事务数据暂不可用'
   const communityName = activeProperty
     ? ownerPropertyCommunity(activeProperty)
     : user?.tenant_name?.trim() || (portfolio.error ? '小区信息加载失败' : '未关联小区')
-  const propertyTitle = activeProperty
-    ? ownerPropertyTitle(activeProperty)
-    : portfolio.error
-      ? '房产信息加载失败'
-      : portfolio.loaded
-        ? '未关联房产'
-        : '正在加载房产信息'
   const capsuleRightInset = getMiniProgramCapsuleRightInset()
-  const communityContext = canSwitchCommunity
-    ? `名下 ${communityGroups.length} 个小区，点击切换服务范围`
-    : '当前服务范围'
-  const propertyContext = currentProperties.length > 1
-    ? `本小区共 ${currentProperties.length} 套房产，点击切换`
-    : '当前服务房产'
 
   async function selectCommunity() {
     if (!canSwitchCommunity) return
@@ -334,11 +320,6 @@ function AuthenticatedOwnerHome() {
     Taro.switchTab({ url: '/pages/owner/repair-list/index' })
   }
 
-  function openCurrentProperty() {
-    const query = currentTenantId != null ? `?tenantId=${currentTenantId}` : ''
-    void Taro.navigateTo({ url: `/pages/owner/property-list/index${query}` })
-  }
-
   return (
     <ScrollView
       scrollY
@@ -347,90 +328,33 @@ function AuthenticatedOwnerHome() {
     >
       <View style={{ backgroundColor: HOME_COLOR.primary }}>
         <MockStatusBar light />
-        {/* 小区和房产是所有业主服务的上下文，合并到统一主色顶部，避免与页面主体产生割裂。 */}
-        <View style={{ padding: '12rpx 32rpx 28rpx', paddingRight: capsuleRightInset }}>
-          <Text style={{ color: 'rgba(255,255,255,0.78)', fontSize: '26rpx', fontWeight: 600 }}>我的社区</Text>
-
+        {/* 首页仅把小区作为可切换的服务范围；具体房产仅在“我的房产”和表决确认等需要房产身份的流程展示。 */}
+        <View className="motion-nav-enter flex items-center" style={{ height: '88rpx', padding: '0 32rpx', paddingRight: capsuleRightInset, gap: '16rpx' }}>
+          <Text style={{ flexShrink: 0, color: '#FFFFFF', fontSize: '32rpx', fontWeight: 700 }}>我的社区</Text>
+          <View style={{ flexShrink: 0, width: '1rpx', height: '28rpx', backgroundColor: 'rgba(255,255,255,0.28)' }} />
           <View
             onClick={canSwitchCommunity ? selectCommunity : undefined}
             className={canSwitchCommunity ? 'motion-press flex items-center' : 'flex items-center'}
-            style={{ minHeight: '108rpx', marginTop: '20rpx', gap: '18rpx', minWidth: 0 }}
+            style={{ flex: 1, minWidth: 0, gap: '8rpx' }}
           >
-            <View
-              className="flex items-center justify-center"
-              style={{ flexShrink: 0, width: '72rpx', height: '72rpx', borderRadius: '16rpx', backgroundColor: 'rgba(255,255,255,0.16)' }}
+            <MiniIcon name="building" size={27} color="rgba(255,255,255,0.88)" />
+            <Text
+              style={{
+                flex: 1,
+                minWidth: 0,
+                color: '#FFFFFF',
+                fontSize: '26rpx',
+                fontWeight: 600,
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+                whiteSpace: 'nowrap'
+              }}
             >
-              <MiniIcon name="building" size={36} color="#FFFFFF" />
-            </View>
-            <View className="flex flex-col flex-1" style={{ minWidth: 0 }}>
-              <Text style={{ color: 'rgba(255,255,255,0.74)', fontSize: '23rpx' }}>当前服务小区</Text>
-              <Text
-                style={{
-                  display: 'block',
-                  marginTop: '4rpx',
-                  color: '#FFFFFF',
-                  fontSize: '42rpx',
-                  fontWeight: 700,
-                  lineHeight: 1.2,
-                  overflow: 'hidden',
-                  textOverflow: 'ellipsis',
-                  whiteSpace: 'nowrap'
-                }}
-              >
-                {communityName}
-              </Text>
-              <Text
-                style={{
-                  display: 'block',
-                  marginTop: '5rpx',
-                  color: 'rgba(255,255,255,0.74)',
-                  fontSize: '23rpx',
-                  overflow: 'hidden',
-                  textOverflow: 'ellipsis',
-                  whiteSpace: 'nowrap'
-                }}
-              >
-                {communityContext}
-              </Text>
-            </View>
+              {communityName}
+            </Text>
             {canSwitchCommunity && (
-              <View className="flex items-center" style={{ flexShrink: 0, gap: '4rpx', padding: '12rpx 0 12rpx 10rpx' }}>
-                <Text style={{ color: '#FFFFFF', fontSize: '24rpx', fontWeight: 600 }}>切换</Text>
-                <MiniIcon name="chevron-down" size={25} color="#FFFFFF" stroke={2.6} />
-              </View>
+              <MiniIcon name="chevron-down" size={24} color="#FFFFFF" stroke={2.6} />
             )}
-          </View>
-
-          <View
-            onClick={openCurrentProperty}
-            className="motion-press flex items-center"
-            style={{ minHeight: '86rpx', gap: '14rpx', marginTop: '18rpx', paddingTop: '20rpx', borderTop: '1rpx solid rgba(255,255,255,0.20)' }}
-          >
-            <View
-              className="flex items-center justify-center"
-              style={{ flexShrink: 0, width: '56rpx', height: '56rpx', borderRadius: '14rpx', backgroundColor: 'rgba(255,255,255,0.12)' }}
-            >
-              <MiniIcon name="home" size={29} color="#FFFFFF" />
-            </View>
-            <View className="flex flex-col flex-1" style={{ minWidth: 0 }}>
-              <Text style={{ color: 'rgba(255,255,255,0.72)', fontSize: '22rpx' }}>{propertyContext}</Text>
-              <Text
-                style={{
-                  display: 'block',
-                  marginTop: '2rpx',
-                  color: '#FFFFFF',
-                  fontSize: '29rpx',
-                  fontWeight: 600,
-                  lineHeight: 1.3,
-                  overflow: 'hidden',
-                  textOverflow: 'ellipsis',
-                  whiteSpace: 'nowrap'
-                }}
-              >
-                {propertyTitle}
-              </Text>
-            </View>
-            <MiniIcon name="chevron-right" size={27} color="rgba(255,255,255,0.90)" stroke={2.4} />
           </View>
         </View>
       </View>
