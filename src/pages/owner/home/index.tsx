@@ -161,26 +161,49 @@ function AuthenticatedOwnerHome() {
 
   async function reload(tenantIdOverride?: number) {
     setRefreshing(true)
-    const [portfolioResult, subjectResult, repairResult] = await Promise.all([
-      settle(listMyPropertyPortfolio),
+    const portfolioResult = await settle(listMyPropertyPortfolio)
+    let activeTenantId = tenantIdOverride ?? user?.tenant_id ?? null
+
+    if (portfolioResult.ok) {
+      setPortfolio({ data: portfolioResult.data, loaded: true, error: null })
+      const communityGroups = groupPropertiesByCommunity(portfolioResult.data)
+      const currentTenantStillOwned = activeTenantId != null
+        && communityGroups.some((group) => group.tenantId === activeTenantId)
+
+      // 房产绑定会由后端更新 last_active_tenant_id，但旧 JWT 仍可能没有租户上下文。
+      // 仅在唯一小区时自动调用后端切换接口重签 token；多小区必须由业主主动选择，避免前端擅自决定小区上下文。
+      const recoveryGroup = !currentTenantStillOwned && communityGroups.length === 1
+        ? communityGroups[0]
+        : null
+      if (recoveryGroup && tenantIdOverride !== recoveryGroup.tenantId) {
+        try {
+          const switched = await switchOwnerTenant(recoveryGroup.tenantId)
+          setSession(switched.session)
+          activeTenantId = switched.activeTenantId
+          const switchedProperty = recoveryGroup.properties.find((property) => switched.activeOpids.includes(property.opid))
+            ?? recoveryGroup.properties[0]
+          setActiveOpid(switchedProperty?.opid ?? null)
+        } catch {
+          // 组合房产只用于候选展示，切换授权必须由后端再次核验；失败时保留未关联状态。
+        }
+      }
+
+      const currentProperties = activeTenantId == null
+        ? []
+        : portfolioResult.data.filter((property) => property.tenantId === activeTenantId)
+      const selected = currentProperties.find((property) => property.opid === activeOpid) ?? currentProperties[0]
+      setActiveOpid(selected?.opid ?? null)
+    } else {
+      setPortfolio((current) => ({ ...current, error: portfolioResult.error }))
+    }
+
+    const [subjectResult, repairResult] = await Promise.all([
       settle(async () => {
         const items = await listOwnerSubjects({ size: 100 })
         return items.filter((item) => item.status === 'VOTING')
       }),
       settle(listMyRepairs)
     ])
-
-    if (portfolioResult.ok) {
-      setPortfolio({ data: portfolioResult.data, loaded: true, error: null })
-      const tenantId = tenantIdOverride ?? user?.tenant_id ?? null
-      const currentProperties = tenantId == null
-        ? []
-        : portfolioResult.data.filter((property) => property.tenantId === tenantId)
-      const selected = currentProperties.find((property) => property.opid === activeOpid) ?? currentProperties[0]
-      setActiveOpid(selected?.opid ?? null)
-    } else {
-      setPortfolio((current) => ({ ...current, error: portfolioResult.error }))
-    }
 
     if (subjectResult.ok) {
       setSubjects({ data: subjectResult.data, loaded: true, error: null })
