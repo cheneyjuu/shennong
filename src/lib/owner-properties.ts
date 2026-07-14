@@ -49,6 +49,8 @@ export interface RoomOption {
   roomId: number
   roomName: string
   buildArea: number
+  /** 当前登录账号的实名姓名与手机号均与该名册登记一致。 */
+  identityMatched: boolean
 }
 
 export interface PropertyBindingSubmitResult {

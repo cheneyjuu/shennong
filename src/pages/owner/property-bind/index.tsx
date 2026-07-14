@@ -1,3 +1,6 @@
+/**
+ * 关联业务：业主依据已认证姓名和手机号定位产权基础名册房屋，并在不一致时提交人工核验材料。
+ */
 import { View, Text, ScrollView, Button, Picker, Switch, Image } from '@tarojs/components'
 import Taro from '@tarojs/taro'
 import type { ReactNode } from 'react'
@@ -17,6 +20,12 @@ import {
 } from '@/lib/owner-properties'
 
 type ProofImage = { path: string; base64: string }
+type MatchedRoomSelection = {
+  communityIndex: number
+  buildingIndex: number
+  unitIndex: number
+  roomIndex: number
+}
 
 const PROOF_TYPES = [
   { value: 'PROPERTY_CERT', label: '不动产权证书 / 房产证' },
@@ -79,6 +88,13 @@ export default function PropertyBindPage() {
         listPropertyBindingClaims()
       ])
       setCommunities(optionResult.communities)
+      const matchedRoom = findIdentityMatchedRoom(optionResult.communities)
+      if (matchedRoom) {
+        setCommunityIndex(matchedRoom.communityIndex)
+        setBuildingIndex(matchedRoom.buildingIndex)
+        setUnitIndex(matchedRoom.unitIndex)
+        setRoomIndex(matchedRoom.roomIndex)
+      }
       setClaims(claimResult)
     } catch (e) {
       Taro.showToast({ title: e instanceof Error ? e.message : '加载失败', icon: 'none' })
@@ -175,7 +191,7 @@ export default function PropertyBindPage() {
           {message && (
             <Notice
               tone={evidenceMode ? 'warning' : 'success'}
-              title={evidenceMode ? '需要补充材料' : '处理结果'}
+              title={evidenceMode ? '登记信息未自动匹配' : '处理结果'}
               text={message}
             />
           )}
@@ -223,6 +239,11 @@ export default function PropertyBindPage() {
             {room && (
               <Text style={{ display: 'block', fontSize: '22rpx', color: '#8A93A2', marginTop: '14rpx' }}>
                 名册面积：{room.buildArea} ㎡
+              </Text>
+            )}
+            {room?.identityMatched && (
+              <Text style={{ display: 'block', fontSize: '22rpx', color: '#2E9E5B', marginTop: '10rpx' }}>
+                该房屋的名册登记与当前账号已认证的姓名和手机号一致，可自动完成绑定。
               </Text>
             )}
           </Section>
@@ -485,4 +506,22 @@ function Notice({
 function pick<T extends CommunityOption | BuildingOption | UnitOption | RoomOption>(items: T[], index: number | null): T | null {
   if (index == null) return null
   return items[index] ?? null
+}
+
+/** 按后端仅返回给当前用户的匹配标记定位首套可自动核验房屋，不读取任何他人名册身份信息。 */
+function findIdentityMatchedRoom(communities: CommunityOption[]): MatchedRoomSelection | null {
+  for (let communityIndex = 0; communityIndex < communities.length; communityIndex += 1) {
+    const community = communities[communityIndex]
+    for (let buildingIndex = 0; buildingIndex < community.buildings.length; buildingIndex += 1) {
+      const building = community.buildings[buildingIndex]
+      for (let unitIndex = 0; unitIndex < building.units.length; unitIndex += 1) {
+        const unit = building.units[unitIndex]
+        const roomIndex = unit.rooms.findIndex((room) => room.identityMatched)
+        if (roomIndex >= 0) {
+          return { communityIndex, buildingIndex, unitIndex, roomIndex }
+        }
+      }
+    }
+  }
+  return null
 }
