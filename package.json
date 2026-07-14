@@ -5,7 +5,7 @@
   "description": "盘古·神农 C 端小程序——业主端与基层工作端（网格员/志愿者/业主代表）双角色单小程序",
   "scripts": {
     "dev:weapp": "TARO_APP_ENV=dev NODE_ENV=development taro build --type weapp --watch",
-    "build:weapp": "TARO_APP_ENV=prod NODE_ENV=production taro build --type weapp && node scripts/verify-weapp-wxss.mjs",
+    "build:weapp": "TARO_APP_ENV=prod NODE_ENV=production taro build --type weapp && node scripts/verify-weapp-wxss.mjs && node scripts/verify-wechat-phone-authorization.mjs",
     "build:weapp:dev": "TARO_APP_ENV=dev NODE_ENV=development taro build --type weapp && node scripts/verify-weapp-wxss.mjs",
     "dev:h5": "TARO_APP_ENV=dev NODE_ENV=development taro build --type h5 --watch",
     "build:h5": "TARO_APP_ENV=prod NODE_ENV=production taro build --type h5",

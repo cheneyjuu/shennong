@@ -50,13 +50,25 @@ function profileToast(error: unknown, fallback: string) {
  * 关联业务：手机号授权是建立 C 端基础账户的唯一可信入口；名册匹配与房产申报必须在服务端拿到
  * 微信一次性授权码后才能进行，前端不能以手填手机号替代授权。
  */
-function wechatPhoneAuthorizationFailureMessage(errMsg?: string): string {
+function wechatPhoneAuthorizationFailureMessage(errno?: number, errMsg?: string): string {
   const reason = errMsg?.trim().toLowerCase() ?? ''
-  if (reason.includes('privacy')) {
+  if (errno === 112 || reason.includes('api scope') || reason.includes('api banned')) {
+    return '小程序隐私保护指引尚未声明手机号用途，请联系管理员'
+  }
+  if (errno === 1400001 || reason.includes('no quota')) {
+    return '手机号验证额度已用完，请联系管理员补充额度'
+  }
+  if (errno === 104 || reason.includes('privacy')) {
     return '请先同意微信隐私保护指引，再授权手机号'
   }
-  if (reason.includes('auth deny') || reason.includes('user deny') || reason.includes('cancel')) {
+  if (errno === 103 || reason.includes('auth deny') || reason.includes('user deny') || reason.includes('cancel')) {
     return '您已取消微信手机号授权，可重新发起授权'
+  }
+  if (reason.includes('no permission') || reason.includes('not support') || reason.includes('not certified')) {
+    return '当前小程序尚未开通手机号验证能力，请联系管理员'
+  }
+  if (typeof errno === 'number') {
+    return `微信手机号授权失败（错误码 ${errno}），请联系管理员`
   }
   return '未获取到微信手机号授权，请重试'
 }
@@ -65,6 +77,7 @@ type WechatPhoneAuthorizationEvent = {
   detail?: {
     code?: string
     errMsg?: string
+    errno?: number
   }
 }
 
@@ -192,6 +205,7 @@ function GuestOwnerProfile() {
   const [noticeVisible, setNoticeVisible] = useState(false)
   const [agreed, setAgreed] = useState(false)
   const [phoneLoading, setPhoneLoading] = useState(false)
+  const [privacyAuthorizationRequired, setPrivacyAuthorizationRequired] = useState(true)
   const [pendingSession, setPendingSession] = useState<Session | null>(null)
 
   useOwnerModalTabBarVisibility(phoneSheetVisible || profileSheetVisible || noticeVisible)
@@ -207,6 +221,25 @@ function GuestOwnerProfile() {
       Taro.eventCenter.off('owner:request-login', openAuthorization)
     }
   }, [])
+
+  useEffect(() => {
+    if (!phoneSheetVisible) return
+
+    let active = true
+    Taro.getPrivacySetting({
+      success: (setting) => {
+        if (active) setPrivacyAuthorizationRequired(setting.needAuthorization)
+      },
+      fail: () => {
+        // 查询失败时保留耦合授权，由微信在用户点击后完成最终隐私校验。
+        if (active) setPrivacyAuthorizationRequired(true)
+      }
+    })
+
+    return () => {
+      active = false
+    }
+  }, [phoneSheetVisible])
 
   function completeLogin(session: Session) {
     const destination = resolveDefaultPage(session.user)
@@ -250,10 +283,16 @@ function GuestOwnerProfile() {
     const phoneCode = event.detail?.code?.trim()
     if (!phoneCode) {
       const errMsg = event.detail?.errMsg?.trim()
-      Taro.showToast({ title: wechatPhoneAuthorizationFailureMessage(errMsg), icon: 'none' })
+      const errno = event.detail?.errno
+      Taro.showToast({ title: wechatPhoneAuthorizationFailureMessage(errno, errMsg), icon: 'none' })
       return
     }
     void authorizePhone(phoneCode)
+  }
+
+  /** 微信官方耦合按钮要求同时处理隐私同意回调，后续点击可直接进入手机号授权。 */
+  function handleWechatPrivacyAuthorization() {
+    // 保持本次耦合按钮不变，避免在手机号原生授权弹窗打开前重渲染开放能力组件。
   }
 
   return (
@@ -353,8 +392,9 @@ function GuestOwnerProfile() {
               <Text style={{ color: '#1B4F9C', fontSize: '24rpx', fontWeight: 600 }}>查看授权说明</Text>
             </View>
             <Button
-              openType="getPhoneNumber|agreePrivacyAuthorization"
+              openType={privacyAuthorizationRequired ? 'getPhoneNumber|agreePrivacyAuthorization' : 'getPhoneNumber'}
               disabled={!agreed || phoneLoading}
+              onAgreePrivacyAuthorization={handleWechatPrivacyAuthorization}
               onGetPhoneNumber={handleWechatPhoneAuthorization}
               style={{
                 height: '92rpx',
