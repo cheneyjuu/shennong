@@ -9,7 +9,8 @@ import type { EnvConfig } from './env'
 const prod: EnvConfig = {
   API_BASE_URL: 'https://pangu.iamedu.cn/pangu/api/v1',
   USE_MOCK: false,
-  FACE_AUTH_PROVIDER: 'wechat'
+  FACE_AUTH_PROVIDER: 'wechat',
+  PHONE_AUTH_MODE: 'wechat'
 }
 
 export default prod

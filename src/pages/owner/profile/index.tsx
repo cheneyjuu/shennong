@@ -1,13 +1,15 @@
-// 关联业务：业主从“我的”按需授权微信手机号，并可单独授权头像昵称；展示资料不替代实名、产权或表决资格核验。
-import { Button, Image, ScrollView, Text, View } from '@tarojs/components'
+// 关联业务：业主从“我的”按需登录；开发体验版手工模拟取号，正式版使用微信手机号授权，展示资料不替代身份核验。
+import { Button, Image, Input, ScrollView, Text, View } from '@tarojs/components'
 import Taro, { useDidShow } from '@tarojs/taro'
 import { useEffect, useState } from 'react'
+import env from '@/config/env'
 import useStore from '@/lib/store'
 import { ApiError } from '@/lib/api'
 import { listMyRepairs } from '@/lib/repair'
 import { listMyProperties } from '@/lib/owner-properties'
 import {
   loginByWechatPhone,
+  loginByPhone,
   resolveDefaultPage,
   type Session,
   type UserInfo,
@@ -47,8 +49,8 @@ function profileToast(error: unknown, fallback: string) {
 /**
  * 微信手机号组件授权失败时只根据平台错误语义提示下一步，不记录授权码或手机号。
  *
- * 关联业务：手机号授权是建立 C 端基础账户的唯一可信入口；名册匹配与房产申报必须在服务端拿到
- * 微信一次性授权码后才能进行，前端不能以手填手机号替代授权。
+ * 关联业务：正式环境以微信一次性授权码作为手机号登录入口；体验环境的手工取号模拟走独立构建配置，
+ * 不进入本函数，也不能据此形成房产、实名或表决资格。
  */
 function wechatPhoneAuthorizationFailureMessage(errno?: number, errMsg?: string): string {
   const reason = errMsg?.trim().toLowerCase() ?? ''
@@ -198,6 +200,7 @@ function WechatProfileConsentSheet({
 
 /** 未授权时的“我的”：只提供授权入口，不展示任何本人数据或空白占位业务记录。 */
 function GuestOwnerProfile() {
+  const manualPhoneAuthorization = env.PHONE_AUTH_MODE === 'manual-dev'
   const setSession = useStore((state) => state.setSession)
   const clearSessionState = useStore((state) => state.clearSessionState)
   const [phoneSheetVisible, setPhoneSheetVisible] = useState(true)
@@ -205,6 +208,7 @@ function GuestOwnerProfile() {
   const [noticeVisible, setNoticeVisible] = useState(false)
   const [agreed, setAgreed] = useState(false)
   const [phoneLoading, setPhoneLoading] = useState(false)
+  const [manualPhone, setManualPhone] = useState('')
   const [privacyAuthorizationRequired, setPrivacyAuthorizationRequired] = useState(true)
   const [pendingSession, setPendingSession] = useState<Session | null>(null)
 
@@ -223,7 +227,7 @@ function GuestOwnerProfile() {
   }, [])
 
   useEffect(() => {
-    if (!phoneSheetVisible) return
+    if (!phoneSheetVisible || manualPhoneAuthorization) return
 
     let active = true
     Taro.getPrivacySetting({
@@ -276,6 +280,39 @@ function GuestOwnerProfile() {
   }
 
   /**
+   * 微信认证完成前的体验版取号模拟。
+   *
+   * 仅 manual-dev 构建可进入；服务端仍校验开发环境短信码并负责账户创建，前端输入不能直接形成
+   * 房产、实名或表决资格。正式构建不包含该交互入口。
+   */
+  async function authorizeDevelopmentPhone() {
+    if (!agreed) {
+      Taro.showToast({ title: '请先阅读并确认授权说明', icon: 'none' })
+      return
+    }
+    const phone = manualPhone.trim()
+    if (!/^1[3-9]\d{9}$/.test(phone)) {
+      Taro.showToast({ title: '请输入正确的手机号码', icon: 'none' })
+      return
+    }
+    if (!env.MANUAL_PHONE_LOGIN_CODE) {
+      Taro.showToast({ title: '开发测试登录未配置', icon: 'none' })
+      return
+    }
+
+    setPhoneLoading(true)
+    try {
+      const session = await loginByPhone(phone, env.MANUAL_PHONE_LOGIN_CODE)
+      setPhoneSheetVisible(false)
+      completeLogin(session)
+    } catch (error) {
+      profileToast(error, '手机号登录失败，请稍后再试')
+    } finally {
+      setPhoneLoading(false)
+    }
+  }
+
+  /**
    * `getPhoneNumber` 成功后才会携带一次性 code；没有 code 时不能请求后端，避免把“未授权”
    * 误判为“名册没有该手机号”或创建不可信账户。
    */
@@ -317,14 +354,18 @@ function GuestOwnerProfile() {
         <View className="bg-white" style={{ padding: '30rpx 28rpx', borderRadius: '20rpx', boxShadow: '0 8rpx 24rpx rgba(18,55,100,0.10)' }}>
           <Text style={{ display: 'block', color: '#1A2230', fontSize: '32rpx', fontWeight: 700 }}>先授权，再匹配服务</Text>
           <Text style={{ display: 'block', marginTop: '10rpx', color: '#5A6677', fontSize: '25rpx', lineHeight: 1.6 }}>
-            使用微信授权手机号后，系统会自动建立基础社区服务账户，并按后台已登记信息匹配服务；不会自动认定房产或投票资格。
+            {manualPhoneAuthorization
+              ? '输入测试手机号后，系统会建立基础社区服务账户，并按后台已登记信息匹配服务；不会自动认定房产或投票资格。'
+              : '使用微信授权手机号后，系统会自动建立基础社区服务账户，并按后台已登记信息匹配服务；不会自动认定房产或投票资格。'}
           </Text>
           <View
             onClick={() => setPhoneSheetVisible(true)}
             className="motion-press flex items-center justify-center"
             style={{ height: '88rpx', marginTop: '26rpx', borderRadius: '14rpx', backgroundColor: '#1B4F9C' }}
           >
-            <Text style={{ color: '#FFFFFF', fontSize: '29rpx', fontWeight: 700 }}>授权微信手机号</Text>
+            <Text style={{ color: '#FFFFFF', fontSize: '29rpx', fontWeight: 700 }}>
+              {manualPhoneAuthorization ? '输入手机号登录' : '授权微信手机号'}
+            </Text>
           </View>
         </View>
       </View>
@@ -369,10 +410,39 @@ function GuestOwnerProfile() {
             }}
           >
             <View style={{ width: '72rpx', height: '8rpx', margin: '0 auto', borderRadius: '999rpx', backgroundColor: '#DDE3EC' }} />
-            <Text style={{ display: 'block', marginTop: '28rpx', color: '#1A2230', fontSize: '34rpx', fontWeight: 700 }}>授权登录</Text>
-            <Text style={{ display: 'block', marginTop: '10rpx', color: '#5A6677', fontSize: '25rpx', lineHeight: 1.6 }}>
-              微信将先确认《隐私保护指引》和手机号授权。授权后，系统会建立基础社区服务账户，并使用该号码匹配已登记的服务。
+            <Text style={{ display: 'block', marginTop: '28rpx', color: '#1A2230', fontSize: '34rpx', fontWeight: 700 }}>
+              {manualPhoneAuthorization ? '开发测试手机号' : '授权登录'}
             </Text>
+            <Text style={{ display: 'block', marginTop: '10rpx', color: '#5A6677', fontSize: '25rpx', lineHeight: 1.6 }}>
+              {manualPhoneAuthorization
+                ? '当前体验版尚未开通微信取号，请输入测试手机号模拟授权结果。系统仍会在服务端建立账户并匹配已登记服务。'
+                : '微信将先确认《隐私保护指引》和手机号授权。授权后，系统会建立基础社区服务账户，并使用该号码匹配已登记的服务。'}
+            </Text>
+            {manualPhoneAuthorization && (
+              <View style={{ marginTop: '26rpx' }}>
+                <Text style={{ display: 'block', color: '#344054', fontSize: '24rpx', fontWeight: 600 }}>手机号</Text>
+                <Input
+                  type="number"
+                  maxlength={11}
+                  value={manualPhone}
+                  onInput={(event) => setManualPhone(event.detail.value.replace(/\D/g, '').slice(0, 11))}
+                  placeholder="请输入用于测试的手机号码"
+                  placeholderStyle="color:#98A2B3"
+                  style={{
+                    boxSizing: 'border-box',
+                    width: '100%',
+                    height: '88rpx',
+                    marginTop: '12rpx',
+                    padding: '0 24rpx',
+                    border: '1rpx solid #D9E0EA',
+                    borderRadius: '14rpx',
+                    backgroundColor: '#F7F9FC',
+                    color: '#1A2230',
+                    fontSize: '29rpx'
+                  }}
+                />
+              </View>
+            )}
             <View
               onClick={() => setAgreed((current) => !current)}
               className="motion-press flex items-start"
@@ -391,24 +461,43 @@ function GuestOwnerProfile() {
             <View onClick={() => setNoticeVisible(true)} className="motion-press" style={{ marginTop: '14rpx', paddingLeft: '46rpx' }}>
               <Text style={{ color: '#1B4F9C', fontSize: '24rpx', fontWeight: 600 }}>查看授权说明</Text>
             </View>
-            <Button
-              openType={privacyAuthorizationRequired ? 'getPhoneNumber|agreePrivacyAuthorization' : 'getPhoneNumber'}
-              disabled={!agreed || phoneLoading}
-              onAgreePrivacyAuthorization={handleWechatPrivacyAuthorization}
-              onGetPhoneNumber={handleWechatPhoneAuthorization}
-              style={{
-                height: '92rpx',
-                marginTop: '28rpx',
-                borderRadius: '14rpx',
-                backgroundColor: agreed ? '#1B4F9C' : '#B7C5DC',
-                color: '#FFFFFF',
-                fontSize: '30rpx',
-                fontWeight: 700,
-                lineHeight: '92rpx'
-              }}
-            >
-              {phoneLoading ? '正在授权' : '同意并授权微信手机号'}
-            </Button>
+            {manualPhoneAuthorization ? (
+              <Button
+                disabled={!agreed || phoneLoading}
+                onClick={() => void authorizeDevelopmentPhone()}
+                style={{
+                  height: '92rpx',
+                  marginTop: '28rpx',
+                  borderRadius: '14rpx',
+                  backgroundColor: agreed ? '#1B4F9C' : '#B7C5DC',
+                  color: '#FFFFFF',
+                  fontSize: '30rpx',
+                  fontWeight: 700,
+                  lineHeight: '92rpx'
+                }}
+              >
+                {phoneLoading ? '正在登录' : '确认手机号并登录'}
+              </Button>
+            ) : (
+              <Button
+                openType={privacyAuthorizationRequired ? 'getPhoneNumber|agreePrivacyAuthorization' : 'getPhoneNumber'}
+                disabled={!agreed || phoneLoading}
+                onAgreePrivacyAuthorization={handleWechatPrivacyAuthorization}
+                onGetPhoneNumber={handleWechatPhoneAuthorization}
+                style={{
+                  height: '92rpx',
+                  marginTop: '28rpx',
+                  borderRadius: '14rpx',
+                  backgroundColor: agreed ? '#1B4F9C' : '#B7C5DC',
+                  color: '#FFFFFF',
+                  fontSize: '30rpx',
+                  fontWeight: 700,
+                  lineHeight: '92rpx'
+                }}
+              >
+                {phoneLoading ? '正在授权' : '同意并授权微信手机号'}
+              </Button>
+            )}
           </View>
         </View>
       )}
@@ -436,7 +525,9 @@ function GuestOwnerProfile() {
           <View onClick={(event) => event.stopPropagation()} style={{ padding: '32rpx', borderRadius: '20rpx', backgroundColor: '#FFFFFF' }}>
             <Text style={{ display: 'block', color: '#1A2230', fontSize: '32rpx', fontWeight: 700 }}>授权说明</Text>
             <Text style={{ display: 'block', marginTop: '18rpx', color: '#5A6677', fontSize: '25rpx', lineHeight: 1.7 }}>
-              1. 微信手机号授权用于建立登录会话和匹配已登记的服务；{`\n`}2. 手机号不自动证明房产、实名或投票资格；{`\n`}3. 微信头像和昵称将在下一步另行询问，只用于本人资料展示。
+              {manualPhoneAuthorization
+                ? <>1. 手工输入仅用于体验版模拟微信返回手机号；{`\n`}2. 系统仍由服务端建立账户并匹配已登记服务；{`\n`}3. 手机号不自动证明房产、实名或投票资格，正式版将恢复微信官方授权。</>
+                : <>1. 微信手机号授权用于建立登录会话和匹配已登记的服务；{`\n`}2. 手机号不自动证明房产、实名或投票资格；{`\n`}3. 微信头像和昵称将在下一步另行询问，只用于本人资料展示。</>}
             </Text>
             <View onClick={() => setNoticeVisible(false)} className="motion-press flex items-center justify-center" style={{ height: '76rpx', marginTop: '20rpx' }}>
               <Text style={{ color: '#1B4F9C', fontSize: '28rpx', fontWeight: 700 }}>我知道了</Text>
@@ -450,6 +541,7 @@ function GuestOwnerProfile() {
 
 /** 已登录业主的真实资料页。 */
 function AuthenticatedOwnerProfile({ user }: { user: UserInfo }) {
+  const wechatProfileAvailable = env.PHONE_AUTH_MODE === 'wechat'
   const setSession = useStore((state) => state.setSession)
   const authLevel = user.auth_level ?? 1
   const authMeta = AUTH_LEVEL_META[authLevel] ?? AUTH_LEVEL_META[1]
@@ -478,6 +570,20 @@ function AuthenticatedOwnerProfile({ user }: { user: UserInfo }) {
     Taro.showToast({ title: `${label} 敬请期待`, icon: 'none' })
   }
 
+  const accountItems: ProfileRow[] = [
+    { icon: 'bell', label: '消息中心', onClick: () => Taro.navigateTo({ url: '/pages/owner/messages/index' }) },
+    { icon: 'shield', label: '实名认证', sub: `L${authLevel}`, onClick: () => Taro.navigateTo({ url: '/pages/auth/auth-overview/index' }) },
+    { icon: 'settings', label: '设置', onClick: () => Taro.navigateTo({ url: '/pages/owner/settings/index' }) }
+  ]
+  if (wechatProfileAvailable) {
+    accountItems.unshift({
+      icon: 'user',
+      label: '微信头像和昵称',
+      sub: avatarUrl || user.wechat_nickname ? '已授权' : '未设置',
+      onClick: () => setProfileSheetVisible(true)
+    })
+  }
+
   const groups: { items: ProfileRow[] }[] = [
     {
       items: [
@@ -487,12 +593,7 @@ function AuthenticatedOwnerProfile({ user }: { user: UserInfo }) {
       ]
     },
     {
-      items: [
-        { icon: 'user', label: '微信头像和昵称', sub: avatarUrl || user.wechat_nickname ? '已授权' : '未设置', onClick: () => setProfileSheetVisible(true) },
-        { icon: 'bell', label: '消息中心', onClick: () => Taro.navigateTo({ url: '/pages/owner/messages/index' }) },
-        { icon: 'shield', label: '实名认证', sub: `L${authLevel}`, onClick: () => Taro.navigateTo({ url: '/pages/auth/auth-overview/index' }) },
-        { icon: 'settings', label: '设置', onClick: () => Taro.navigateTo({ url: '/pages/owner/settings/index' }) }
-      ]
+      items: accountItems
     }
   ]
 
@@ -584,14 +685,16 @@ function AuthenticatedOwnerProfile({ user }: { user: UserInfo }) {
         </Text>
       </View>
 
-      <WechatProfileConsentSheet
-        visible={profileSheetVisible}
-        onSkip={() => setProfileSheetVisible(false)}
-        onComplete={(session) => {
-          setSession(session)
-          setProfileSheetVisible(false)
-        }}
-      />
+      {wechatProfileAvailable && (
+        <WechatProfileConsentSheet
+          visible={profileSheetVisible}
+          onSkip={() => setProfileSheetVisible(false)}
+          onComplete={(session) => {
+            setSession(session)
+            setProfileSheetVisible(false)
+          }}
+        />
+      )}
     </ScrollView>
   )
 }

@@ -14,10 +14,21 @@
 4. 上线前同时检查：小程序为非个人且已认证主体、隐私保护指引已声明手机号用途、手机号验证额度可用。编译成功只能证明事件绑定存在，不能证明平台能力已经开通。
 5. 前端不得把平台授权失败解释为“名册未匹配”；名册匹配只会发生在后端成功换取手机号之后。
 
+## 未认证主体的开发体验
+
+微信主体未认证、尚未开通手机号验证能力时，只允许在明确的 `preview` / `development` 构建中启用手工手机号模拟：
+
+1. 体验版输入手机号后调用现有开发短信登录接口，由服务端使用开发验证码建立或查找 C 端基础账户。
+2. 手工手机号入口由 `PHONE_AUTH_MODE=manual-dev` 控制；生产构建固定为 `wechat`，不得根据接口报错自动降级到手工输入。
+3. 模拟取号只能建立基础账户和匹配既有服务，不能直接生成房产、实名、表决资格或微信身份记录。
+4. 手工登录没有微信身份记录，体验版不得继续展示微信头像、昵称授权入口。
+5. 体验版上传前必须执行 `npm run build:weapp:preview`；正式发布仍执行 `npm run build:weapp` 并验证官方授权链路。
+
 ## 固定验证
 
 - `npm run type-check`
 - `npm run build:weapp`
+- `npm run build:weapp:preview`
 - 检查生产包中同时存在 `getPhoneNumber|agreePrivacyAuthorization`、`onGetPhoneNumber`、`onAgreePrivacyAuthorization`。
 - 真机分别验证：首次隐私同意、已同意隐私、用户取消、额度不足、未声明手机号用途。
 

@@ -16,7 +16,9 @@ const dev: EnvConfig = {
   API_BASE_URL: 'http://192.168.50.107:8080/pangu/api/v1',
   USE_MOCK: true,
   USE_REMINDER_MOCK: false,
-  FACE_AUTH_PROVIDER: 'wechat'
+  FACE_AUTH_PROVIDER: 'wechat',
+  PHONE_AUTH_MODE: 'manual-dev',
+  MANUAL_PHONE_LOGIN_CODE: '123456'
 }
 
 export default dev

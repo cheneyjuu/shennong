@@ -53,6 +53,9 @@ const config = {
 }
 
 export default function (merge: any) {
+  if (process.env.TARO_APP_ENV === 'preview') {
+    return merge({}, config, require('./preview').default)
+  }
   if (process.env.NODE_ENV === 'development') {
     return merge({}, config, require('./dev').default)
   }
