@@ -9,7 +9,8 @@ const preview: EnvConfig = {
   API_BASE_URL: 'https://pangu.iamedu.cn/pangu/api/v1',
   USE_MOCK: false,
   USE_REMINDER_MOCK: false,
-  FACE_AUTH_PROVIDER: 'wechat',
+  // 体验版先验证真机摄像头采集链路；后端只记录测试回执，不提升 L3。
+  FACE_AUTH_PROVIDER: 'camera-mock',
   PHONE_AUTH_MODE: 'manual-dev',
   MANUAL_PHONE_LOGIN_CODE: '123456'
 }

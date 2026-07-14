@@ -10,13 +10,14 @@ import type { EnvConfig } from './env'
  * - USE_MOCK=true：未完成真实接入的通用模块继续走前端 stub。
  * - USE_REMINDER_MOCK=false：催票工作台默认走 pangu 真实业务接口，便于手工验收选举闭环；
  *   短信仍由后端 sms-provider-mode=mock 控制，不在小程序侧 mock 催票业务数据。
- * - FACE_AUTH_PROVIDER=wechat：L3 刷脸默认走微信原生核身能力，不再走前端 mock。
+ * - FACE_AUTH_PROVIDER=camera-mock：调用真机前置摄像头并提交后端测试回执，
+ *   仅用于验收采集链路，不能升级 L3 或解锁重大事项表决。
  */
 const dev: EnvConfig = {
   API_BASE_URL: 'http://192.168.50.107:8080/pangu/api/v1',
   USE_MOCK: true,
   USE_REMINDER_MOCK: false,
-  FACE_AUTH_PROVIDER: 'wechat',
+  FACE_AUTH_PROVIDER: 'camera-mock',
   PHONE_AUTH_MODE: 'manual-dev',
   MANUAL_PHONE_LOGIN_CODE: '123456'
 }

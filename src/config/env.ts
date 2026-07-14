@@ -16,7 +16,8 @@ export interface EnvConfig {
   API_BASE_URL: string
   USE_MOCK: boolean
   USE_REMINDER_MOCK?: boolean
-  FACE_AUTH_PROVIDER: 'mock' | 'wechat' | 'tencent' | 'aliyun'
+  /** camera-mock 仅验证开发期摄像头采集与测试回执，绝不授予 L3。 */
+  FACE_AUTH_PROVIDER: 'camera-mock' | 'wechat' | 'tencent' | 'aliyun'
   /** 手机号登录通道：未认证体验版只允许显式使用开发期手工模拟。 */
   PHONE_AUTH_MODE: 'wechat' | 'manual-dev'
   /** 仅 manual-dev 使用，由后端开发环境 MockSmsVerificationStrategy 校验。 */
