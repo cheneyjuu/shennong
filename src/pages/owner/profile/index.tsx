@@ -6,7 +6,7 @@ import env from '@/config/env'
 import useStore from '@/lib/store'
 import { ApiError } from '@/lib/api'
 import { listMyRepairs } from '@/lib/repair'
-import { listMyProperties } from '@/lib/owner-properties'
+import { listMyPropertyPortfolio } from '@/lib/owner-properties'
 import {
   loginByWechatPhone,
   loginByPhone,
@@ -555,7 +555,8 @@ function AuthenticatedOwnerProfile({ user }: { user: UserInfo }) {
 
   useDidShow(async () => {
     try {
-      const [repairs, properties] = await Promise.all([listMyRepairs(), listMyProperties()])
+      // 个人资料显示自然人名下总房产，不随当前小区上下文缩减统计。
+      const [repairs, properties] = await Promise.all([listMyRepairs(), listMyPropertyPortfolio()])
       setRepairCount(repairs.length)
       setPropertyCount(properties.length)
       setCommunityName(properties[0]?.communityName ?? null)

@@ -4,7 +4,7 @@ import Taro, { useDidShow } from '@tarojs/taro'
 import { useState } from 'react'
 import useStore from '@/lib/store'
 import {
-  listMyProperties,
+  listMyPropertyPortfolio,
   ownerPropertyCommunity,
   ownerPropertyTitle,
   type OwnerProperty
@@ -24,7 +24,8 @@ export default function MyProperties() {
   useDidShow(async () => {
     setLoading(true)
     try {
-      setItems(await listMyProperties())
+      // "我的房产"是自然人资产总览，不能被当前小区 JWT 上下文截断。
+      setItems(await listMyPropertyPortfolio())
     } catch (e) {
       Taro.showToast({ title: e instanceof Error ? e.message : '加载失败', icon: 'none' })
     } finally {

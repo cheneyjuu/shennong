@@ -4,7 +4,7 @@ import Taro, { useDidShow, useRouter } from '@tarojs/taro'
 import { useState } from 'react'
 import useStore from '@/lib/store'
 import {
-  listMyProperties,
+  listMyPropertyPortfolio,
   ownerPropertyCommunity,
   ownerPropertyTitle,
   type OwnerProperty
@@ -34,7 +34,8 @@ export default function PropertyList() {
   useDidShow(async () => {
     setLoading(true)
     try {
-      setItems(await listMyProperties())
+      // 房产身份列表允许按路由筛选小区，但基础数据必须覆盖本人全部已绑定小区。
+      setItems(await listMyPropertyPortfolio())
     } catch (e) {
       Taro.showToast({ title: e instanceof Error ? e.message : '加载失败', icon: 'none' })
     } finally {
