@@ -45,6 +45,30 @@ function profileToast(error: unknown, fallback: string) {
 }
 
 /**
+ * 微信手机号组件授权失败时只根据平台错误语义提示下一步，不记录授权码或手机号。
+ *
+ * 关联业务：手机号授权是建立 C 端基础账户的唯一可信入口；名册匹配与房产申报必须在服务端拿到
+ * 微信一次性授权码后才能进行，前端不能以手填手机号替代授权。
+ */
+function wechatPhoneAuthorizationFailureMessage(errMsg?: string): string {
+  const reason = errMsg?.trim().toLowerCase() ?? ''
+  if (reason.includes('privacy')) {
+    return '请先同意微信隐私保护指引，再授权手机号'
+  }
+  if (reason.includes('auth deny') || reason.includes('user deny') || reason.includes('cancel')) {
+    return '您已取消微信手机号授权，可重新发起授权'
+  }
+  return '未获取到微信手机号授权，请重试'
+}
+
+type WechatPhoneAuthorizationEvent = {
+  detail?: {
+    code?: string
+    errMsg?: string
+  }
+}
+
+/**
  * 关联业务：业主授权手机号或头像时，暂时隐藏自定义 TabBar，保证底部确认按钮完整可点击。
  */
 function useOwnerModalTabBarVisibility(modalVisible: boolean) {
@@ -196,13 +220,9 @@ function GuestOwnerProfile() {
     void Taro.reLaunch({ url: destination })
   }
 
-  async function authorizePhone(phoneCode?: string) {
+  async function authorizePhone(phoneCode: string) {
     if (!agreed) {
       Taro.showToast({ title: '请先阅读并确认授权说明', icon: 'none' })
-      return
-    }
-    if (!phoneCode) {
-      Taro.showToast({ title: '未授权微信手机号，暂不能匹配个人服务', icon: 'none' })
       return
     }
     setPhoneLoading(true)
@@ -220,6 +240,20 @@ function GuestOwnerProfile() {
     } finally {
       setPhoneLoading(false)
     }
+  }
+
+  /**
+   * `getPhoneNumber` 成功后才会携带一次性 code；没有 code 时不能请求后端，避免把“未授权”
+   * 误判为“名册没有该手机号”或创建不可信账户。
+   */
+  function handleWechatPhoneAuthorization(event: WechatPhoneAuthorizationEvent) {
+    const phoneCode = event.detail?.code?.trim()
+    if (!phoneCode) {
+      const errMsg = event.detail?.errMsg?.trim()
+      Taro.showToast({ title: wechatPhoneAuthorizationFailureMessage(errMsg), icon: 'none' })
+      return
+    }
+    void authorizePhone(phoneCode)
   }
 
   return (
@@ -298,7 +332,7 @@ function GuestOwnerProfile() {
             <View style={{ width: '72rpx', height: '8rpx', margin: '0 auto', borderRadius: '999rpx', backgroundColor: '#DDE3EC' }} />
             <Text style={{ display: 'block', marginTop: '28rpx', color: '#1A2230', fontSize: '34rpx', fontWeight: 700 }}>授权登录</Text>
             <Text style={{ display: 'block', marginTop: '10rpx', color: '#5A6677', fontSize: '25rpx', lineHeight: 1.6 }}>
-              微信将向您确认手机号授权。授权后，系统会建立基础社区服务账户，并使用该号码匹配已登记的服务。
+              微信将先确认《隐私保护指引》和手机号授权。授权后，系统会建立基础社区服务账户，并使用该号码匹配已登记的服务。
             </Text>
             <View
               onClick={() => setAgreed((current) => !current)}
@@ -319,9 +353,9 @@ function GuestOwnerProfile() {
               <Text style={{ color: '#1B4F9C', fontSize: '24rpx', fontWeight: 600 }}>查看授权说明</Text>
             </View>
             <Button
-              openType="getPhoneNumber"
+              openType="getPhoneNumber|agreePrivacyAuthorization"
               disabled={!agreed || phoneLoading}
-              onGetPhoneNumber={(event) => void authorizePhone(event.detail?.code)}
+              onGetPhoneNumber={handleWechatPhoneAuthorization}
               style={{
                 height: '92rpx',
                 marginTop: '28rpx',
@@ -333,7 +367,7 @@ function GuestOwnerProfile() {
                 lineHeight: '92rpx'
               }}
             >
-              {phoneLoading ? '正在授权' : '授权微信手机号登录'}
+              {phoneLoading ? '正在授权' : '同意并授权微信手机号'}
             </Button>
           </View>
         </View>
