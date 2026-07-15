@@ -1,4 +1,4 @@
-// 关联业务：展示单张报修工单进度及楼栋维修征询；工程项目验收在独立项目任务中办理。
+// 关联业务：展示单张报修工单进度、楼栋维修征询及关联工程的已锁定方案；项目验收在独立任务中办理。
 import { View, Text, ScrollView, Button, Image } from '@tarojs/components'
 import Taro, { useDidShow, useRouter } from '@tarojs/taro'
 import { useEffect, useState } from 'react'
@@ -15,10 +15,15 @@ import {
   type RepairWorkOrder
 } from '@/lib/repair'
 import { formatRepairDate, REPAIR_STATUS_COLOR } from '@/lib/repair-view'
+import {
+  getMyRepairProjectDisclosure,
+  type OwnerRepairProjectDisclosure
+} from '@/lib/repair-project-disclosure'
 import { MiniappRichText } from '@/components/common/MiniappRichText'
 import MiniIcon, { type MiniIconName } from '@/components/common/MiniIcon'
 import OwnerNavHeader from '@/components/common/OwnerNavHeader'
 import OwnerRepairProgress from '@/components/common/OwnerRepairProgress'
+import OwnerRepairProjectDisclosurePanel from '@/components/repair/OwnerRepairProjectDisclosure'
 
 type RepairDecisionChoice = 'AGREE' | 'DISAGREE' | 'ABSTAIN'
 
@@ -48,6 +53,7 @@ export default function OwnerRepairDetail() {
   const workOrderId = Number(router.params.id)
   const [order, setOrder] = useState<RepairWorkOrder | null>(null)
   const [decisions, setDecisions] = useState<RepairOwnerLocalDecision[]>([])
+  const [projectDisclosure, setProjectDisclosure] = useState<OwnerRepairProjectDisclosure | null>(null)
   const [loading, setLoading] = useState(true)
   const [actingDecisionId, setActingDecisionId] = useState<number | null>(null)
   const [selectedDecisionOpid, setSelectedDecisionOpid] = useState<number | null>(null)
@@ -63,8 +69,13 @@ export default function OwnerRepairDetail() {
     }
     setLoading(true)
     try {
-      const [repair, allDecisions] = await Promise.all([getMyRepair(workOrderId), listMyRepairLocalDecisions()])
+      const [repair, allDecisions, publishedProject] = await Promise.all([
+        getMyRepair(workOrderId),
+        listMyRepairLocalDecisions(),
+        getMyRepairProjectDisclosure(workOrderId)
+      ])
       setOrder(repair)
+      setProjectDisclosure(publishedProject)
       const currentDecisions = allDecisions.filter((decision) => decision.workOrderId === workOrderId)
       setDecisions(currentDecisions)
       setSelectedDecisionOpid((current) => (
@@ -189,11 +200,15 @@ export default function OwnerRepairDetail() {
             <OwnerRepairProgress status={order.status} />
           </View>
 
-          {order.status === 'PROJECT_LINKED' && (
+          {projectDisclosure && (
+            <OwnerRepairProjectDisclosurePanel disclosure={projectDisclosure} />
+          )}
+
+          {order.status === 'PROJECT_LINKED' && !projectDisclosure && (
             <View className="bg-white" style={{ padding: '26rpx 28rpx', borderRadius: '24rpx', marginTop: '22rpx', borderLeft: '6rpx solid #2E9E5B' }}>
-              <Text style={{ display: 'block', fontSize: '28rpx', fontWeight: 600, color: '#1E593B' }}>已纳入维修工程项目</Text>
+              <Text style={{ display: 'block', fontSize: '28rpx', fontWeight: 600, color: '#1E593B' }}>维修工程方案编制中</Text>
               <Text style={{ display: 'block', marginTop: '10rpx', fontSize: '24rpx', lineHeight: 1.65, color: '#5A6677' }}>
-                报修工单保留登记、位置核验和现场勘验记录，后续方案、表决、施工与验收按对应维修工程项目推进。
+                本报修已纳入维修工程项目。物业完成方案并锁定有效版本后，可在此查看工程范围、资金分摊、施工要求、验收规则和附件。
               </Text>
             </View>
           )}
