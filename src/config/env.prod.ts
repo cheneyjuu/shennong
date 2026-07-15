@@ -7,6 +7,8 @@ import type { EnvConfig } from './env'
  * 并通过 HTTPS 访问 Pangu 的统一 API 前缀。
  */
 const prod: EnvConfig = {
+  BUILD_TARGET: 'prod',
+  BUILD_SENTINEL: '__PANGU_BUILD_PROD__',
   API_BASE_URL: 'https://pangu.iamedu.cn/pangu/api/v1',
   USE_MOCK: false,
   FACE_AUTH_PROVIDER: 'wechat',

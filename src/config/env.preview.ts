@@ -6,6 +6,8 @@
 import type { EnvConfig } from './env'
 
 const preview: EnvConfig = {
+  BUILD_TARGET: 'preview',
+  BUILD_SENTINEL: '__PANGU_BUILD_PREVIEW__',
   API_BASE_URL: 'https://pangu.iamedu.cn/pangu/api/v1',
   USE_MOCK: false,
   USE_REMINDER_MOCK: false,

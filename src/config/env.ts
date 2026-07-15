@@ -1,18 +1,13 @@
 /**
- * 环境配置入口。Taro 编译时按 process.env.TARO_APP_ENV 选 dev / preview / prod。
+ * 环境配置入口。Taro 配置层按 TARO_APP_ENV 选择并注入唯一的 dev / preview / prod 配置。
  *
- * 优先级：
- *   1. process.env.TARO_APP_ENV === 'preview' → 体验版环境
- *   2. process.env.TARO_APP_ENV === 'prod' → 生产环境
- *   3. 其他全部走开发环境（安全默认——避免误打 prod 域名）
+ * 未选中的环境不会进入客户端 bundle，上传前可据构建哨兵校验真实目标环境。
  *
  * USE_MOCK 控制 lib/* 的通用 mock 数据；单模块可用更细粒度开关覆盖。
  */
-import devEnv from './env.dev'
-import previewEnv from './env.preview'
-import prodEnv from './env.prod'
-
 export interface EnvConfig {
+  BUILD_TARGET: 'dev' | 'preview' | 'prod'
+  BUILD_SENTINEL: string
   API_BASE_URL: string
   USE_MOCK: boolean
   USE_REMINDER_MOCK?: boolean
@@ -24,13 +19,12 @@ export interface EnvConfig {
   MANUAL_PHONE_LOGIN_CODE?: string
 }
 
-const explicitEnv = process.env.TARO_APP_ENV
-const isExplicitPreview = explicitEnv === 'preview'
-const isExplicitProd = explicitEnv === 'prod'
-const env: EnvConfig = isExplicitPreview ? previewEnv : isExplicitProd ? prodEnv : devEnv
+declare const __PANGU_BUILD_ENV__: EnvConfig
 
-// 编译产物保留环境标识，便于真机确认体验版没有误连局域网地址。
+const env: EnvConfig = __PANGU_BUILD_ENV__
+
+// 编译产物保留唯一环境哨兵，上传校验据此确认真机不会误连局域网地址。
 // eslint-disable-next-line no-console
-console.log('[env] using', isExplicitPreview ? 'PREVIEW' : isExplicitProd ? 'PROD' : 'DEV', 'config:', env.API_BASE_URL)
+console.log('[env] using', env.BUILD_TARGET.toUpperCase(), env.BUILD_SENTINEL, 'config:', env.API_BASE_URL)
 
 export default env

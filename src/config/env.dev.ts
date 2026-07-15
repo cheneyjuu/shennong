@@ -14,6 +14,8 @@ import type { EnvConfig } from './env'
  *   仅用于验收采集链路，不能升级 L3 或解锁重大事项表决。
  */
 const dev: EnvConfig = {
+  BUILD_TARGET: 'dev',
+  BUILD_SENTINEL: '__PANGU_BUILD_DEV__',
   API_BASE_URL: 'http://192.168.50.107:8080/pangu/api/v1',
   USE_MOCK: true,
   USE_REMINDER_MOCK: false,

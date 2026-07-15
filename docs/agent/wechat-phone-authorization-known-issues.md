@@ -24,11 +24,29 @@
 4. 手工登录没有微信身份记录，体验版不得继续展示微信头像、昵称授权入口。
 5. 体验版上传前必须执行 `npm run build:weapp:preview`；正式发布仍执行 `npm run build:weapp` 并验证官方授权链路。
 
+## 体验版误连开发机复盘
+
+已发生症状：真机体验版正常显示“开发测试手机号”，提交后却提示“网络异常，请检查后端服务是否启动”，生产后端同时保持可用且没有收到该登录请求。
+
+根因与泛化：
+
+1. 出问题的 bundle 实际选择了 `dev` 配置，请求被发往开发机局域网地址，真机在该网络之外无法连接。
+2. 旧发布校验只搜索远程 API 字符串，但三个环境配置都被打入同一个 bundle，因此“字符串存在”不能证明运行时选中了体验环境，形成假通过。
+3. 微信 CLI 的 `upload` 只上传指定制品；体验测试必须确认实际打开的是本次制品，而不是历史体验版本。
+
+固定防线：
+
+1. Taro 配置层只向客户端注入当前目标环境，未选中的 API 地址不得进入 bundle。
+2. 每个制品必须且只能包含一个构建哨兵：`__PANGU_BUILD_DEV__`、`__PANGU_BUILD_PREVIEW__` 或 `__PANGU_BUILD_PROD__`。
+3. `scripts/verify-build-environment.mjs` 必须在上传前通过；体验版和正式版中一旦出现开发机局域网地址立即阻断发布。
+4. 体验版只使用 `npm run build:weapp:preview` 产物；上传后以新预览码或已切换的体验版本完成真机登录验收。
+
 ## 固定验证
 
 - `npm run type-check`
 - `npm run build:weapp`
 - `npm run build:weapp:preview`
+- `node scripts/verify-build-environment.mjs preview`
 - 检查生产包中同时存在 `getPhoneNumber|agreePrivacyAuthorization`、`onGetPhoneNumber`、`onAgreePrivacyAuthorization`。
 - 真机分别验证：首次隐私同意、已同意隐私、用户取消、额度不足、未声明手机号用途。
 
