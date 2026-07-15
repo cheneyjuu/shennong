@@ -12,6 +12,7 @@ export type RepairStatus =
   | 'ASSIGNED'
   | 'SURVEYING'
   | 'SURVEY_COMPLETED'
+  | 'PROJECT_LINKED'
   | 'QUOTE_COLLECTING'
   | 'QUOTE_SUBMITTED'
   | 'SUPPLIER_RECOMMENDED'
@@ -231,6 +232,7 @@ export const REPAIR_STATUS_LABEL: Record<RepairStatus, string> = {
   ASSIGNED: '已派单',
   SURVEYING: '勘验中',
   SURVEY_COMPLETED: '勘验已完成',
+  PROJECT_LINKED: '已转维修工程项目',
   QUOTE_COLLECTING: '询价中',
   QUOTE_SUBMITTED: '已报价',
   SUPPLIER_RECOMMENDED: '已定供应商',

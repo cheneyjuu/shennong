@@ -1,3 +1,4 @@
+// 关联业务：将报修事项和维修工程项目交接状态转换为业主端简化进度与视觉状态。
 import type { RepairStatus } from './repair'
 
 export const REPAIR_STEPS = ['已提交', '处理中', '已完成', '已评价'] as const
@@ -10,6 +11,7 @@ export const REPAIR_STATUS_COLOR: Record<RepairStatus, string> = {
   ASSIGNED: '#1B4F9C',
   SURVEYING: '#E08A1E',
   SURVEY_COMPLETED: '#1B4F9C',
+  PROJECT_LINKED: '#2E9E5B',
   QUOTE_COLLECTING: '#E08A1E',
   QUOTE_SUBMITTED: '#1B4F9C',
   SUPPLIER_RECOMMENDED: '#1B4F9C',
@@ -54,6 +56,7 @@ const PROCESSING_STATUSES: RepairStatus[] = [
   'ASSIGNED',
   'SURVEYING',
   'SURVEY_COMPLETED',
+  'PROJECT_LINKED',
   'PLAN_SUBMITTED',
   'QUOTE_COLLECTING',
   'QUOTE_SUBMITTED',

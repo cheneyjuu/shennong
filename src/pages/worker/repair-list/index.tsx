@@ -34,6 +34,7 @@ const STATUS_TONE: Record<RepairStatus, Tone> = {
   ASSIGNED: 'primary',
   SURVEYING: 'info',
   SURVEY_COMPLETED: 'tech',
+  PROJECT_LINKED: 'success',
   QUOTE_COLLECTING: 'warning',
   QUOTE_SUBMITTED: 'tech',
   SUPPLIER_RECOMMENDED: 'primary',
@@ -94,6 +95,19 @@ const RISK_LEVELS = [
 function fmtDate(value?: string | null): string {
   if (!value) return '-'
   return value.replace('T', ' ').slice(5, 16)
+}
+
+const PUBLIC_CASE_ACTIVE_STATUSES: RepairStatus[] = [
+  'SUBMITTED',
+  'PENDING_VERIFY',
+  'NEED_MANUAL_LOCATION',
+  'VERIFIED',
+  'ASSIGNED',
+  'SURVEYING'
+]
+
+function isPublicProjectCutover(order: RepairWorkOrder): boolean {
+  return order.spaceScope === 'PUBLIC' && !PUBLIC_CASE_ACTIVE_STATUSES.includes(order.status)
 }
 
 export default function WorkerRepairList() {
@@ -201,7 +215,7 @@ export default function WorkerRepairList() {
   }
 
   async function loadDecisionRooms(order: RepairWorkOrder) {
-    if (order.status !== 'LOCAL_DECISION_PENDING' || !canLocalDecision) {
+    if (isPublicProjectCutover(order) || order.status !== 'LOCAL_DECISION_PENDING' || !canLocalDecision) {
       setDecisionRooms([])
       setDecisionChoices({})
       return
@@ -610,19 +624,37 @@ export default function WorkerRepairList() {
                   </View>
                 )}
 
-                {selected.status === 'SURVEY_COMPLETED' && (
+                {isPublicProjectCutover(selected) && (
+                  <View style={{ padding: '22rpx', borderRadius: '12rpx', backgroundColor: '#F2F7F4', borderLeft: '6rpx solid #2C8A5A' }}>
+                    <View className="flex items-center" style={{ gap: '12rpx' }}>
+                      <MiniIcon name="check" size={30} color="#237249" />
+                      <Text style={{ fontSize: '27rpx', fontWeight: 700, color: '#1E593B' }}>
+                        {selected.status === 'PROJECT_LINKED' ? '已转维修工程项目' : '已完成现场勘验'}
+                      </Text>
+                    </View>
+                    <Text style={{ display: 'block', marginTop: '10rpx', fontSize: '23rpx', lineHeight: 1.55, color: '#4D6759' }}>
+                      {selected.status === 'SURVEY_COMPLETED'
+                        ? '后续方案、治理、合同、施工和验收由管理端在维修工程项目台账办理。'
+                        : selected.status === 'PROJECT_LINKED'
+                          ? '工单保留登记、定位和勘验记录，后续进度以维修工程项目为准。'
+                          : '这是切换前形成的历史项目级工单，旧流程仅供查阅，后续业务统一在维修工程项目台账办理。'}
+                    </Text>
+                  </View>
+                )}
+
+                {selected.spaceScope === 'PRIVATE' && selected.status === 'SURVEY_COMPLETED' && (
                   <View style={{ padding: '22rpx', borderRadius: '12rpx', backgroundColor: '#F2F7F4', borderLeft: '6rpx solid #2C8A5A' }}>
                     <View className="flex items-center" style={{ gap: '12rpx' }}>
                       <MiniIcon name="check" size={30} color="#237249" />
                       <Text style={{ fontSize: '27rpx', fontWeight: 700, color: '#1E593B' }}>勘验记录已提交</Text>
                     </View>
                     <Text style={{ display: 'block', marginTop: '10rpx', fontSize: '23rpx', lineHeight: 1.55, color: '#4D6759' }}>
-                      维修范围、资金来源和预算由物业经理在管理后台确认，现场人员无需重复填报。
+                      维修范围和费用由物业经理在管理后台确认，现场人员无需重复填报。
                     </Text>
                   </View>
                 )}
 
-                {canLocalDecision && selected.status === 'SUPPLIER_RECOMMENDED' && (
+                {!isPublicProjectCutover(selected) && canLocalDecision && selected.status === 'SUPPLIER_RECOMMENDED' && (
                   <View style={{ padding: '24rpx', borderRadius: '22rpx', backgroundColor: '#F8FAFD' }}>
                     <Text style={{ display: 'block', fontSize: '28rpx', fontWeight: 700, color: '#1A2230' }}>
                       发起楼栋微信接龙
@@ -647,7 +679,7 @@ export default function WorkerRepairList() {
                   </View>
                 )}
 
-                {canLocalDecision && selected.status === 'LOCAL_DECISION_PENDING' && (
+                {!isPublicProjectCutover(selected) && canLocalDecision && selected.status === 'LOCAL_DECISION_PENDING' && (
                   <View style={{ padding: '24rpx', borderRadius: '22rpx', backgroundColor: '#F8FAFD' }}>
                     <Text style={{ display: 'block', fontSize: '28rpx', fontWeight: 700, color: '#1A2230' }}>
                       核验接龙结果
@@ -695,7 +727,7 @@ export default function WorkerRepairList() {
                   </View>
                 )}
 
-                {['APPROVED', 'CONTRACT_EFFECTIVE'].includes(selected.status) && (
+                {!isPublicProjectCutover(selected) && ['APPROVED', 'CONTRACT_EFFECTIVE'].includes(selected.status) && (
                   <Button
                     loading={acting}
                     onClick={() => doAction('start-work', { remark: '小程序确认开工' }, '已开工')}
@@ -705,7 +737,7 @@ export default function WorkerRepairList() {
                   </Button>
                 )}
 
-                {['IN_PROGRESS', 'RECTIFICATION_REQUIRED'].includes(selected.status) && (
+                {!isPublicProjectCutover(selected) && ['IN_PROGRESS', 'RECTIFICATION_REQUIRED'].includes(selected.status) && (
                   <Button
                     loading={acting}
                     onClick={() => doAction('submit-acceptance', { remark: '小程序提交验收' }, '已提交验收')}
@@ -715,7 +747,7 @@ export default function WorkerRepairList() {
                   </Button>
                 )}
 
-                {canLocalDecision && ['PENDING_ACCEPTANCE', 'ACCEPTANCE_EXCEPTION'].includes(selected.status) && (
+                {!isPublicProjectCutover(selected) && canLocalDecision && ['PENDING_ACCEPTANCE', 'ACCEPTANCE_EXCEPTION'].includes(selected.status) && (
                   <View style={{ padding: '24rpx', borderRadius: '22rpx', backgroundColor: '#F8FAFD' }}>
                     <Text style={{ display: 'block', fontSize: '28rpx', fontWeight: 700, color: '#1A2230' }}>
                       楼组长验收

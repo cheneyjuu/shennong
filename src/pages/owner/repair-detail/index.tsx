@@ -189,6 +189,15 @@ export default function OwnerRepairDetail() {
             <OwnerRepairProgress status={order.status} />
           </View>
 
+          {order.status === 'PROJECT_LINKED' && (
+            <View className="bg-white" style={{ padding: '26rpx 28rpx', borderRadius: '24rpx', marginTop: '22rpx', borderLeft: '6rpx solid #2E9E5B' }}>
+              <Text style={{ display: 'block', fontSize: '28rpx', fontWeight: 600, color: '#1E593B' }}>已纳入维修工程项目</Text>
+              <Text style={{ display: 'block', marginTop: '10rpx', fontSize: '24rpx', lineHeight: 1.65, color: '#5A6677' }}>
+                报修工单保留登记、位置核验和现场勘验记录，后续方案、表决、施工与验收按对应维修工程项目推进。
+              </Text>
+            </View>
+          )}
+
           {decisions.length > 0 && (
             <View style={{ marginTop: '22rpx' }}>
               <Text style={{ display: 'block', margin: '0 8rpx 14rpx', fontSize: '29rpx', fontWeight: 600, color: '#1A2230' }}>
