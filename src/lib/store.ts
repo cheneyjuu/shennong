@@ -8,7 +8,7 @@
  */
 import { create } from 'zustand'
 import { loadSession, saveSession, clearSession, type Session, type UserInfo } from './auth'
-import { setUnauthorizedHandler } from './api'
+import { setSessionRefreshedHandler, setUnauthorizedHandler } from './api'
 import Taro from '@tarojs/taro'
 
 interface VoteDraft {
@@ -90,6 +90,11 @@ const useStore = create<StoreState>((set, get) => {
 setUnauthorizedHandler(() => {
   useStore.getState().clearSessionState()
   Taro.reLaunch({ url: '/pages/owner/home/index' })
+})
+
+// 刷新会话后立即替换全局用户资料，租户切换、角色撤销等后台变化以服务端回包为准。
+setSessionRefreshedHandler((session) => {
+  useStore.getState().setSession(session)
 })
 
 export default useStore

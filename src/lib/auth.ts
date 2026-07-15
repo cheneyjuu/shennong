@@ -38,6 +38,12 @@ export interface UserInfo {
 export interface Session {
   token: string
   expiresIn: number
+  /** 刷新凭证仅用于轮换短期 JWT，服务端只保存不可逆摘要。 */
+  refreshToken?: string
+  /** 访问 JWT 的本地到期时间，用于请求前主动续期。 */
+  accessTokenExpiresAt?: number
+  /** 刷新凭证到期后必须重新完成登录授权。 */
+  refreshTokenExpiresAt?: number
   user: UserInfo
 }
 
@@ -71,6 +77,17 @@ export function getToken(): string | null {
   return loadSession()?.token ?? null
 }
 
+/** 读取本机安全存储中的刷新凭证，绝不放入 Authorization 或 URL。 */
+export function getRefreshToken(): string | null {
+  return loadSession()?.refreshToken ?? null
+}
+
+/** 提前预留网络往返时间，避免已到期 JWT 触发业务请求失败。 */
+export function isAccessTokenExpiringSoon(bufferMs = 30_000): boolean {
+  const expiresAt = loadSession()?.accessTokenExpiresAt
+  return typeof expiresAt === 'number' && expiresAt <= Date.now() + bufferMs
+}
+
 export function loadSession(): Session | null {
   try {
     const raw = Taro.getStorageSync(SESSION_KEY)
@@ -88,18 +105,18 @@ export function clearSession() {
   Taro.removeStorageSync(SESSION_KEY)
 }
 
-interface LoginResponse {
+export interface SessionTokenResponse {
   access_token: string
   expires_in: number
+  refresh_token?: string
+  refresh_expires_in?: number
   user_info: UserInfo
 }
 
-interface SwitchTenantResponse {
+interface SwitchTenantResponse extends Omit<SessionTokenResponse, 'access_token'> {
   new_access_token: string
-  expires_in?: number
   active_tenant_id: number
   active_opid_list: number[]
-  user_info?: UserInfo
 }
 
 export interface TenantSwitchResult {
@@ -108,21 +125,66 @@ export interface TenantSwitchResult {
   activeOpids: number[]
 }
 
+/** 将后端签发结果统一转换为小程序持久化会话。 */
+function buildSession(
+  token: string,
+  expiresIn: number,
+  user: UserInfo,
+  refreshToken?: string,
+  refreshExpiresIn?: number
+): Session {
+  const now = Date.now()
+  return {
+    token,
+    expiresIn,
+    refreshToken,
+    accessTokenExpiresAt: toExpiresAt(now, expiresIn),
+    refreshTokenExpiresAt: toExpiresAt(now, refreshExpiresIn),
+    user
+  }
+}
+
+function toExpiresAt(now: number, expiresIn?: number): number | undefined {
+  return typeof expiresIn === 'number' && Number.isFinite(expiresIn) && expiresIn > 0
+    ? now + expiresIn * 1_000
+    : undefined
+}
+
+/**
+ * 以刷新接口返回的权威身份和租户上下文替换旧会话。
+ * 刷新凭证未返回时视为刷新失败，不能继续使用即将过期的登录态。
+ */
+export function renewStoredSession(data: SessionTokenResponse): Session | null {
+  const current = loadSession()
+  if (!current || !data.access_token || !data.refresh_token) return null
+  const session = buildSession(
+    data.access_token,
+    data.expires_in,
+    data.user_info,
+    data.refresh_token,
+    data.refresh_expires_in
+  )
+  saveSession(session)
+  return session
+}
+
 /**
  * 手机号 + 短信码登录（兜底路径）。
  * `clientPortal=AUTO` 让后端按手机号自动判定身份（依赖后端 PR-A）。
  */
 export async function loginByPhone(phone: string, smsCode: string): Promise<Session> {
-  const data = await apiPost<LoginResponse>(
+  const data = await apiPost<SessionTokenResponse>(
     '/auth/login',
     { username: phone, smsCode, loginType: 1, clientPortal: 'AUTO' },
     { auth: false }
   )
-  const session: Session = {
-    token: data.access_token,
-    expiresIn: data.expires_in,
-    user: data.user_info
-  }
+  const session = buildSession(
+    data.access_token,
+    data.expires_in,
+    data.user_info,
+    data.refresh_token,
+    data.refresh_expires_in
+  )
   saveSession(session)
   return session
 }
@@ -132,16 +194,18 @@ export async function loginByPhone(phone: string, smsCode: string): Promise<Sess
  * 小程序只传递一次性授权码，AppSecret、session_key 与原始 openid 均不进入客户端。
  */
 export async function loginByWechatPhone(loginCode: string, phoneCode: string): Promise<Session> {
-  const data = await apiPost<LoginResponse>(
+  const data = await apiPost<SessionTokenResponse>(
     '/auth/wechat-phone-login',
     { loginCode, phoneCode },
     { auth: false }
   )
-  const session: Session = {
-    token: data.access_token,
-    expiresIn: data.expires_in,
-    user: data.user_info
-  }
+  const session = buildSession(
+    data.access_token,
+    data.expires_in,
+    data.user_info,
+    data.refresh_token,
+    data.refresh_expires_in
+  )
   saveSession(session)
   return session
 }
@@ -172,16 +236,13 @@ export async function switchOwnerTenant(targetTenantId: number): Promise<TenantS
   }
 
   const data = await apiPost<SwitchTenantResponse>('/auth/switch-tenant', { targetTenantId })
-  const session: Session = {
-    token: data.new_access_token,
-    expiresIn: data.expires_in ?? current.expiresIn,
-    user: data.user_info ?? {
-      ...current.user,
-      tenant_id: data.active_tenant_id,
-      tenant_name: null,
-      property_mode: null
-    }
-  }
+  const session = buildSession(
+    data.new_access_token,
+    data.expires_in,
+    data.user_info,
+    data.refresh_token,
+    data.refresh_expires_in
+  )
   saveSession(session)
 
   return {
