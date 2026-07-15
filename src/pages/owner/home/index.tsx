@@ -456,69 +456,69 @@ function AuthenticatedOwnerHome() {
 
       <View style={{ padding: '28rpx 32rpx 0' }}>
         <View
-          className="motion-stagger motion-stagger-1 bg-white"
-          style={{ border: '1rpx solid ' + HOME_COLOR.line, borderRadius: '16rpx', overflow: 'hidden' }}
+          className="motion-stagger motion-stagger-1 bg-white flex items-center"
+          style={{
+            minHeight: '92rpx',
+            padding: '14rpx 16rpx',
+            border: '1rpx solid ' + HOME_COLOR.line,
+            borderRadius: '16rpx',
+            gap: '12rpx'
+          }}
         >
           <View
             onClick={canSwitchCommunity ? selectCommunity : undefined}
             className={canSwitchCommunity ? 'motion-press flex items-center' : 'flex items-center'}
-            style={{ padding: '22rpx', gap: '16rpx' }}
+            style={{ flex: 1, minWidth: 0, padding: '6rpx 0', gap: '10rpx' }}
           >
             <View
               className="flex items-center justify-center"
-              style={{ flexShrink: 0, width: '52rpx', height: '52rpx', borderRadius: '12rpx', backgroundColor: HOME_COLOR.primarySoft }}
+              style={{ flexShrink: 0, width: '44rpx', height: '44rpx', borderRadius: '10rpx', backgroundColor: HOME_COLOR.primarySoft }}
             >
-              <MiniIcon name="building" size={29} color={HOME_COLOR.primary} />
+              <MiniIcon name="building" size={25} color={HOME_COLOR.primary} />
             </View>
-            <View className="flex-1" style={{ minWidth: 0 }}>
-              <Text style={{ display: 'block', color: HOME_COLOR.secondaryText, fontSize: '22rpx' }}>当前小区</Text>
-              <Text
-                style={{
-                  display: 'block',
-                  marginTop: '3rpx',
-                  color: HOME_COLOR.text,
-                  fontSize: '28rpx',
-                  fontWeight: 700,
-                  overflow: 'hidden',
-                  textOverflow: 'ellipsis',
-                  whiteSpace: 'nowrap'
-                }}
-              >
-                {communityName}
-              </Text>
-            </View>
-            {canSwitchCommunity && <MiniIcon name="chevron-down" size={25} color={HOME_COLOR.primary} stroke={2.6} />}
+            <Text
+              style={{
+                flex: 1,
+                minWidth: 0,
+                color: HOME_COLOR.text,
+                fontSize: '25rpx',
+                fontWeight: 700,
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+                whiteSpace: 'nowrap'
+              }}
+            >
+              {communityName}
+            </Text>
+            {canSwitchCommunity && <MiniIcon name="chevron-down" size={22} color={HOME_COLOR.primary} stroke={2.6} />}
           </View>
-          <View style={{ height: '1rpx', marginLeft: '90rpx', backgroundColor: HOME_COLOR.line }} />
+          <View style={{ flexShrink: 0, width: '1rpx', height: '32rpx', backgroundColor: HOME_COLOR.line }} />
           <View
             onClick={currentTenantId == null ? undefined : openCurrentProperty}
             className={currentTenantId == null ? 'flex items-center' : 'motion-press flex items-center'}
-            style={{ padding: '22rpx', gap: '16rpx' }}
+            style={{ flex: 1, minWidth: 0, padding: '6rpx 0', gap: '10rpx' }}
           >
             <View
               className="flex items-center justify-center"
-              style={{ flexShrink: 0, width: '52rpx', height: '52rpx', borderRadius: '12rpx', backgroundColor: '#EEF4F4' }}
+              style={{ flexShrink: 0, width: '44rpx', height: '44rpx', borderRadius: '10rpx', backgroundColor: '#EEF4F4' }}
             >
-              <MiniIcon name="home" size={29} color="#2D6174" />
+              <MiniIcon name="home" size={25} color="#2D6174" />
             </View>
-            <View className="flex-1" style={{ minWidth: 0 }}>
-              <Text style={{ display: 'block', color: HOME_COLOR.secondaryText, fontSize: '22rpx' }}>当前房产</Text>
-              <Text
-                style={{
-                  display: 'block',
-                  marginTop: '3rpx',
-                  color: HOME_COLOR.text,
-                  fontSize: '26rpx',
-                  fontWeight: 600,
-                  overflow: 'hidden',
-                  textOverflow: 'ellipsis',
-                  whiteSpace: 'nowrap'
-                }}
-              >
-                {propertyName}
-              </Text>
-            </View>
-            {currentTenantId != null && <MiniIcon name="chevron-right" size={25} color="#6B7687" stroke={2.4} />}
+            <Text
+              style={{
+                flex: 1,
+                minWidth: 0,
+                color: HOME_COLOR.text,
+                fontSize: '24rpx',
+                fontWeight: 600,
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+                whiteSpace: 'nowrap'
+              }}
+            >
+              {propertyName}
+            </Text>
+            {currentTenantId != null && <MiniIcon name="chevron-right" size={22} color="#6B7687" stroke={2.4} />}
           </View>
         </View>
 
