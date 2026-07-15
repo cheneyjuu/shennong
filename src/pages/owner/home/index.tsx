@@ -446,7 +446,7 @@ function AuthenticatedOwnerHome() {
       className="min-h-screen motion-screen-enter"
       style={{ backgroundColor: HOME_COLOR.page, paddingBottom: '180rpx' }}
     >
-      <View style={{ backgroundColor: HOME_COLOR.page }}>
+      <View style={{ backgroundColor: '#EEF3FC' }}>
         <MockStatusBar />
         <View
           className="motion-nav-enter flex items-center"
@@ -457,28 +457,32 @@ function AuthenticatedOwnerHome() {
 
         <View
           className="motion-stagger motion-stagger-1"
-          style={{ position: 'relative', height: '202rpx', margin: '0 32rpx', overflow: 'hidden' }}
+          style={{ position: 'relative', height: '214rpx', padding: '0 32rpx', overflow: 'hidden' }}
         >
+          <Image
+            src={communityCourtyard}
+            mode="aspectFill"
+            style={{
+              position: 'absolute',
+              right: '-8rpx',
+              bottom: '-18rpx',
+              width: '282rpx',
+              height: '244rpx',
+              opacity: 0.9
+            }}
+          />
           <View
             style={{
               position: 'absolute',
-              right: '-36rpx',
-              bottom: '-20rpx',
-              width: '310rpx',
-              height: '222rpx',
-              borderRadius: '48rpx 0 0 0',
-              overflow: 'hidden',
-              backgroundColor: '#E5EDF8'
+              right: '-8rpx',
+              bottom: '-18rpx',
+              width: '282rpx',
+              height: '244rpx',
+              backgroundColor: 'rgba(238, 243, 252, 0.42)'
             }}
-          >
-            <Image
-              src={communityCourtyard}
-              mode="aspectFill"
-              style={{ display: 'block', width: '100%', height: '100%', opacity: 0.94 }}
-            />
-          </View>
+          />
 
-          <View style={{ position: 'relative', zIndex: 1, width: '56%', paddingTop: '20rpx' }}>
+          <View style={{ position: 'relative', zIndex: 1, width: '52%', paddingTop: '26rpx' }}>
             <Text style={{ display: 'block', color: HOME_COLOR.primary, fontSize: '23rpx', fontWeight: 700 }}>
               社区服务
             </Text>
@@ -489,7 +493,7 @@ function AuthenticatedOwnerHome() {
         </View>
       </View>
 
-      <View style={{ padding: '16rpx 32rpx 0' }}>
+      <View style={{ padding: '20rpx 32rpx 0' }}>
         <View
           className="motion-stagger motion-stagger-1 bg-white flex items-center"
           style={{
