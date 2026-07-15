@@ -1,4 +1,5 @@
-import { View, Text, ScrollView, Button, Input, Textarea, Image } from '@tarojs/components'
+// 关联业务：展示单张报修工单进度及楼栋维修征询；工程项目验收在独立项目任务中办理。
+import { View, Text, ScrollView, Button, Image } from '@tarojs/components'
 import Taro, { useDidShow, useRouter } from '@tarojs/taro'
 import { useEffect, useState } from 'react'
 import {
@@ -6,9 +7,7 @@ import {
   formatRepairPlace,
   getMyRepair,
   getMyRepairDecisionQuotePreview,
-  listMyAcceptanceRooms,
   listMyRepairLocalDecisions,
-  recordMyRepairAcceptance,
   REPAIR_STATUS_LABEL,
   submitMyRepairLocalDecisionVote,
   type RepairOwnerLocalDecision,
@@ -20,8 +19,6 @@ import { MiniappRichText } from '@/components/common/MiniappRichText'
 import MiniIcon, { type MiniIconName } from '@/components/common/MiniIcon'
 import OwnerNavHeader from '@/components/common/OwnerNavHeader'
 import OwnerRepairProgress from '@/components/common/OwnerRepairProgress'
-
-const ACCEPTANCE_STATUSES = ['PENDING_ACCEPTANCE', 'ACCEPTANCE_EXCEPTION', 'RECTIFICATION_REQUIRED']
 
 type RepairDecisionChoice = 'AGREE' | 'DISAGREE' | 'ABSTAIN'
 
@@ -51,15 +48,12 @@ export default function OwnerRepairDetail() {
   const workOrderId = Number(router.params.id)
   const [order, setOrder] = useState<RepairWorkOrder | null>(null)
   const [decisions, setDecisions] = useState<RepairOwnerLocalDecision[]>([])
-  const [acceptanceRooms, setAcceptanceRooms] = useState<number[]>([])
   const [loading, setLoading] = useState(true)
   const [actingDecisionId, setActingDecisionId] = useState<number | null>(null)
   const [selectedDecisionOpid, setSelectedDecisionOpid] = useState<number | null>(null)
   const [draftChoice, setDraftChoice] = useState<RepairDecisionChoice | null>(null)
   const [previewTicket, setPreviewTicket] = useState<RepairAttachmentPreviewTicket | null>(null)
   const [acting, setActing] = useState(false)
-  const [acceptanceName, setAcceptanceName] = useState('')
-  const [acceptanceOpinion, setAcceptanceOpinion] = useState('')
 
   async function reload() {
     if (!Number.isFinite(workOrderId) || workOrderId <= 0) {
@@ -78,11 +72,6 @@ export default function OwnerRepairDetail() {
           ? current
           : currentDecisions[0]?.opid ?? null
       ))
-      if (ACCEPTANCE_STATUSES.includes(repair.status)) {
-        setAcceptanceRooms(await listMyAcceptanceRooms(workOrderId))
-      } else {
-        setAcceptanceRooms([])
-      }
     } catch (error) {
       Taro.showToast({ title: error instanceof Error ? error.message : '工单加载失败', icon: 'none' })
     } finally {
@@ -133,34 +122,6 @@ export default function OwnerRepairDetail() {
       Taro.showToast({ title: error instanceof Error ? error.message : '表决提交失败', icon: 'none' })
     } finally {
       setActingDecisionId(null)
-    }
-  }
-
-  async function submitAcceptance(roomId: number, conclusion: 'PASSED' | 'RECTIFICATION_REQUIRED') {
-    if (!order) return
-    if (!acceptanceName.trim()) {
-      Taro.showToast({ title: '请填写验收人姓名', icon: 'none' })
-      return
-    }
-    if (conclusion === 'RECTIFICATION_REQUIRED' && !acceptanceOpinion.trim()) {
-      Taro.showToast({ title: '请填写整改事项', icon: 'none' })
-      return
-    }
-    setActing(true)
-    try {
-      await recordMyRepairAcceptance(order.workOrderId, {
-        roomId,
-        participantName: acceptanceName.trim(),
-        conclusion,
-        opinion: acceptanceOpinion.trim() || undefined,
-        remark: conclusion === 'PASSED' ? '受影响业主验收通过' : '受影响业主要求整改'
-      })
-      Taro.showToast({ title: conclusion === 'PASSED' ? '验收已确认' : '整改要求已提交', icon: 'success' })
-      await reload()
-    } catch (error) {
-      Taro.showToast({ title: error instanceof Error ? error.message : '验收提交失败', icon: 'none' })
-    } finally {
-      setActing(false)
     }
   }
 
@@ -300,23 +261,6 @@ export default function OwnerRepairDetail() {
                   </Text>
                 </View>
               </View>
-            </View>
-          )}
-
-          {acceptanceRooms.length > 0 && (
-            <View className="bg-white" style={{ padding: '28rpx', borderRadius: '24rpx', marginTop: '22rpx' }}>
-              <Text style={{ display: 'block', fontSize: '29rpx', fontWeight: 600, color: '#1A2230' }}>受影响业主验收</Text>
-              <Input value={acceptanceName} placeholder="验收人姓名" onInput={(event) => setAcceptanceName(event.detail.value)} style={{ marginTop: '18rpx', padding: '18rpx 0', borderBottom: '1rpx solid #ECEEF2' }} />
-              <Textarea value={acceptanceOpinion} placeholder="验收意见；要求整改时必填" onInput={(event) => setAcceptanceOpinion(event.detail.value)} style={{ width: '100%', minHeight: '120rpx', marginTop: '16rpx', padding: '16rpx', boxSizing: 'border-box', backgroundColor: '#F7F8FA', borderRadius: '14rpx' }} />
-              {acceptanceRooms.map((roomId) => (
-                <View key={roomId} style={{ marginTop: '20rpx' }}>
-                  <Text style={{ display: 'block', fontSize: '23rpx', color: '#5A6677', marginBottom: '12rpx' }}>房屋 {roomId}</Text>
-                  <View className="flex" style={{ gap: '14rpx' }}>
-                    <Button size="mini" loading={acting} disabled={acting} onClick={() => submitAcceptance(roomId, 'PASSED')} style={{ flex: 1, margin: 0, backgroundColor: '#1B4F9C', color: '#FFFFFF', borderRadius: '14rpx' }}>验收通过</Button>
-                    <Button size="mini" loading={acting} disabled={acting} onClick={() => submitAcceptance(roomId, 'RECTIFICATION_REQUIRED')} style={{ flex: 1, margin: 0, color: '#D14343', borderRadius: '14rpx' }}>要求整改</Button>
-                  </View>
-                </View>
-              ))}
             </View>
           )}
 

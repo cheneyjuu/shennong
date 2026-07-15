@@ -1,3 +1,4 @@
+// 关联业务：对接业主报修、楼栋维修征询及维修工程受影响业主验收接口。
 import { apiDelete, apiGet, apiPost, apiUpload } from './api'
 
 export type RepairSpaceScope = 'PRIVATE' | 'PUBLIC'
@@ -175,6 +176,53 @@ export interface PageResponse<T> {
   size: number
 }
 
+export type RepairProjectAcceptanceConclusion = 'PASSED' | 'RECTIFICATION_REQUIRED'
+
+export interface RepairProjectAcceptancePolicy {
+  policyId: number
+  projectId: number
+  planId: number
+  workflowType: 'BUILDING_REPAIR'
+  affectedOwnerCount: number
+  minimumAffectedOwnerParticipants: number
+  affectedOwnerPassRule: 'ALL' | 'AT_LEAST_RATIO'
+  affectedOwnerApprovalRatio: number
+}
+
+export interface RepairProjectAcceptanceRound {
+  acceptanceId: number
+  roundNo: number
+  status: 'COLLECTING' | 'RECTIFICATION_REQUIRED' | 'PASSED'
+  submittedAt: string
+  completedAt?: string | null
+}
+
+export interface RepairProjectAcceptanceParty {
+  partyId: number
+  roomId?: number | null
+  participantName: string
+  conclusion: RepairProjectAcceptanceConclusion
+  opinion?: string | null
+  submittedAt: string
+}
+
+export interface RepairProjectAcceptanceSummary {
+  participatingAffectedOwnerCount: number
+  passedAffectedOwnerCount: number
+  rectificationCount: number
+  buildingLeaderPassed: boolean
+}
+
+export interface RepairProjectAcceptanceTask {
+  projectId: number
+  projectName: string
+  policy: RepairProjectAcceptancePolicy
+  round: RepairProjectAcceptanceRound
+  affectedRoomIds: number[]
+  currentSubmission?: RepairProjectAcceptanceParty | null
+  summary: RepairProjectAcceptanceSummary
+}
+
 export const REPAIR_STATUS_LABEL: Record<RepairStatus, string> = {
   SUBMITTED: '已提交',
   PENDING_VERIFY: '待现场核验',
@@ -305,23 +353,25 @@ export function evaluateRepair(
   return apiPost<RepairWorkOrder>(`/me/repairs/${workOrderId}/evaluation`, input)
 }
 
-export function listMyAcceptanceRooms(workOrderId: number): Promise<number[]> {
-  return apiGet<number[]>(`/me/repairs/${workOrderId}/acceptance-rooms`)
+export function listMyRepairProjectAcceptanceTasks(): Promise<RepairProjectAcceptanceTask[]> {
+  return apiGet<RepairProjectAcceptanceTask[]>('/me/repair-projects/acceptance-tasks')
 }
 
-export function recordMyRepairAcceptance(
-  workOrderId: number,
+export function getMyRepairProjectAcceptanceTask(projectId: number): Promise<RepairProjectAcceptanceTask> {
+  return apiGet<RepairProjectAcceptanceTask>(`/me/repair-projects/${projectId}/acceptance`)
+}
+
+export function submitMyRepairProjectAcceptance(
+  projectId: number,
   input: {
     roomId: number
     participantName: string
-    conclusion: 'PASSED' | 'RECTIFICATION_REQUIRED' | 'AUTHORIZED'
+    conclusion: RepairProjectAcceptanceConclusion
     opinion?: string
-    signatureHash?: string
-    evidenceHash?: string
-    remark?: string
+    evidenceAttachmentId?: number
   }
-): Promise<RepairWorkOrder> {
-  return apiPost<RepairWorkOrder>(`/me/repairs/${workOrderId}/acceptance-records`, input)
+): Promise<RepairProjectAcceptanceParty> {
+  return apiPost<RepairProjectAcceptanceParty>(`/me/repair-projects/${projectId}/acceptance`, input)
 }
 
 export function pageRepairWorkOrders(params: {

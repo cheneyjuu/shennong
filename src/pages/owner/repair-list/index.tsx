@@ -6,29 +6,39 @@ import {
   formatRepairPlace,
   isRepairClosed,
   listMyRepairLocalDecisions,
+  listMyRepairProjectAcceptanceTasks,
   listMyRepairs,
   REPAIR_STATUS_LABEL,
   type RepairOwnerLocalDecision,
+  type RepairProjectAcceptanceTask,
   type RepairWorkOrder
 } from '@/lib/repair'
 import { formatRepairDate, REPAIR_STATUS_COLOR } from '@/lib/repair-view'
 import { MiniappRichText } from '@/components/common/MiniappRichText'
+import useStore from '@/lib/store'
 import MockStatusBar from '@/components/common/MockStatusBar'
 import MiniIcon from '@/components/common/MiniIcon'
 import OwnerRepairProgress from '@/components/common/OwnerRepairProgress'
 import { CardListSkeleton } from '@/components/common/CardListSkeleton'
 
 export default function OwnerRepairList() {
+  const isOwner = useStore((state) => state.user?.identity_type === 'C_USER')
   const [items, setItems] = useState<RepairWorkOrder[]>([])
   const [localDecisions, setLocalDecisions] = useState<RepairOwnerLocalDecision[]>([])
+  const [acceptanceTasks, setAcceptanceTasks] = useState<RepairProjectAcceptanceTask[]>([])
   const [loading, setLoading] = useState(true)
 
   async function reload() {
     setLoading(true)
     try {
-      const [repairs, decisions] = await Promise.all([listMyRepairs(), listMyRepairLocalDecisions()])
+      const [repairs, decisions, projectAcceptances] = await Promise.all([
+        listMyRepairs(),
+        listMyRepairLocalDecisions(),
+        isOwner ? listMyRepairProjectAcceptanceTasks() : Promise.resolve([])
+      ])
       setItems(repairs)
       setLocalDecisions(decisions)
+      setAcceptanceTasks(projectAcceptances)
     } catch (error) {
       Taro.showToast({ title: error instanceof Error ? error.message : '报修加载失败', icon: 'none' })
     } finally {
@@ -74,16 +84,55 @@ export default function OwnerRepairList() {
 
           {loading ? (
             <CardListSkeleton count={3} cardHeight="224rpx" />
-          ) : items.length === 0 ? (
-            <View className="bg-white" style={{ padding: '64rpx 32rpx', borderRadius: '24rpx', textAlign: 'center' }}>
-              <Text style={{ display: 'block', color: '#5A6677', fontSize: '28rpx' }}>暂无报修记录</Text>
-            </View>
           ) : (
-            <View className="flex flex-col" style={{ gap: '22rpx' }}>
-              {items.map((order) => {
-                const hasOnlineDecision = pendingWorkOrderIds.has(order.workOrderId)
-                const statusColor = REPAIR_STATUS_COLOR[order.status]
-                return (
+            <>
+              {acceptanceTasks.length > 0 && (
+                <View style={{ marginBottom: '30rpx' }}>
+                  <View className="flex items-center" style={{ gap: '10rpx', margin: '0 8rpx 14rpx' }}>
+                    <MiniIcon name="task" size={28} color="#1B4F9C" />
+                    <Text style={{ fontSize: '29rpx', fontWeight: 600, color: '#1A2230' }}>待我验收</Text>
+                  </View>
+                  <View className="flex flex-col" style={{ gap: '18rpx' }}>
+                    {acceptanceTasks.map((task) => (
+                      <View
+                        key={task.projectId}
+                        className="motion-card bg-white"
+                        hoverClass="repair-card-hover"
+                        onClick={() => Taro.navigateTo({ url: `/pages/owner/repair-acceptance/index?projectId=${task.projectId}` })}
+                        style={{ padding: '28rpx', borderRadius: '24rpx', borderLeft: '8rpx solid #1B4F9C' }}
+                      >
+                        <View className="flex items-start justify-between" style={{ gap: '18rpx' }}>
+                          <Text className="flex-1" style={{ fontSize: '30rpx', fontWeight: 600, color: '#1A2230', lineHeight: 1.45 }}>{task.projectName}</Text>
+                          <View className="flex items-center" style={{ gap: '8rpx', flexShrink: 0 }}>
+                            <Text style={{ fontSize: '23rpx', fontWeight: 600, color: task.currentSubmission ? '#2E9E5B' : '#D97706' }}>{task.currentSubmission ? '已提交' : '待处理'}</Text>
+                            <MiniIcon name="chevron-right" size={28} color="#A2ABB8" />
+                          </View>
+                        </View>
+                        <Text style={{ display: 'block', marginTop: '16rpx', fontSize: '24rpx', color: '#5A6677' }}>
+                          第 {task.round.roundNo} 轮 · 已有 {task.summary.participatingAffectedOwnerCount} 名受影响业主参与，最低 {task.policy.minimumAffectedOwnerParticipants} 名
+                        </Text>
+                        <Text style={{ display: 'block', marginTop: '8rpx', fontSize: '23rpx', color: '#8A93A2' }}>
+                          {task.policy.affectedOwnerPassRule === 'ALL'
+                            ? '参与验收的受影响业主须全部通过'
+                            : `同意比例须达到 ${(Number(task.policy.affectedOwnerApprovalRatio) * 100).toFixed(0)}%`}
+                          {' · '}{task.summary.buildingLeaderPassed ? '楼组长已通过' : '等待楼组长验收'}
+                        </Text>
+                      </View>
+                    ))}
+                  </View>
+                </View>
+              )}
+
+              {items.length === 0 ? (
+                <View className="bg-white" style={{ padding: '64rpx 32rpx', borderRadius: '24rpx', textAlign: 'center' }}>
+                  <Text style={{ display: 'block', color: '#5A6677', fontSize: '28rpx' }}>暂无报修记录</Text>
+                </View>
+              ) : (
+                <View className="flex flex-col" style={{ gap: '22rpx' }}>
+                  {items.map((order) => {
+                    const hasOnlineDecision = pendingWorkOrderIds.has(order.workOrderId)
+                    const statusColor = REPAIR_STATUS_COLOR[order.status]
+                    return (
                   <View
                     key={order.workOrderId}
                     className="motion-card bg-white"
@@ -119,9 +168,11 @@ export default function OwnerRepairList() {
 
                     <OwnerRepairProgress status={order.status} compact />
                   </View>
-                )
-              })}
-            </View>
+                    )
+                  })}
+                </View>
+              )}
+            </>
           )}
 
           {!loading && items.length > 0 && (
