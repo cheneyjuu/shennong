@@ -1,7 +1,9 @@
 // 关联业务：业主按当前小区查看真实议题与报修状态，并通过后端校验安全切换名下多个小区。
-import { ScrollView, Text, View } from '@tarojs/components'
+import { Image, ScrollView, Text, View } from '@tarojs/components'
 import Taro, { useDidShow, usePullDownRefresh } from '@tarojs/taro'
 import { useState } from 'react'
+// 通用小区场景仅作首页氛围图，不作为当前小区的实景或房产凭证。
+import communityCourtyard from '@/assets/onboarding/community-courtyard-launch.jpg'
 import MockStatusBar, { getMiniProgramCapsuleRightInset } from '@/components/common/MockStatusBar'
 import MiniIcon, { type MiniIconName } from '@/components/common/MiniIcon'
 import { switchOwnerTenant } from '@/lib/auth'
@@ -444,17 +446,50 @@ function AuthenticatedOwnerHome() {
       className="min-h-screen motion-screen-enter"
       style={{ backgroundColor: HOME_COLOR.page, paddingBottom: '180rpx' }}
     >
-      <View style={{ backgroundColor: HOME_COLOR.primary }}>
-        <MockStatusBar light />
+      <View style={{ backgroundColor: HOME_COLOR.page }}>
+        <MockStatusBar />
         <View
           className="motion-nav-enter flex items-center"
           style={{ height: '88rpx', padding: '0 32rpx', paddingRight: capsuleRightInset }}
         >
-          <Text style={{ color: '#FFFFFF', fontSize: '32rpx', fontWeight: 700 }}>我的社区</Text>
+          <Text style={{ color: HOME_COLOR.text, fontSize: '32rpx', fontWeight: 700 }}>我的社区</Text>
+        </View>
+
+        <View
+          className="motion-stagger motion-stagger-1"
+          style={{ position: 'relative', height: '202rpx', margin: '0 32rpx', overflow: 'hidden' }}
+        >
+          <View
+            style={{
+              position: 'absolute',
+              right: '-36rpx',
+              bottom: '-20rpx',
+              width: '310rpx',
+              height: '222rpx',
+              borderRadius: '48rpx 0 0 0',
+              overflow: 'hidden',
+              backgroundColor: '#E5EDF8'
+            }}
+          >
+            <Image
+              src={communityCourtyard}
+              mode="aspectFill"
+              style={{ display: 'block', width: '100%', height: '100%', opacity: 0.94 }}
+            />
+          </View>
+
+          <View style={{ position: 'relative', zIndex: 1, width: '56%', paddingTop: '20rpx' }}>
+            <Text style={{ display: 'block', color: HOME_COLOR.primary, fontSize: '23rpx', fontWeight: 700 }}>
+              社区服务
+            </Text>
+            <Text style={{ display: 'block', marginTop: '10rpx', color: HOME_COLOR.text, fontSize: '40rpx', fontWeight: 700, lineHeight: '54rpx' }}>
+              把家的事，{'\n'}放在心上
+            </Text>
+          </View>
         </View>
       </View>
 
-      <View style={{ padding: '28rpx 32rpx 0' }}>
+      <View style={{ padding: '16rpx 32rpx 0' }}>
         <View
           className="motion-stagger motion-stagger-1 bg-white flex items-center"
           style={{
