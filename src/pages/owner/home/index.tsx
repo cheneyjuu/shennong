@@ -464,25 +464,25 @@ function AuthenticatedOwnerHome() {
             mode="aspectFill"
             style={{
               position: 'absolute',
-              right: '-8rpx',
-              bottom: '-18rpx',
-              width: '282rpx',
-              height: '244rpx',
-              opacity: 0.9
+              top: 0,
+              left: 0,
+              width: '100%',
+              height: '100%',
+              opacity: 0.74
             }}
           />
           <View
             style={{
               position: 'absolute',
-              right: '-8rpx',
-              bottom: '-18rpx',
-              width: '282rpx',
-              height: '244rpx',
-              backgroundColor: 'rgba(238, 243, 252, 0.42)'
+              top: 0,
+              left: 0,
+              width: '100%',
+              height: '100%',
+              backgroundColor: 'rgba(238, 243, 252, 0.62)'
             }}
           />
 
-          <View style={{ position: 'relative', zIndex: 1, width: '52%', paddingTop: '26rpx' }}>
+          <View style={{ position: 'relative', zIndex: 1, width: '56%', paddingTop: '26rpx' }}>
             <Text style={{ display: 'block', color: HOME_COLOR.primary, fontSize: '23rpx', fontWeight: 700 }}>
               社区服务
             </Text>
