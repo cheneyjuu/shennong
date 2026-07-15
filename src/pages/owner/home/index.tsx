@@ -8,8 +8,13 @@ import { switchOwnerTenant } from '@/lib/auth'
 import {
   listMyPropertyPortfolio,
   ownerPropertyCommunity,
+  ownerPropertyTitle,
   type OwnerProperty
 } from '@/lib/owner-properties'
+import {
+  getLatestPublishedMaintenanceFundSummary,
+  type OwnerMaintenanceFundSummary
+} from '@/lib/owner-finance'
 import { listOwnerSubjects, type OwnerSubject } from '@/lib/owner-voting'
 import { isRepairClosed, listMyRepairs, type RepairWorkOrder } from '@/lib/repair'
 import useStore from '@/lib/store'
@@ -54,6 +59,16 @@ interface MetricActionProps {
   soft: string
   divided?: boolean
   onClick: () => void
+}
+
+interface FinanceMetricProps {
+  label: string
+  value: string
+  hint: string
+  icon: MiniIconName
+  color: string
+  soft: string
+  onClick?: () => void
 }
 
 function initialRemote<T>(data: T): RemoteValue<T> {
@@ -113,6 +128,13 @@ function metricHint<T>(state: RemoteValue<T>, readyText: string): string {
   return readyText
 }
 
+function formatMoney(amount: number | string | undefined): string {
+  const value = typeof amount === 'number' ? amount : Number(amount)
+  if (!Number.isFinite(value)) return '--'
+  if (Math.abs(value) >= 10000) return '¥' + (value / 10000).toFixed(2) + '万'
+  return '¥' + value.toFixed(2)
+}
+
 function MetricAction({ label, value, hint, icon, color, soft, divided, onClick }: MetricActionProps) {
   return (
     <View
@@ -147,6 +169,64 @@ function MetricAction({ label, value, hint, icon, color, soft, divided, onClick 
   )
 }
 
+function FinanceMetric({ label, value, hint, icon, color, soft, onClick }: FinanceMetricProps) {
+  const interactive = onClick != null
+
+  return (
+    <View
+      onClick={onClick}
+      className={(interactive ? 'motion-press ' : '') + 'flex-1 bg-white'}
+      style={{
+        minWidth: 0,
+        minHeight: '174rpx',
+        padding: '22rpx',
+        border: '1rpx solid ' + HOME_COLOR.line,
+        borderRadius: '16rpx'
+      }}
+    >
+      <View className="flex items-center justify-between">
+        <View
+          className="flex items-center justify-center"
+          style={{ width: '48rpx', height: '48rpx', borderRadius: '12rpx', backgroundColor: soft }}
+        >
+          <MiniIcon name={icon} size={26} color={color} />
+        </View>
+        {interactive && <MiniIcon name="refresh" size={24} color={color} />}
+      </View>
+      <Text
+        style={{
+          display: 'block',
+          marginTop: '16rpx',
+          color: HOME_COLOR.text,
+          fontSize: '31rpx',
+          fontWeight: 700,
+          overflow: 'hidden',
+          textOverflow: 'ellipsis',
+          whiteSpace: 'nowrap'
+        }}
+      >
+        {value}
+      </Text>
+      <Text style={{ display: 'block', marginTop: '4rpx', color: '#344054', fontSize: '25rpx', fontWeight: 600 }}>
+        {label}
+      </Text>
+      <Text
+        style={{
+          display: 'block',
+          marginTop: '4rpx',
+          color: HOME_COLOR.secondaryText,
+          fontSize: '22rpx',
+          overflow: 'hidden',
+          textOverflow: 'ellipsis',
+          whiteSpace: 'nowrap'
+        }}
+      >
+        {hint}
+      </Text>
+    </View>
+  )
+}
+
 /** 已授权业主首页只呈现后端房产、议题和报修事实，不用占位数据模拟业务结果。 */
 function AuthenticatedOwnerHome() {
   const user = useStore((state) => state.user)
@@ -156,6 +236,7 @@ function AuthenticatedOwnerHome() {
   const [portfolio, setPortfolio] = useState<RemoteValue<OwnerProperty[]>>(initialRemote([]))
   const [subjects, setSubjects] = useState<RemoteValue<OwnerSubject[]>>(initialRemote([]))
   const [repairs, setRepairs] = useState<RemoteValue<RepairWorkOrder[]>>(initialRemote([]))
+  const [finance, setFinance] = useState<RemoteValue<OwnerMaintenanceFundSummary | null>>(initialRemote(null))
   const [refreshing, setRefreshing] = useState(false)
 
   async function reload(tenantIdOverride?: number) {
@@ -196,12 +277,15 @@ function AuthenticatedOwnerHome() {
       setPortfolio((current) => ({ ...current, error: portfolioResult.error }))
     }
 
-    const [subjectResult, repairResult] = await Promise.all([
+    const [subjectResult, repairResult, financeResult] = await Promise.all([
       settle(async () => {
         const items = await listOwnerSubjects({ size: 100 })
         return items.filter((item) => item.status === 'VOTING')
       }),
-      settle(listMyRepairs)
+      settle(listMyRepairs),
+      activeTenantId == null
+        ? Promise.resolve<LoadResult<OwnerMaintenanceFundSummary | null>>({ ok: true, data: null })
+        : settle(getLatestPublishedMaintenanceFundSummary)
     ])
 
     if (subjectResult.ok) {
@@ -214,6 +298,12 @@ function AuthenticatedOwnerHome() {
       setRepairs({ data: repairResult.data, loaded: true, error: null })
     } else {
       setRepairs((current) => ({ ...current, error: repairResult.error }))
+    }
+
+    if (financeResult.ok) {
+      setFinance({ data: financeResult.data, loaded: true, error: null })
+    } else {
+      setFinance((current) => ({ ...current, error: financeResult.error }))
     }
     setRefreshing(false)
   }
@@ -247,6 +337,20 @@ function AuthenticatedOwnerHome() {
   const communityName = activeProperty
     ? ownerPropertyCommunity(activeProperty)
     : user?.tenant_name?.trim() || (portfolio.error ? '小区信息加载失败' : '未关联小区')
+  const propertyName = activeProperty
+    ? ownerPropertyTitle(activeProperty)
+    : portfolio.loaded
+      ? '未关联房产'
+      : '正在同步房产'
+  const financeHint = currentTenantId == null
+    ? '请选择小区后查看'
+    : finance.error
+      ? '加载失败，点击重试'
+      : !finance.loaded
+        ? '正在同步已公示数据'
+        : finance.data
+          ? '已公示 ' + finance.data.period
+          : '暂无已公示数据'
   const capsuleRightInset = getMiniProgramCapsuleRightInset()
 
   async function selectCommunity() {
@@ -287,6 +391,7 @@ function AuthenticatedOwnerHome() {
       // 切换 token 后先清空旧租户状态，避免新请求完成前短暂展示原小区数据。
       setSubjects(initialRemote([]))
       setRepairs(initialRemote([]))
+      setFinance(initialRemote(null))
 
       if (selectedGroup.properties.length > 1) {
         await Taro.navigateTo({
@@ -320,6 +425,19 @@ function AuthenticatedOwnerHome() {
     Taro.switchTab({ url: '/pages/owner/repair-list/index' })
   }
 
+  function openCurrentProperty() {
+    if (currentTenantId == null) return
+    void Taro.navigateTo({
+      url: '/pages/owner/property-list/index?tenantId=' + currentTenantId
+    })
+  }
+
+  function retryFinance() {
+    if (finance.error) {
+      void reload()
+    }
+  }
+
   return (
     <ScrollView
       scrollY
@@ -328,46 +446,122 @@ function AuthenticatedOwnerHome() {
     >
       <View style={{ backgroundColor: HOME_COLOR.primary }}>
         <MockStatusBar light />
-        {/* 首页仅把小区作为可切换的服务范围；具体房产仅在“我的房产”和表决确认等需要房产身份的流程展示。 */}
-        <View className="motion-nav-enter flex items-center" style={{ height: '88rpx', padding: '0 32rpx', paddingRight: capsuleRightInset, gap: '16rpx' }}>
-          <Text style={{ flexShrink: 0, color: '#FFFFFF', fontSize: '32rpx', fontWeight: 700 }}>我的社区</Text>
-          <View style={{ flexShrink: 0, width: '1rpx', height: '28rpx', backgroundColor: 'rgba(255,255,255,0.28)' }} />
-          <View
-            onClick={canSwitchCommunity ? selectCommunity : undefined}
-            className={canSwitchCommunity ? 'motion-press flex items-center' : 'flex items-center'}
-            style={{ flex: 1, minWidth: 0, gap: '8rpx' }}
-          >
-            <MiniIcon name="building" size={27} color="rgba(255,255,255,0.88)" />
-            <Text
-              style={{
-                flex: 1,
-                minWidth: 0,
-                color: '#FFFFFF',
-                fontSize: '26rpx',
-                fontWeight: 600,
-                overflow: 'hidden',
-                textOverflow: 'ellipsis',
-                whiteSpace: 'nowrap'
-              }}
-            >
-              {communityName}
-            </Text>
-            {canSwitchCommunity && (
-              <MiniIcon name="chevron-down" size={24} color="#FFFFFF" stroke={2.6} />
-            )}
-          </View>
+        <View
+          className="motion-nav-enter flex items-center"
+          style={{ height: '88rpx', padding: '0 32rpx', paddingRight: capsuleRightInset }}
+        >
+          <Text style={{ color: '#FFFFFF', fontSize: '32rpx', fontWeight: 700 }}>我的社区</Text>
         </View>
       </View>
 
       <View style={{ padding: '28rpx 32rpx 0' }}>
-        <View style={{ marginBottom: '16rpx' }}>
+        <View
+          className="motion-stagger motion-stagger-1 bg-white"
+          style={{ border: '1rpx solid ' + HOME_COLOR.line, borderRadius: '16rpx', overflow: 'hidden' }}
+        >
+          <View
+            onClick={canSwitchCommunity ? selectCommunity : undefined}
+            className={canSwitchCommunity ? 'motion-press flex items-center' : 'flex items-center'}
+            style={{ padding: '22rpx', gap: '16rpx' }}
+          >
+            <View
+              className="flex items-center justify-center"
+              style={{ flexShrink: 0, width: '52rpx', height: '52rpx', borderRadius: '12rpx', backgroundColor: HOME_COLOR.primarySoft }}
+            >
+              <MiniIcon name="building" size={29} color={HOME_COLOR.primary} />
+            </View>
+            <View className="flex-1" style={{ minWidth: 0 }}>
+              <Text style={{ display: 'block', color: HOME_COLOR.secondaryText, fontSize: '22rpx' }}>当前小区</Text>
+              <Text
+                style={{
+                  display: 'block',
+                  marginTop: '3rpx',
+                  color: HOME_COLOR.text,
+                  fontSize: '28rpx',
+                  fontWeight: 700,
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                  whiteSpace: 'nowrap'
+                }}
+              >
+                {communityName}
+              </Text>
+            </View>
+            {canSwitchCommunity && <MiniIcon name="chevron-down" size={25} color={HOME_COLOR.primary} stroke={2.6} />}
+          </View>
+          <View style={{ height: '1rpx', marginLeft: '90rpx', backgroundColor: HOME_COLOR.line }} />
+          <View
+            onClick={currentTenantId == null ? undefined : openCurrentProperty}
+            className={currentTenantId == null ? 'flex items-center' : 'motion-press flex items-center'}
+            style={{ padding: '22rpx', gap: '16rpx' }}
+          >
+            <View
+              className="flex items-center justify-center"
+              style={{ flexShrink: 0, width: '52rpx', height: '52rpx', borderRadius: '12rpx', backgroundColor: '#EEF4F4' }}
+            >
+              <MiniIcon name="home" size={29} color="#2D6174" />
+            </View>
+            <View className="flex-1" style={{ minWidth: 0 }}>
+              <Text style={{ display: 'block', color: HOME_COLOR.secondaryText, fontSize: '22rpx' }}>当前房产</Text>
+              <Text
+                style={{
+                  display: 'block',
+                  marginTop: '3rpx',
+                  color: HOME_COLOR.text,
+                  fontSize: '26rpx',
+                  fontWeight: 600,
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                  whiteSpace: 'nowrap'
+                }}
+              >
+                {propertyName}
+              </Text>
+            </View>
+            {currentTenantId != null && <MiniIcon name="chevron-right" size={25} color="#6B7687" stroke={2.4} />}
+          </View>
+        </View>
+
+        <View className="flex items-end justify-between" style={{ marginTop: '32rpx', marginBottom: '16rpx' }}>
+          <View>
+            <Text style={{ color: HOME_COLOR.text, fontSize: '32rpx', fontWeight: 700 }}>专项维修资金</Text>
+            <Text style={{ display: 'block', marginTop: '4rpx', color: HOME_COLOR.secondaryText, fontSize: '24rpx' }}>
+              最近一期已公示收支
+            </Text>
+          </View>
+          {finance.data?.publishedAt && (
+            <Text style={{ fontSize: '22rpx', color: HOME_COLOR.secondaryText }}>已公示</Text>
+          )}
+        </View>
+        <View className="motion-stagger motion-stagger-2 flex" style={{ gap: '16rpx' }}>
+          <FinanceMetric
+            label="本期入账"
+            value={finance.data ? formatMoney(finance.data.inflowAmount) : '--'}
+            hint={financeHint}
+            icon="trend"
+            color="#197A5A"
+            soft="#EAF7F1"
+            onClick={finance.error ? retryFinance : undefined}
+          />
+          <FinanceMetric
+            label="本期支出"
+            value={finance.data ? formatMoney(finance.data.outflowAmount) : '--'}
+            hint={financeHint}
+            icon="wallet"
+            color="#B45220"
+            soft="#FFF1E9"
+            onClick={finance.error ? retryFinance : undefined}
+          />
+        </View>
+
+        <View style={{ marginTop: '32rpx', marginBottom: '16rpx' }}>
           <Text style={{ color: HOME_COLOR.text, fontSize: '32rpx', fontWeight: 700 }}>优先处理</Text>
           <Text style={{ display: 'block', marginTop: '4rpx', color: HOME_COLOR.secondaryText, fontSize: '24rpx' }}>
             {prioritySummary}
           </Text>
         </View>
         <View
-          className="motion-stagger motion-stagger-1 flex bg-white"
+          className="motion-stagger motion-stagger-3 flex bg-white"
           style={{ borderRadius: '16rpx', border: `1rpx solid ${HOME_COLOR.line}`, overflow: 'hidden' }}
         >
           <MetricAction
