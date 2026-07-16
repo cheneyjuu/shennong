@@ -257,6 +257,11 @@ export default function OwnerRepairProjectDisclosurePanel({ disclosure }: Props)
                 报价说明：{plan.selectedSupplier.quoteSummary}
               </Text>
             )}
+            {(plan.selectedSupplier.constructionPeriodDays != null || plan.selectedSupplier.warrantyDays != null) && (
+              <Text style={{ display: 'block', marginTop: '8rpx', fontSize: '23rpx', lineHeight: 1.65, color: '#5A6677' }}>
+                报价工期：{plan.selectedSupplier.constructionPeriodDays ?? '-'} 天 · 报价质保：{plan.selectedSupplier.warrantyDays ?? '-'} 天
+              </Text>
+            )}
             {plan.selectedSupplier.recommendationReason && (
               <Text style={{ display: 'block', marginTop: '8rpx', fontSize: '23rpx', lineHeight: 1.65, color: '#5A6677' }}>
                 中选说明：{plan.selectedSupplier.recommendationReason}
@@ -266,6 +271,28 @@ export default function OwnerRepairProjectDisclosurePanel({ disclosure }: Props)
               <Text style={{ display: 'block', marginTop: '8rpx', fontSize: '23rpx', lineHeight: 1.65, color: '#5A6677' }}>
                 有效报价不足说明：{plan.selectedSupplier.insufficientQuoteReason}
               </Text>
+            )}
+            {(plan.selectedSupplier.quoteLines?.length ?? 0) > 0 && (
+              <View style={{ marginTop: '18rpx', paddingTop: '18rpx', borderTop: '1rpx solid #DDE6F2' }}>
+                <Text style={{ display: 'block', fontSize: '23rpx', fontWeight: 700, color: '#303947' }}>中选报价明细</Text>
+                {plan.selectedSupplier.quoteLines?.map((line, index) => (
+                  <View key={`${line.projectItemId}-${line.lineNo}`} style={{ marginTop: '16rpx', paddingTop: index === 0 ? 0 : '16rpx', borderTop: index === 0 ? 'none' : '1rpx solid #E5EBF3' }}>
+                    <View className="flex items-start justify-between" style={{ gap: '14rpx' }}>
+                      <View className="flex-1" style={{ minWidth: 0 }}>
+                        <Text style={{ display: 'block', fontSize: '23rpx', fontWeight: 600, color: '#303947' }}>{line.projectItemNo} · {line.itemName}</Text>
+                        <Text style={{ display: 'block', marginTop: '5rpx', fontSize: '21rpx', color: '#687384', lineHeight: 1.55 }}>
+                          {[line.specificationModel, line.brand].filter(Boolean).join(' · ') || '按报价原件执行'}
+                        </Text>
+                        <Text style={{ display: 'block', marginTop: '4rpx', fontSize: '21rpx', color: '#8A93A2' }}>
+                          {line.quantity} {line.unit} × ¥{money(line.taxIncludedUnitPrice)} · 税率 {line.taxRate}%
+                        </Text>
+                      </View>
+                      <Text style={{ fontSize: '23rpx', fontWeight: 700, color: '#1B4F9C', whiteSpace: 'nowrap' }}>¥{money(line.taxIncludedAmount)}</Text>
+                    </View>
+                    {line.remark && <Text style={{ display: 'block', marginTop: '5rpx', fontSize: '21rpx', color: '#8A93A2', lineHeight: 1.55 }}>{line.remark}</Text>}
+                  </View>
+                ))}
+              </View>
             )}
           </View>
         )}

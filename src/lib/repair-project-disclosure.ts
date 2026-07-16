@@ -57,9 +57,25 @@ export interface OwnerRepairPublishedPlan {
     quoteAmount: number
     quoteSummary?: string | null
     quoteAttachmentId: number
+    constructionPeriodDays?: number | null
+    warrantyDays?: number | null
     selectionMethod: 'COMPETITIVE_QUOTATION' | 'FRAMEWORK_SUPPLIER' | 'DIRECT_AWARD' | 'EMERGENCY_APPOINTMENT'
     recommendationReason?: string | null
     insufficientQuoteReason?: string | null
+    quoteLines?: Array<{
+      projectItemId: number
+      projectItemNo: string
+      lineNo: number
+      itemName: string
+      specificationModel?: string | null
+      brand?: string | null
+      quantity: number
+      unit: string
+      taxIncludedUnitPrice: number
+      taxRate: number
+      taxIncludedAmount: number
+      remark?: string | null
+    }>
   } | null
   constructionManagementRequirements: string
   evidenceRequirements: Array<{
