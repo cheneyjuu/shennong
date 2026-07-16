@@ -50,6 +50,17 @@ export interface OwnerRepairPublishedPlan {
   allocationRuleDescription: string
   supplierSelectionMethod: 'COMPETITIVE_QUOTATION' | 'FRAMEWORK_SUPPLIER' | 'DIRECT_AWARD' | 'EMERGENCY_APPOINTMENT'
   supplierSelectionReason?: string | null
+  selectedSupplier?: {
+    quoteId: number
+    supplierDeptId: number
+    supplierName: string
+    quoteAmount: number
+    quoteSummary?: string | null
+    quoteAttachmentId: number
+    selectionMethod: 'COMPETITIVE_QUOTATION' | 'FRAMEWORK_SUPPLIER' | 'DIRECT_AWARD' | 'EMERGENCY_APPOINTMENT'
+    recommendationReason?: string | null
+    insufficientQuoteReason?: string | null
+  } | null
   constructionManagementRequirements: string
   evidenceRequirements: Array<{
     stage: RepairProjectEvidenceStage

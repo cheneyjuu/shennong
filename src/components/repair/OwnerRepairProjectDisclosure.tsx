@@ -237,6 +237,38 @@ export default function OwnerRepairProjectDisclosurePanel({ disclosure }: Props)
           <InfoCell label="施工单位选择" value={SUPPLIER_SELECTION_LABEL[plan.supplierSelectionMethod]} />
           <InfoCell label="计划工期" value={`${plan.plannedStartDate} 至 ${plan.plannedCompletionDate}`} />
         </View>
+        {plan.selectedSupplier && (
+          <View style={{ marginTop: '16rpx', padding: '18rpx 20rpx', borderTop: '1rpx solid #DDE6F2', borderBottom: '1rpx solid #DDE6F2', backgroundColor: '#F6F9FD' }}>
+            <View className="flex items-start justify-between" style={{ gap: '16rpx' }}>
+              <View className="flex-1" style={{ minWidth: 0 }}>
+                <Text style={{ display: 'block', fontSize: '25rpx', fontWeight: 700, color: '#1A2230' }}>
+                  中选施工单位：{plan.selectedSupplier.supplierName}
+                </Text>
+                <Text style={{ display: 'block', marginTop: '6rpx', fontSize: '22rpx', color: '#687384' }}>
+                  {SUPPLIER_SELECTION_LABEL[plan.selectedSupplier.selectionMethod]} · 报价记录 #{plan.selectedSupplier.quoteId}
+                </Text>
+              </View>
+              <Text style={{ fontSize: '26rpx', fontWeight: 700, color: '#1B4F9C', whiteSpace: 'nowrap' }}>
+                ¥{money(plan.selectedSupplier.quoteAmount)}
+              </Text>
+            </View>
+            {plan.selectedSupplier.quoteSummary && (
+              <Text style={{ display: 'block', marginTop: '12rpx', fontSize: '23rpx', lineHeight: 1.65, color: '#5A6677' }}>
+                报价说明：{plan.selectedSupplier.quoteSummary}
+              </Text>
+            )}
+            {plan.selectedSupplier.recommendationReason && (
+              <Text style={{ display: 'block', marginTop: '8rpx', fontSize: '23rpx', lineHeight: 1.65, color: '#5A6677' }}>
+                中选说明：{plan.selectedSupplier.recommendationReason}
+              </Text>
+            )}
+            {plan.selectedSupplier.insufficientQuoteReason && (
+              <Text style={{ display: 'block', marginTop: '8rpx', fontSize: '23rpx', lineHeight: 1.65, color: '#5A6677' }}>
+                有效报价不足说明：{plan.selectedSupplier.insufficientQuoteReason}
+              </Text>
+            )}
+          </View>
+        )}
         {plan.supplierSelectionReason && (
           <Text style={{ display: 'block', marginTop: '10rpx', fontSize: '23rpx', lineHeight: 1.65, color: '#5A6677' }}>
             选择理由：{plan.supplierSelectionReason}
