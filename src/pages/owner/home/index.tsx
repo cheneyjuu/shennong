@@ -1,9 +1,10 @@
 // 关联业务：业主按当前小区查看真实议题与报修状态，并通过后端校验安全切换名下多个小区。
-import { ScrollView, Text, View } from '@tarojs/components'
+import { Text, View } from '@tarojs/components'
 import Taro, { useDidShow, usePullDownRefresh } from '@tarojs/taro'
 import { useState } from 'react'
-import MockStatusBar, { getMiniProgramCapsuleRightInset } from '@/components/common/MockStatusBar'
 import MiniIcon, { type MiniIconName } from '@/components/common/MiniIcon'
+import OwnerTabPageHeader from '@/components/common/OwnerTabPageHeader'
+import env from '@/config/env'
 import { switchOwnerTenant } from '@/lib/auth'
 import {
   listMyPropertyPortfolio,
@@ -453,8 +454,6 @@ function AuthenticatedOwnerHome() {
       : taskCount > 0
         ? String(taskCount) + ' 项需要关注'
         : '当前暂无待处理事项'
-  const capsuleRightInset = getMiniProgramCapsuleRightInset()
-
   async function selectCommunity() {
     if (!canSwitchCommunity) return
 
@@ -527,22 +526,16 @@ function AuthenticatedOwnerHome() {
   }
 
   return (
-    <ScrollView
-      scrollY
+    <View
       className="min-h-screen motion-screen-enter"
-      style={{ backgroundColor: HOME_COLOR.page, paddingBottom: '260rpx' }}
+      style={{ backgroundColor: HOME_COLOR.page }}
     >
-      <View style={{ backgroundColor: HOME_COLOR.page }}>
-        <MockStatusBar />
-        <View
-          className="motion-nav-enter flex items-center"
-          style={{ height: '88rpx', padding: '0 32rpx', paddingRight: capsuleRightInset }}
-        >
-          <Text style={{ color: HOME_COLOR.text, fontSize: '32rpx', fontWeight: 700 }}>我的社区</Text>
-        </View>
-      </View>
+      <OwnerTabPageHeader
+        title="社区首页"
+        description="查看当前房产范围内的待办、资金与公开议题"
+      />
 
-      <View style={{ padding: '8rpx 32rpx 0' }}>
+      <View style={{ padding: '2rpx 32rpx 0' }}>
         <View
           onClick={canOpenServiceScope ? openServiceScope : undefined}
           className={(canOpenServiceScope ? 'motion-press ' : '') + 'motion-stagger motion-stagger-1 bg-white flex items-center'}
@@ -603,7 +596,7 @@ function AuthenticatedOwnerHome() {
         </View>
       </View>
 
-      <View style={{ padding: '16rpx 32rpx 0' }}>
+      <View style={{ padding: '16rpx 32rpx 260rpx' }}>
         {hasDataIssue && (
           <View
             onClick={refreshing ? undefined : () => void reload()}
@@ -741,7 +734,7 @@ function AuthenticatedOwnerHome() {
           </View>
         )}
       </View>
-    </ScrollView>
+    </View>
   )
 }
 
@@ -750,27 +743,16 @@ function AuthenticatedOwnerHome() {
  * 身份资料、报修记录与表决资格始终等用户在“我的”完成微信手机号授权后再由后端下发。
  */
 function GuestOwnerHome() {
-  const capsuleRightInset = getMiniProgramCapsuleRightInset()
+  const manualPhoneAuthorization = env.PHONE_AUTH_MODE === 'manual-dev'
 
   return (
-    <ScrollView
-      scrollY
+    <View
       className="min-h-screen motion-screen-enter"
-      style={{ backgroundColor: HOME_COLOR.page, paddingBottom: '260rpx' }}
+      style={{ backgroundColor: HOME_COLOR.page }}
     >
-      <View style={{ backgroundColor: HOME_COLOR.primary }}>
-        <MockStatusBar light />
-        <View style={{ padding: '12rpx 32rpx 28rpx', paddingRight: capsuleRightInset }}>
-          <Text style={{ color: '#FFFFFF', fontSize: '28rpx', fontWeight: 700 }}>盘古 · 业主自治</Text>
-          <Text
-            style={{ display: 'block', marginTop: '8rpx', color: 'rgba(255,255,255,0.76)', fontSize: '24rpx' }}
-          >
-            先浏览社区服务，按需授权本人信息
-          </Text>
-        </View>
-      </View>
+      <OwnerTabPageHeader title="社区首页" description="先浏览社区服务，按需登录本人信息" />
 
-      <View style={{ padding: '28rpx 32rpx 0' }}>
+      <View style={{ padding: '28rpx 32rpx 260rpx' }}>
         <View
           className="motion-card bg-white"
           style={{ padding: '32rpx 28rpx', borderRadius: '18rpx', border: `1rpx solid ${HOME_COLOR.line}` }}
@@ -787,7 +769,9 @@ function GuestOwnerHome() {
                 欢迎来到社区服务
               </Text>
               <Text style={{ display: 'block', marginTop: '8rpx', color: HOME_COLOR.secondaryText, fontSize: '25rpx', lineHeight: 1.55 }}>
-                授权微信手机号后，系统会建立基础账户，再按已登记资料匹配您的房产、报修和议事服务。
+                {manualPhoneAuthorization
+                  ? '输入测试手机号后，系统会建立基础账户，再按已登记资料匹配您的房产、报修和议事服务。'
+                  : '授权微信手机号后，系统会建立基础账户，再按已登记资料匹配您的房产、报修和议事服务。'}
               </Text>
             </View>
           </View>
@@ -796,7 +780,7 @@ function GuestOwnerHome() {
             className="motion-press flex items-center justify-center"
             style={{ height: '88rpx', marginTop: '28rpx', borderRadius: '14rpx', backgroundColor: HOME_COLOR.primary, gap: '8rpx' }}
           >
-            <Text style={{ color: '#FFFFFF', fontSize: '28rpx', fontWeight: 700 }}>到“我的”授权</Text>
+            <Text style={{ color: '#FFFFFF', fontSize: '28rpx', fontWeight: 700 }}>到“我的”登录</Text>
             <MiniIcon name="chevron-right" size={26} color="#FFFFFF" stroke={2.8} />
           </View>
         </View>
@@ -839,7 +823,7 @@ function GuestOwnerHome() {
           </View>
         ))}
       </View>
-    </ScrollView>
+    </View>
   )
 }
 

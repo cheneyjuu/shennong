@@ -30,7 +30,7 @@ export default function MockStatusBar({ light = false }: { light?: boolean }) {
 export function getMiniProgramCapsuleRightInset(): string {
   try {
     const menuButton = Taro.getMenuButtonBoundingClientRect()
-    const windowWidth = Taro.getSystemInfoSync().windowWidth
+    const windowWidth = Taro.getWindowInfo().windowWidth
     if (menuButton.left > 0 && windowWidth > menuButton.left) {
       return `${Math.ceil(windowWidth - menuButton.left + 8)}px`
     }
@@ -45,7 +45,7 @@ let cachedStatusBarHeight: number | null = null
 function getStatusBarHeight(): number {
   if (cachedStatusBarHeight != null) return cachedStatusBarHeight
   try {
-    const height = Taro.getSystemInfoSync().statusBarHeight
+    const height = Taro.getWindowInfo().statusBarHeight
     cachedStatusBarHeight = typeof height === 'number' && height > 0 ? height : 44
   } catch {
     cachedStatusBarHeight = 44

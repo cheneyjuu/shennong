@@ -13,12 +13,12 @@ interface OwnerRepairProgressProps {
 
 export default function OwnerRepairProgress({ status, compact = false }: OwnerRepairProgressProps) {
   const currentIndex = Math.min(Math.max(repairStep(status) - 1, 0), REPAIR_STEPS.length - 1)
-  const circleSize = compact ? 36 : 38
-  const iconSize = compact ? 20 : 22
-  const labelSize = compact ? 20 : 21
+  const circleSize = compact ? 28 : 38
+  const iconSize = compact ? 16 : 22
+  const labelSize = compact ? 18 : 21
 
   return (
-    <View className="flex" style={{ marginTop: '28rpx' }}>
+    <View className="flex" style={{ marginTop: compact ? '18rpx' : '28rpx' }}>
       {REPAIR_STEPS.map((step, index) => {
         const completed = index < currentIndex
         const active = index === currentIndex
@@ -34,7 +34,7 @@ export default function OwnerRepairProgress({ status, compact = false }: OwnerRe
                   top: `${circleSize / 2}rpx`,
                   left: '50%',
                   width: '100%',
-                  height: '4rpx',
+                  height: compact ? '3rpx' : '4rpx',
                   backgroundColor: completed ? '#1B4F9C' : '#ECEEF2',
                   zIndex: 0
                 }}
@@ -56,7 +56,7 @@ export default function OwnerRepairProgress({ status, compact = false }: OwnerRe
                 style={{
                   display: 'block',
                   width: '100%',
-                  marginTop: '8rpx',
+                  marginTop: compact ? '6rpx' : '8rpx',
                   textAlign: 'center',
                   fontSize: `${labelSize}rpx`,
                   color: reached ? '#1A2230' : '#8A93A2',

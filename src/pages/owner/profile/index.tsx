@@ -1,5 +1,5 @@
 // 关联业务：业主从“我的”按需登录；开发体验版手工模拟取号，正式版使用微信手机号授权，展示资料不替代身份核验。
-import { Button, Image, Input, ScrollView, Text, View } from '@tarojs/components'
+import { Button, Image, Input, Text, View } from '@tarojs/components'
 import Taro, { useDidShow } from '@tarojs/taro'
 import { useEffect, useState } from 'react'
 import env from '@/config/env'
@@ -15,8 +15,8 @@ import {
   type UserInfo,
   updateWechatProfile
 } from '@/lib/auth'
-import MockStatusBar from '@/components/common/MockStatusBar'
 import MiniIcon, { type MiniIconName } from '@/components/common/MiniIcon'
+import OwnerTabPageHeader from '@/components/common/OwnerTabPageHeader'
 
 const AUTH_LEVEL_META: Record<number, { color: string; bg: string; label: string }> = {
   3: { color: '#1B4F9C', bg: '#EAF1FB', label: 'L3 刷脸' },
@@ -334,29 +334,26 @@ function GuestOwnerProfile() {
 
   return (
     <View className="min-h-screen motion-screen-enter" style={{ minHeight: '100vh', backgroundColor: '#F4F6FA', paddingBottom: '160rpx' }}>
-      <View style={{ backgroundColor: '#1B4F9C', paddingBottom: '84rpx' }}>
-        <MockStatusBar light />
-        <View style={{ padding: '22rpx 40rpx 0' }}>
-          <View
-            className="flex items-center justify-center"
-            style={{ width: '112rpx', height: '112rpx', borderRadius: '999rpx', backgroundColor: 'rgba(255,255,255,0.16)' }}
-          >
-            <MiniIcon name="user" size={56} color="#FFFFFF" />
-          </View>
-          <Text style={{ display: 'block', marginTop: '24rpx', color: '#FFFFFF', fontSize: '40rpx', fontWeight: 700 }}>我的社区服务</Text>
-          <Text style={{ display: 'block', marginTop: '10rpx', color: 'rgba(255,255,255,0.78)', fontSize: '26rpx' }}>
-            授权后查看本人房产、报修与表决服务
-          </Text>
-        </View>
-      </View>
+      <OwnerTabPageHeader title="我的" description="授权后查看本人房产、报修与表决服务" />
 
-      <View style={{ padding: '0 32rpx', marginTop: '-38rpx' }}>
-        <View className="bg-white" style={{ padding: '30rpx 28rpx', borderRadius: '20rpx', boxShadow: '0 8rpx 24rpx rgba(18,55,100,0.10)' }}>
-          <Text style={{ display: 'block', color: '#1A2230', fontSize: '32rpx', fontWeight: 700 }}>先授权，再匹配服务</Text>
-          <Text style={{ display: 'block', marginTop: '10rpx', color: '#5A6677', fontSize: '25rpx', lineHeight: 1.6 }}>
+      <View style={{ padding: '2rpx 32rpx 0' }}>
+        <View className="bg-white" style={{ padding: '28rpx', border: '1rpx solid #DCE3EC', borderRadius: '16rpx' }}>
+          <View className="flex items-center" style={{ gap: '18rpx' }}>
+            <View
+              className="flex items-center justify-center"
+              style={{ width: '64rpx', height: '64rpx', borderRadius: '16rpx', backgroundColor: '#EAF1FB' }}
+            >
+              <MiniIcon name="user" size={34} color="#1B4F9C" />
+            </View>
+            <View className="flex-1">
+              <Text style={{ display: 'block', color: '#1A2230', fontSize: '30rpx', fontWeight: 700 }}>先授权，再匹配服务</Text>
+              <Text style={{ display: 'block', marginTop: '4rpx', color: '#647184', fontSize: '23rpx' }}>手机号不等同于房产或投票资格</Text>
+            </View>
+          </View>
+          <Text style={{ display: 'block', marginTop: '22rpx', color: '#5A6677', fontSize: '25rpx', lineHeight: 1.6 }}>
             {manualPhoneAuthorization
-              ? '输入测试手机号后，系统会建立基础社区服务账户，并按后台已登记信息匹配服务；不会自动认定房产或投票资格。'
-              : '使用微信授权手机号后，系统会自动建立基础社区服务账户，并按后台已登记信息匹配服务；不会自动认定房产或投票资格。'}
+              ? '输入测试手机号后，系统会建立基础社区服务账户，并按后台已登记信息匹配服务。'
+              : '使用微信授权手机号后，系统会建立基础社区服务账户，并按后台已登记信息匹配服务。'}
           </Text>
           <View
             onClick={() => setPhoneSheetVisible(true)}
@@ -370,13 +367,14 @@ function GuestOwnerProfile() {
         </View>
       </View>
 
-      <View style={{ padding: '36rpx 32rpx 0' }}>
+      <View style={{ padding: '34rpx 32rpx 0' }}>
+        <Text style={{ display: 'block', color: '#1A2230', fontSize: '28rpx', fontWeight: 700 }}>授权后可使用</Text>
         {[
           { icon: 'home' as const, title: '我的房产', description: '核对后台已登记的房产和表决代表关系' },
           { icon: 'wrench' as const, title: '我的报修单', description: '提交报修并查看真实处理进度' },
           { icon: 'vote' as const, title: '我的投票', description: '仅展示当前账户具有资格的议题' }
         ].map((item) => (
-          <View key={item.title} className="bg-white flex items-center" style={{ marginTop: '16rpx', padding: '24rpx', borderRadius: '16rpx', gap: '18rpx' }}>
+          <View key={item.title} className="bg-white flex items-center" style={{ marginTop: '14rpx', padding: '22rpx 24rpx', border: '1rpx solid #E1E6EE', borderRadius: '16rpx', gap: '18rpx' }}>
             <View className="flex items-center justify-center" style={{ flexShrink: 0, width: '56rpx', height: '56rpx', borderRadius: '14rpx', backgroundColor: '#F0F5F7' }}>
               <MiniIcon name={item.icon} size={30} color="#345B70" />
             </View>
@@ -545,8 +543,9 @@ function AuthenticatedOwnerProfile({ user }: { user: UserInfo }) {
   const setSession = useStore((state) => state.setSession)
   const authLevel = user.auth_level ?? 1
   const authMeta = AUTH_LEVEL_META[authLevel] ?? AUTH_LEVEL_META[1]
-  const [repairCount, setRepairCount] = useState(0)
-  const [propertyCount, setPropertyCount] = useState(0)
+  const [repairCount, setRepairCount] = useState<number | null>(null)
+  const [propertyCount, setPropertyCount] = useState<number | null>(null)
+  const [communityCount, setCommunityCount] = useState<number | null>(null)
   const [communityName, setCommunityName] = useState<string | null>(null)
   const [profileSheetVisible, setProfileSheetVisible] = useState(false)
   useOwnerModalTabBarVisibility(profileSheetVisible)
@@ -559,10 +558,13 @@ function AuthenticatedOwnerProfile({ user }: { user: UserInfo }) {
       const [repairs, properties] = await Promise.all([listMyRepairs(), listMyPropertyPortfolio()])
       setRepairCount(repairs.length)
       setPropertyCount(properties.length)
+      setCommunityCount(new Set(properties.map((property) => property.tenantId)).size)
       setCommunityName(properties[0]?.communityName ?? null)
     } catch {
-      setRepairCount(0)
-      setPropertyCount(0)
+      // 汇总请求失败时不把未知数量误显示为 0，避免用户误判名下房产或历史记录。
+      setRepairCount(null)
+      setPropertyCount(null)
+      setCommunityCount(null)
       setCommunityName(null)
     }
   })
@@ -585,100 +587,116 @@ function AuthenticatedOwnerProfile({ user }: { user: UserInfo }) {
     })
   }
 
-  const groups: { items: ProfileRow[] }[] = [
+  const groups: { title: string; items: ProfileRow[] }[] = [
     {
+      title: '社区服务',
       items: [
-        { icon: 'home', label: '我的房产', sub: `${propertyCount} 套`, onClick: () => Taro.navigateTo({ url: '/pages/owner/my-properties/index' }) },
+        { icon: 'home', label: '我的房产', sub: propertyCount == null ? '暂不可用' : `${propertyCount} 套`, onClick: () => Taro.navigateTo({ url: '/pages/owner/my-properties/index' }) },
         { icon: 'file', label: '我的投票历史', onClick: () => Taro.navigateTo({ url: '/pages/owner/vote-history/index' }) },
-        { icon: 'wrench', label: '我的报修单', badge: repairCount, onClick: () => Taro.switchTab({ url: '/pages/owner/repair-list/index' }) }
+        { icon: 'wrench', label: '我的报修单', badge: repairCount ?? undefined, onClick: () => Taro.switchTab({ url: '/pages/owner/repair-list/index' }) }
       ]
     },
     {
+      title: '账号与安全',
       items: accountItems
     }
   ]
 
+  const propertySummary = propertyCount == null
+    ? '房产信息暂不可用'
+    : propertyCount === 0
+      ? '尚未绑定房产'
+      : communityCount != null && communityCount > 1
+        ? `名下 ${propertyCount} 套房产，分布于 ${communityCount} 个小区`
+        : `${communityName ?? '当前账户'} · 名下 ${propertyCount} 套房产`
+
   return (
-    <ScrollView scrollY className="min-h-screen motion-screen-enter" style={{ backgroundColor: '#F4F6FA', paddingBottom: '200rpx' }}>
-      <View style={{ backgroundColor: '#1B4F9C', paddingBottom: '48rpx' }}>
-        <MockStatusBar light />
-        <View className="flex items-center" style={{ gap: '24rpx', padding: '16rpx 40rpx 0' }}>
-          <View
-            className="flex items-center justify-center shrink-0"
-            style={{ width: '120rpx', height: '120rpx', borderRadius: '999rpx', backgroundColor: 'rgba(255,255,255,0.16)', overflow: 'hidden' }}
-          >
-            {avatarUrl ? (
-              <Image src={avatarUrl} mode="aspectFill" style={{ width: '120rpx', height: '120rpx' }} />
-            ) : (
-              <Text style={{ color: '#FFFFFF', fontSize: '48rpx', fontWeight: 700 }}>{avatarTextOf(displayName)}</Text>
-            )}
-          </View>
-          <View className="flex-1" style={{ minWidth: 0 }}>
-            <View className="flex items-center" style={{ gap: '16rpx' }}>
-              <Text style={{ color: '#FFFFFF', fontSize: '38rpx', fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{displayName}</Text>
-              <View style={{ flexShrink: 0, padding: '4rpx 12rpx', borderRadius: '8rpx', backgroundColor: 'rgba(255,255,255,0.18)' }}>
-                <Text style={{ color: '#FFFFFF', fontSize: '20rpx', fontWeight: 600 }}>{authMeta.label}</Text>
+    <View className="min-h-screen motion-screen-enter" style={{ backgroundColor: '#F4F6FA' }}>
+      <OwnerTabPageHeader title="我的" description="管理身份、房产与个人服务" />
+
+      <View style={{ padding: '2rpx 32rpx 200rpx' }}>
+        <View className="bg-white" style={{ border: '1rpx solid #DCE3EC', borderRadius: '16rpx', overflow: 'hidden' }}>
+          <View className="flex items-center" style={{ gap: '20rpx', padding: '26rpx 24rpx' }}>
+            <View
+              className="flex items-center justify-center shrink-0"
+              style={{ width: '88rpx', height: '88rpx', borderRadius: '999rpx', backgroundColor: '#EAF1FB', overflow: 'hidden' }}
+            >
+              {avatarUrl ? (
+                <Image src={avatarUrl} mode="aspectFill" style={{ width: '88rpx', height: '88rpx' }} />
+              ) : (
+                <Text style={{ color: '#1B4F9C', fontSize: '38rpx', fontWeight: 700 }}>{avatarTextOf(displayName)}</Text>
+              )}
+            </View>
+            <View className="flex-1" style={{ minWidth: 0 }}>
+              <View className="flex items-center" style={{ gap: '12rpx' }}>
+                <Text style={{ color: '#1A2230', fontSize: '32rpx', fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{displayName}</Text>
+                <View style={{ flexShrink: 0, padding: '4rpx 10rpx', borderRadius: '8rpx', backgroundColor: authMeta.bg }}>
+                  <Text style={{ color: authMeta.color, fontSize: '19rpx', fontWeight: 600 }}>{authMeta.label}</Text>
+                </View>
               </View>
+              <Text style={{ display: 'block', marginTop: '7rpx', color: '#647184', fontSize: '23rpx' }}>
+                {propertySummary}
+              </Text>
             </View>
-            <Text style={{ display: 'block', marginTop: '8rpx', color: 'rgba(255,255,255,0.78)', fontSize: '26rpx' }}>
-              {communityName ? `${communityName} · 名下 ${propertyCount} 套房产` : '尚未绑定房产'}
-            </Text>
           </View>
-        </View>
-      </View>
-
-      <View style={{ padding: '0 32rpx', marginTop: '-24rpx' }}>
-        <View className="flex bg-white" style={{ borderRadius: '20rpx', padding: '8rpx', boxShadow: '0 2rpx 16rpx rgba(20,60,120,0.06)' }}>
-          {[
-            { n: String(propertyCount), l: '名下房产' },
-            { n: String(repairCount), l: '报修记录' }
-          ].map((item, index) => (
-            <View key={item.l} className="flex-1 flex flex-col items-center" style={{ padding: '28rpx 0', borderLeft: index > 0 ? '1rpx solid #ECEEF2' : 'none' }}>
-              <Text style={{ color: '#1A2230', fontSize: '40rpx', fontWeight: 700 }}>{item.n}</Text>
-              <Text style={{ marginTop: '6rpx', color: '#5A6677', fontSize: '24rpx' }}>{item.l}</Text>
-            </View>
-          ))}
-        </View>
-
-        {groups.map((group, groupIndex) => (
-          <View
-            key={groupIndex}
-            className={`motion-stagger motion-stagger-${groupIndex + 1} bg-white`}
-            style={{ marginTop: '24rpx', padding: '4rpx 32rpx', borderRadius: '20rpx', boxShadow: '0 2rpx 16rpx rgba(20,60,120,0.06)' }}
-          >
-            {group.items.map((item, index) => (
-              <View
-                key={item.label}
-                className="motion-press flex items-center"
-                onClick={item.onClick}
-                style={{ gap: '20rpx', padding: '28rpx 0', borderTop: index > 0 ? '1rpx solid #ECEEF2' : 'none' }}
-              >
-                <MiniIcon name={item.icon} size={40} color="#1B4F9C" />
-                <Text className="flex-1" style={{ color: '#1A2230', fontSize: '30rpx' }}>{item.label}</Text>
-                {item.badge ? (
-                  <View className="flex items-center justify-center" style={{ minWidth: '36rpx', height: '36rpx', padding: '0 10rpx', borderRadius: '999rpx', backgroundColor: '#D14343' }}>
-                    <Text style={{ color: '#FFFFFF', fontSize: '22rpx', fontWeight: 700 }}>{item.badge}</Text>
-                  </View>
-                ) : item.sub ? (
-                  <Text style={{ color: '#8A93A2', fontSize: '26rpx' }}>{item.sub}</Text>
-                ) : null}
-                <Text style={{ color: '#8A93A2', fontSize: '32rpx' }}>›</Text>
+          <View className="flex" style={{ borderTop: '1rpx solid #E7EBF0' }}>
+            {[
+              { n: propertyCount == null ? '--' : String(propertyCount), l: '名下房产' },
+              { n: repairCount == null ? '--' : String(repairCount), l: '报修记录' }
+            ].map((item, index) => (
+              <View key={item.l} className="flex-1 flex items-baseline justify-center" style={{ gap: '8rpx', padding: '20rpx 0', borderLeft: index > 0 ? '1rpx solid #E7EBF0' : 'none' }}>
+                <Text style={{ color: '#1A2230', fontSize: '30rpx', fontWeight: 700 }}>{item.n}</Text>
+                <Text style={{ color: '#647184', fontSize: '22rpx' }}>{item.l}</Text>
               </View>
             ))}
           </View>
+        </View>
+
+        {groups.map((group, groupIndex) => (
+          <View key={group.title} className={`motion-stagger motion-stagger-${groupIndex + 1}`} style={{ marginTop: '30rpx' }}>
+            <Text style={{ display: 'block', marginBottom: '12rpx', color: '#344054', fontSize: '24rpx', fontWeight: 700 }}>{group.title}</Text>
+            <View className="bg-white" style={{ padding: '0 24rpx', border: '1rpx solid #E1E6EE', borderRadius: '16rpx' }}>
+              {group.items.map((item, index) => (
+                <View
+                  key={item.label}
+                  className="motion-press flex items-center"
+                  onClick={item.onClick}
+                  style={{ gap: '18rpx', minHeight: '96rpx', borderTop: index > 0 ? '1rpx solid #ECEEF2' : 'none' }}
+                >
+                  <View className="flex items-center justify-center" style={{ width: '52rpx', height: '52rpx', borderRadius: '14rpx', backgroundColor: '#EEF3F9' }}>
+                    <MiniIcon name={item.icon} size={29} color="#1B4F9C" />
+                  </View>
+                  <Text className="flex-1" style={{ color: '#1A2230', fontSize: '28rpx' }}>{item.label}</Text>
+                  {item.badge ? (
+                    <View className="flex items-center justify-center" style={{ minWidth: '34rpx', height: '34rpx', padding: '0 9rpx', borderRadius: '999rpx', backgroundColor: '#D14343' }}>
+                      <Text style={{ color: '#FFFFFF', fontSize: '20rpx', fontWeight: 700 }}>{item.badge}</Text>
+                    </View>
+                  ) : item.sub ? (
+                    <Text style={{ color: '#7B8798', fontSize: '23rpx' }}>{item.sub}</Text>
+                  ) : null}
+                  <MiniIcon name="chevron-right" size={26} color="#8A93A2" />
+                </View>
+              ))}
+            </View>
+          </View>
         ))}
 
-        <View className="bg-white" style={{ marginTop: '24rpx', padding: '4rpx 32rpx', borderRadius: '20rpx', boxShadow: '0 2rpx 16rpx rgba(20,60,120,0.06)' }}>
-          {[
-            { icon: 'help' as const, label: '帮助与反馈' },
-            { icon: 'file' as const, label: '关于盘古·业主自治' }
-          ].map((item, index) => (
-            <View key={item.label} className="motion-press flex items-center" onClick={() => toast(item.label)} style={{ gap: '20rpx', padding: '28rpx 0', borderTop: index > 0 ? '1rpx solid #ECEEF2' : 'none' }}>
-              <MiniIcon name={item.icon} size={38} color="#5A6677" />
-              <Text className="flex-1" style={{ color: '#1A2230', fontSize: '30rpx' }}>{item.label}</Text>
-              <Text style={{ color: '#8A93A2', fontSize: '32rpx' }}>›</Text>
-            </View>
-          ))}
+        <View style={{ marginTop: '30rpx' }}>
+          <Text style={{ display: 'block', marginBottom: '12rpx', color: '#344054', fontSize: '24rpx', fontWeight: 700 }}>支持与关于</Text>
+          <View className="bg-white" style={{ padding: '0 24rpx', border: '1rpx solid #E1E6EE', borderRadius: '16rpx' }}>
+            {[
+              { icon: 'help' as const, label: '帮助与反馈' },
+              { icon: 'file' as const, label: '关于盘古·业主自治' }
+            ].map((item, index) => (
+              <View key={item.label} className="motion-press flex items-center" onClick={() => toast(item.label)} style={{ gap: '18rpx', minHeight: '96rpx', borderTop: index > 0 ? '1rpx solid #ECEEF2' : 'none' }}>
+                <View className="flex items-center justify-center" style={{ width: '52rpx', height: '52rpx', borderRadius: '14rpx', backgroundColor: '#F1F3F6' }}>
+                  <MiniIcon name={item.icon} size={29} color="#5A6677" />
+                </View>
+                <Text className="flex-1" style={{ color: '#1A2230', fontSize: '28rpx' }}>{item.label}</Text>
+                <MiniIcon name="chevron-right" size={26} color="#8A93A2" />
+              </View>
+            ))}
+          </View>
         </View>
 
         <Text className="text-center" style={{ display: 'block', margin: '40rpx 0 24rpx', color: '#8A93A2', fontSize: '22rpx' }}>
@@ -696,7 +714,7 @@ function AuthenticatedOwnerProfile({ user }: { user: UserInfo }) {
           }}
         />
       )}
-    </ScrollView>
+    </View>
   )
 }
 

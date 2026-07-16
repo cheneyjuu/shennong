@@ -81,10 +81,10 @@ export default function CustomTabBar() {
         bottom: 0,
         left: 0,
         right: 0,
-        paddingBottom: 'calc(14rpx + env(safe-area-inset-bottom))',
-        backgroundColor: 'rgba(255,255,255,0.96)',
-        borderTop: '1rpx solid #ECEEF2',
-        boxShadow: '0 -10rpx 30rpx rgba(23, 61, 114, 0.05)',
+        paddingBottom: 'calc(12rpx + env(safe-area-inset-bottom))',
+        backgroundColor: '#FFFFFF',
+        borderTop: '1rpx solid #E1E7EF',
+        boxShadow: '0 -8rpx 24rpx rgba(24, 42, 70, 0.04)',
         zIndex: 99
       }}
     >
@@ -92,7 +92,7 @@ export default function CustomTabBar() {
         style={{
           display: 'flex',
           flexDirection: 'row',
-          padding: '12rpx 16rpx 0'
+          padding: '10rpx 16rpx 0'
         }}
       >
         {TABS.map((t, i) => {
@@ -107,8 +107,9 @@ export default function CustomTabBar() {
                 display: 'flex',
                 flexDirection: 'column',
                 alignItems: 'center',
-                gap: '6rpx',
-                padding: '8rpx 0'
+                gap: '5rpx',
+                minHeight: '94rpx',
+                padding: '7rpx 0 3rpx'
               }}
             >
               <View
@@ -116,23 +117,23 @@ export default function CustomTabBar() {
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  width: '64rpx',
-                  height: '56rpx',
-                  borderRadius: '18rpx',
+                  width: '58rpx',
+                  height: '50rpx',
+                  borderRadius: '14rpx',
                   backgroundColor: on ? '#EAF1FB' : 'transparent'
                 }}
               >
                 <MiniIcon
                   name={t.icon}
-                  size={46}
+                  size={42}
                   color={on ? '#1B4F9C' : '#8A93A2'}
-                  stroke={on ? 4 : 3}
+                  stroke={on ? 3.6 : 2.8}
                 />
               </View>
               <Text
                 style={{
-                  fontSize: '22rpx',
-                  fontWeight: on ? 600 : 400,
+                  fontSize: '21rpx',
+                  fontWeight: on ? 700 : 500,
                   color: on ? '#1B4F9C' : '#8A93A2'
                 }}
               >
