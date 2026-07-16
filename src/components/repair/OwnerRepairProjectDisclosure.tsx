@@ -189,9 +189,8 @@ export default function OwnerRepairProjectDisclosurePanel({ disclosure }: Props)
       </View>
 
       <View style={{ marginTop: '30rpx', paddingTop: '28rpx', borderTop: '1rpx solid #ECEEF2' }}>
-        <SectionTitle>问题与实施范围</SectionTitle>
-        <RichTextBlock title="问题原因" html={plan.problemCause} />
-        <RichTextBlock title="实施范围" html={plan.implementationScope} />
+        <SectionTitle>问题与维修方案</SectionTitle>
+        <RichTextBlock title="方案正文" html={plan.planDescription} />
       </View>
 
       <View style={{ marginTop: '30rpx', paddingTop: '28rpx', borderTop: '1rpx solid #ECEEF2' }}>

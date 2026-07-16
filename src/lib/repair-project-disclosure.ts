@@ -44,8 +44,7 @@ export interface OwnerRepairProjectDisclosure {
 export interface OwnerRepairPublishedPlan {
   planId: number
   versionNo: number
-  problemCause: string
-  implementationScope: string
+  planDescription: string
   budgetTotal: number
   allocationRuleType: 'BY_BUILDING_AREA' | 'EQUAL_BY_ROOM'
   allocationRuleDescription: string
