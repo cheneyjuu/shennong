@@ -1,4 +1,4 @@
-// 关联业务：将后台披露正文清洗为微信小程序 RichText 可安全展示的标签和属性。
+// 关联业务：将后台披露正文清洗并渲染为微信小程序兼容的盘古文档主题。
 const ALLOWED_TAGS = new Set([
   'p',
   'br',
@@ -15,6 +15,25 @@ const ALLOWED_TAGS = new Set([
   'blockquote',
   'img'
 ])
+
+/** 样式仅由客户端可信映射生成，不接受正文传入的 style，避免锁定内容携带任意样式。 */
+const TRUSTED_TAG_STYLES: Record<string, string> = {
+  p: 'margin:0 0 12px;line-height:1.85;color:#334155;font-size:15px;',
+  h3: 'margin:24px 0 12px;padding-left:10px;border-left:4px solid #2563a6;color:#172238;font-size:18px;font-weight:700;line-height:1.5;',
+  h4: 'margin:18px 0 8px;color:#1f4f79;font-size:16px;font-weight:700;line-height:1.6;',
+  blockquote: 'margin:14px 0;padding:12px 14px;border-left:4px solid #d99a2b;background-color:#fff8e8;color:#5d513a;font-size:14px;line-height:1.8;',
+  ul: 'margin:10px 0 14px;padding-left:24px;color:#334155;',
+  ol: 'margin:10px 0 14px;padding-left:24px;color:#334155;',
+  li: 'margin:5px 0;line-height:1.8;',
+  strong: 'color:#172238;font-weight:700;',
+  b: 'color:#172238;font-weight:700;',
+  u: 'text-decoration-color:#d99a2b;text-decoration-thickness:2px;text-underline-offset:3px;'
+}
+
+function themedOpenTag(tag: string): string {
+  const style = TRUSTED_TAG_STYLES[tag]
+  return style ? `<${tag} style="${style}">` : `<${tag}>`
+}
 
 function escapeHtml(value: string): string {
   return value
@@ -33,7 +52,7 @@ function plainToHtml(value: string): string {
     .split(/\n{2,}/)
     .map((part) => part.trim())
     .filter(Boolean)
-    .map((part) => `<p>${escapeHtml(part).replace(/\n/g, '<br>')}</p>`)
+    .map((part) => `${themedOpenTag('p')}${escapeHtml(part).replace(/\n/g, '<br>')}</p>`)
     .join('')
 }
 
@@ -54,9 +73,9 @@ function sanitizeHtml(value: string): string {
         if (!/^https:\/\//i.test(src)) return ''
         const altMatch = match.match(/\salt\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i)
         const alt = String(altMatch?.[1] ?? altMatch?.[2] ?? altMatch?.[3] ?? '维修现场图片')
-        return `<img src="${escapeAttribute(src)}" alt="${escapeAttribute(alt)}" style="max-width:100%;height:auto;display:block;margin:12px 0;">`
+        return `<img src="${escapeAttribute(src)}" alt="${escapeAttribute(alt)}" style="max-width:100%;height:auto;display:block;margin:16px auto;border:1px solid #e2e8f0;border-radius:6px;background-color:#f8fafc;">`
       }
-      return match.startsWith('</') ? `</${safeTag}>` : `<${safeTag}>`
+      return match.startsWith('</') ? `</${safeTag}>` : themedOpenTag(safeTag)
     })
 }
 
