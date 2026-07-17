@@ -47,6 +47,34 @@ function escapeAttribute(value: string): string {
   return escapeHtml(value).replace(/'/g, '&#39;')
 }
 
+/**
+ * 后端 HTML 已转义属性实体；先解码一次再统一序列化，避免签名 URL 中的 &amp;
+ * 被重复转义为 &amp;amp;，导致微信 RichText 请求了错误的 OSS 地址。
+ */
+function decodeAttribute(value: string): string {
+  return value.replace(
+    /&(?:#(\d+)|#x([0-9a-f]+)|amp|quot|apos|lt|gt);/gi,
+    (entity, decimal: string | undefined, hexadecimal: string | undefined) => {
+      if (decimal || hexadecimal) {
+        const codePoint = Number.parseInt(decimal ?? hexadecimal ?? '', decimal ? 10 : 16)
+        if (!Number.isFinite(codePoint) || codePoint <= 0 || codePoint > 0x10ffff
+          || (codePoint >= 0xd800 && codePoint <= 0xdfff)) {
+          return entity
+        }
+        return String.fromCodePoint(codePoint)
+      }
+      switch (entity.toLowerCase()) {
+        case '&amp;': return '&'
+        case '&quot;': return '"'
+        case '&apos;': return "'"
+        case '&lt;': return '<'
+        case '&gt;': return '>'
+        default: return entity
+      }
+    }
+  )
+}
+
 function plainToHtml(value: string): string {
   return value
     .split(/\n{2,}/)
@@ -69,10 +97,10 @@ function sanitizeHtml(value: string): string {
       if (safeTag === 'img') {
         if (match.startsWith('</')) return ''
         const srcMatch = match.match(/\ssrc\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i)
-        const src = String(srcMatch?.[1] ?? srcMatch?.[2] ?? srcMatch?.[3] ?? '')
+        const src = decodeAttribute(String(srcMatch?.[1] ?? srcMatch?.[2] ?? srcMatch?.[3] ?? ''))
         if (!/^https:\/\//i.test(src)) return ''
         const altMatch = match.match(/\salt\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i)
-        const alt = String(altMatch?.[1] ?? altMatch?.[2] ?? altMatch?.[3] ?? '维修现场图片')
+        const alt = decodeAttribute(String(altMatch?.[1] ?? altMatch?.[2] ?? altMatch?.[3] ?? '维修现场图片'))
         return `<img src="${escapeAttribute(src)}" alt="${escapeAttribute(alt)}" style="max-width:100%;height:auto;display:block;margin:16px auto;border:1px solid #e2e8f0;border-radius:6px;background-color:#f8fafc;">`
       }
       return match.startsWith('</') ? `</${safeTag}>` : themedOpenTag(safeTag)

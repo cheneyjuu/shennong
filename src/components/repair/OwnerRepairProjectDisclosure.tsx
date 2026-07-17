@@ -137,6 +137,9 @@ export default function OwnerRepairProjectDisclosurePanel({ disclosure }: Props)
   const { plan } = disclosure
   const [openingAttachmentId, setOpeningAttachmentId] = useState<number | null>(null)
   const ownerAcceptanceRule = acceptanceRule(plan)
+  const projectItemOrdinalById = new Map(
+    plan.items.map((item, index) => [item.itemId, index + 1])
+  )
 
   async function openAttachment(attachment: PublishedAttachment) {
     setOpeningAttachmentId(attachment.attachmentId)
@@ -200,7 +203,7 @@ export default function OwnerRepairProjectDisclosurePanel({ disclosure }: Props)
             <View className="flex items-start justify-between" style={{ gap: '18rpx' }}>
               <View className="flex-1">
                 <Text style={{ display: 'block', fontSize: '25rpx', fontWeight: 600, color: '#1A2230' }}>
-                  {item.itemNo} · {item.workContent}
+                  第 {index + 1} 项 · {item.workContent}
                 </Text>
                 <Text style={{ display: 'block', marginTop: '7rpx', fontSize: '22rpx', color: '#687384' }}>
                   {item.locationText || '项目范围内'} · {item.quantity} {item.unit} × ¥{money(item.estimatedUnitPrice)}
@@ -279,7 +282,11 @@ export default function OwnerRepairProjectDisclosurePanel({ disclosure }: Props)
                   <View key={`${line.projectItemId}-${line.lineNo}`} style={{ marginTop: '16rpx', paddingTop: index === 0 ? 0 : '16rpx', borderTop: index === 0 ? 'none' : '1rpx solid #E5EBF3' }}>
                     <View className="flex items-start justify-between" style={{ gap: '14rpx' }}>
                       <View className="flex-1" style={{ minWidth: 0 }}>
-                        <Text style={{ display: 'block', fontSize: '23rpx', fontWeight: 600, color: '#303947' }}>{line.projectItemNo} · {line.itemName}</Text>
+                        <Text style={{ display: 'block', fontSize: '23rpx', fontWeight: 600, color: '#303947' }}>
+                          {projectItemOrdinalById.has(line.projectItemId)
+                            ? `第 ${projectItemOrdinalById.get(line.projectItemId)} 项 · ${line.itemName}`
+                            : line.itemName}
+                        </Text>
                         <Text style={{ display: 'block', marginTop: '5rpx', fontSize: '21rpx', color: '#687384', lineHeight: 1.55 }}>
                           {[line.specificationModel, line.brand].filter(Boolean).join(' · ') || '按报价原件执行'}
                         </Text>
