@@ -47,6 +47,14 @@ function escapeAttribute(value: string): string {
   return escapeHtml(value).replace(/'/g, '&#39;')
 }
 
+function escapeUrlAttribute(value: string): string {
+  return value
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;')
+}
+
 /**
  * 后端 HTML 已转义属性实体；先解码一次再统一序列化，避免签名 URL 中的 &amp;
  * 被重复转义为 &amp;amp;，导致微信 RichText 请求了错误的 OSS 地址。
@@ -101,7 +109,7 @@ function sanitizeHtml(value: string): string {
         if (!/^https:\/\//i.test(src)) return ''
         const altMatch = match.match(/\salt\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i)
         const alt = decodeAttribute(String(altMatch?.[1] ?? altMatch?.[2] ?? altMatch?.[3] ?? '维修现场图片'))
-        return `<img src="${escapeAttribute(src)}" alt="${escapeAttribute(alt)}" style="max-width:100%;height:auto;display:block;margin:16px auto;border:1px solid #e2e8f0;border-radius:6px;background-color:#f8fafc;">`
+        return `<img src="${escapeUrlAttribute(src)}" alt="${escapeAttribute(alt)}" style="max-width:100%;height:auto;display:block;margin:16px auto;border:1px solid #e2e8f0;border-radius:6px;background-color:#f8fafc;">`
       }
       return match.startsWith('</') ? `</${safeTag}>` : themedOpenTag(safeTag)
     })
