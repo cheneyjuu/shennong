@@ -125,6 +125,20 @@ export interface RepairOwnerLocalDecision {
   myChoice?: 'AGREE' | 'DISAGREE' | 'ABSTAIN' | null
 }
 
+/** 锁定维修工程方案进入在线征询后，费用承担范围内业主收到的 C 端表决任务。 */
+export interface RepairProjectDecisionTask {
+  decisionId: number
+  projectId: number
+  planId: number
+  projectNo: string
+  projectName: string
+  scopeLabel: string
+  roomId: number
+  roomName: string
+  buildArea: number
+  myChoice?: 'AGREE' | 'DISAGREE' | 'ABSTAIN' | null
+}
+
 export interface RepairAttachmentPreviewTicket {
   attachmentId: number
   originalFileName: string
@@ -305,6 +319,21 @@ export function submitMyRepairLocalDecisionVote(
   input: { opid: number; choice: 'AGREE' | 'DISAGREE' | 'ABSTAIN' }
 ): Promise<RepairOwnerLocalDecision> {
   return apiPost<RepairOwnerLocalDecision>(`/me/repair-local-decisions/${decisionId}/votes`, input)
+}
+
+export function listMyRepairProjectDecisionTasks(): Promise<RepairProjectDecisionTask[]> {
+  return apiGet<RepairProjectDecisionTask[]>('/me/repair-projects/decisions')
+}
+
+export function getMyRepairProjectDecisionTask(decisionId: number): Promise<RepairProjectDecisionTask> {
+  return apiGet<RepairProjectDecisionTask>(`/me/repair-projects/decisions/${decisionId}`)
+}
+
+export function submitMyRepairProjectDecisionVote(
+  decisionId: number,
+  input: { roomId: number; choice: 'AGREE' | 'DISAGREE' | 'ABSTAIN' }
+): Promise<RepairProjectDecisionTask> {
+  return apiPost<RepairProjectDecisionTask>(`/me/repair-projects/decisions/${decisionId}/votes`, input)
 }
 
 export function getMyRepairDecisionQuotePreview(

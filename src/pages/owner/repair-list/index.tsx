@@ -6,10 +6,12 @@ import {
   formatRepairPlace,
   isRepairClosed,
   listMyRepairLocalDecisions,
+  listMyRepairProjectDecisionTasks,
   listMyRepairProjectAcceptanceTasks,
   listMyRepairs,
   REPAIR_STATUS_LABEL,
   type RepairOwnerLocalDecision,
+  type RepairProjectDecisionTask,
   type RepairProjectAcceptanceTask,
   type RepairWorkOrder
 } from '@/lib/repair'
@@ -37,6 +39,7 @@ export default function OwnerRepairList() {
   const isOwner = useStore((state) => state.user?.identity_type === 'C_USER')
   const [items, setItems] = useState<RepairWorkOrder[]>([])
   const [localDecisions, setLocalDecisions] = useState<RepairOwnerLocalDecision[]>([])
+  const [projectDecisionTasks, setProjectDecisionTasks] = useState<RepairProjectDecisionTask[]>([])
   const [acceptanceTasks, setAcceptanceTasks] = useState<RepairProjectAcceptanceTask[]>([])
   const [loading, setLoading] = useState(true)
   const [filter, setFilter] = useState<RepairFilter>('ALL')
@@ -44,13 +47,15 @@ export default function OwnerRepairList() {
   async function reload() {
     setLoading(true)
     try {
-      const [repairs, decisions, projectAcceptances] = await Promise.all([
+      const [repairs, decisions, projectDecisions, projectAcceptances] = await Promise.all([
         listMyRepairs(),
         listMyRepairLocalDecisions(),
+        isOwner ? listMyRepairProjectDecisionTasks() : Promise.resolve([]),
         isOwner ? listMyRepairProjectAcceptanceTasks() : Promise.resolve([])
       ])
       setItems(repairs)
       setLocalDecisions(decisions)
+      setProjectDecisionTasks(projectDecisions)
       setAcceptanceTasks(projectAcceptances)
     } catch (error) {
       Taro.showToast({ title: error instanceof Error ? error.message : '报修加载失败', icon: 'none' })
@@ -70,6 +75,7 @@ export default function OwnerRepairList() {
 
   const activeCount = items.filter(isOwnerRepairActive).length
   const pendingWorkOrderIds = new Set(localDecisions.map((decision) => decision.workOrderId))
+  const visibleProjectDecisionTasks = filter === 'CLOSED' ? [] : projectDecisionTasks
   const visibleAcceptanceTasks = filter === 'CLOSED' ? [] : acceptanceTasks
   const filteredItems = items.filter((item) => {
     if (filter === 'ACTIVE') return isOwnerRepairActive(item)
@@ -105,6 +111,39 @@ export default function OwnerRepairList() {
             <CardListSkeleton count={3} cardHeight="210rpx" />
           ) : (
             <>
+              {visibleProjectDecisionTasks.length > 0 && (
+                <View style={{ marginBottom: '26rpx' }}>
+                  <View className="flex items-center justify-between" style={{ margin: '0 2rpx 13rpx' }}>
+                    <View className="flex items-center" style={{ gap: '9rpx' }}>
+                      <MiniIcon name="vote" size={26} color="#1B4F9C" />
+                      <Text style={{ fontSize: '28rpx', fontWeight: 700, color: '#172238' }}>待我表决</Text>
+                    </View>
+                    <Text style={{ color: '#8A430A', fontSize: '21rpx', fontWeight: 600 }}>{visibleProjectDecisionTasks.length} 项</Text>
+                  </View>
+                  <View className="flex flex-col" style={{ gap: '14rpx' }}>
+                    {visibleProjectDecisionTasks.map((task) => (
+                      <View
+                        key={task.decisionId}
+                        className="motion-card bg-white"
+                        hoverClass="repair-card-hover"
+                        onClick={() => Taro.navigateTo({ url: `/pages/owner/repair-decision/index?decisionId=${task.decisionId}` })}
+                        style={{ padding: '22rpx 24rpx', border: '1rpx solid #D9E3F1', borderLeft: '6rpx solid #1B4F9C', borderRadius: '16rpx' }}
+                      >
+                        <View className="flex items-start justify-between" style={{ gap: '14rpx' }}>
+                          <Text className="flex-1" style={{ fontSize: '28rpx', fontWeight: 700, color: '#172238', lineHeight: 1.45 }}>{task.projectName}</Text>
+                          <View className="flex items-center" style={{ gap: '8rpx', flexShrink: 0 }}>
+                            <Text style={{ fontSize: '21rpx', fontWeight: 700, color: task.myChoice ? '#197A5A' : '#8A430A' }}>{task.myChoice ? '已表决' : '待处理'}</Text>
+                            <MiniIcon name="chevron-right" size={24} color="#748094" />
+                          </View>
+                        </View>
+                        <Text style={{ display: 'block', marginTop: '12rpx', fontSize: '22rpx', color: '#5A6677', lineHeight: 1.6 }}>{task.scopeLabel}</Text>
+                        <Text style={{ display: 'block', marginTop: '6rpx', fontSize: '21rpx', color: '#7A8595' }}>{task.roomName || `房屋 ${task.roomId}`} · {Number(task.buildArea).toLocaleString('zh-CN', { maximumFractionDigits: 2 })} ㎡</Text>
+                      </View>
+                    ))}
+                  </View>
+                </View>
+              )}
+
               {visibleAcceptanceTasks.length > 0 && (
                 <View style={{ marginBottom: '26rpx' }}>
                   <View className="flex items-center justify-between" style={{ margin: '0 2rpx 13rpx' }}>
@@ -145,7 +184,7 @@ export default function OwnerRepairList() {
                 </View>
               )}
 
-              {filteredItems.length === 0 ? (
+              {filteredItems.length === 0 && visibleProjectDecisionTasks.length === 0 && visibleAcceptanceTasks.length === 0 ? (
                 <View className="bg-white flex flex-col items-center" style={{ marginTop: visibleAcceptanceTasks.length > 0 ? '12rpx' : '80rpx', padding: '60rpx 32rpx', borderRadius: '16rpx', textAlign: 'center' }}>
                   <View className="flex items-center justify-center" style={{ width: '88rpx', height: '88rpx', borderRadius: '24rpx', backgroundColor: '#FFF0DF' }}>
                     <MiniIcon name="wrench" size={42} color="#B75C12" />

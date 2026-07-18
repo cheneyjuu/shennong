@@ -27,7 +27,7 @@ export type RepairProjectEvidenceStage =
   | 'ACCEPTANCE'
 
 export interface OwnerRepairProjectDisclosure {
-  workOrderId: number
+  workOrderId?: number | null
   projectId: number
   projectNo: string
   projectName: string
@@ -145,5 +145,22 @@ export function getMyRepairProjectAttachmentTicket(
 ): Promise<OwnerRepairProjectAttachmentTicket> {
   return apiGet<OwnerRepairProjectAttachmentTicket>(
     `/me/repair-projects/by-work-order/${workOrderId}/attachments/${attachmentId}/download-ticket`
+  )
+}
+
+export function getMyRepairProjectDecisionDisclosure(
+  decisionId: number
+): Promise<OwnerRepairProjectDisclosure | null> {
+  return apiGet<OwnerRepairProjectDisclosure | null>(
+    `/me/repair-projects/decisions/${decisionId}/disclosure`
+  )
+}
+
+export function getMyRepairProjectDecisionAttachmentTicket(
+  decisionId: number,
+  attachmentId: number
+): Promise<OwnerRepairProjectAttachmentTicket> {
+  return apiGet<OwnerRepairProjectAttachmentTicket>(
+    `/me/repair-projects/decisions/${decisionId}/attachments/${attachmentId}/download-ticket`
   )
 }

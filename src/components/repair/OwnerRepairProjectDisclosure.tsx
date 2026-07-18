@@ -6,12 +6,14 @@ import { MiniappRichText } from '@/components/common/MiniappRichText'
 import MiniIcon from '@/components/common/MiniIcon'
 import {
   getMyRepairProjectAttachmentTicket,
+  getMyRepairProjectDecisionAttachmentTicket,
   type OwnerRepairProjectDisclosure,
   type OwnerRepairPublishedPlan
 } from '@/lib/repair-project-disclosure'
 
 interface Props {
   disclosure: OwnerRepairProjectDisclosure
+  decisionId?: number
 }
 
 type PublishedAttachment = OwnerRepairPublishedPlan['attachments'][number]
@@ -133,7 +135,7 @@ function acceptanceRule(plan: OwnerRepairPublishedPlan): string | null {
   return `至少 ${plan.minimumAffectedOwnerAcceptors} 位受影响业主参与，同意比例不低于 ${ratio(plan.affectedOwnerApprovalRatio ?? 0)}`
 }
 
-export default function OwnerRepairProjectDisclosurePanel({ disclosure }: Props) {
+export default function OwnerRepairProjectDisclosurePanel({ disclosure, decisionId }: Props) {
   const { plan } = disclosure
   const [openingAttachmentId, setOpeningAttachmentId] = useState<number | null>(null)
   const ownerAcceptanceRule = acceptanceRule(plan)
@@ -145,7 +147,10 @@ export default function OwnerRepairProjectDisclosurePanel({ disclosure }: Props)
     setOpeningAttachmentId(attachment.attachmentId)
     Taro.showLoading({ title: '正在打开资料' })
     try {
-      const ticket = await getMyRepairProjectAttachmentTicket(disclosure.workOrderId, attachment.attachmentId)
+      if (!decisionId && !disclosure.workOrderId) throw new Error('当前方案缺少附件访问凭据')
+      const ticket = decisionId
+        ? await getMyRepairProjectDecisionAttachmentTicket(decisionId, attachment.attachmentId)
+        : await getMyRepairProjectAttachmentTicket(Number(disclosure.workOrderId), attachment.attachmentId)
       if (attachment.contentType.startsWith('image/')) {
         await Taro.previewImage({ current: ticket.downloadUrl, urls: [ticket.downloadUrl] })
         return
