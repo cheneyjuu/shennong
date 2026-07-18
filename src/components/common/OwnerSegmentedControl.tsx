@@ -10,22 +10,31 @@ export interface OwnerSegmentOption<Key extends string> {
 interface OwnerSegmentedControlProps<Key extends string> {
   value: Key
   options: OwnerSegmentOption<Key>[]
+  tone?: 'light' | 'floating'
   onChange: (value: Key) => void
 }
 
 export default function OwnerSegmentedControl<Key extends string>({
   value,
   options,
+  tone = 'light',
   onChange
 }: OwnerSegmentedControlProps<Key>) {
+  const isFloating = tone === 'floating'
+
   return (
     <View
       className="flex"
       style={{
         width: '100%',
         padding: '6rpx',
+        boxSizing: 'border-box',
+        border: isFloating ? '1rpx solid rgba(216,225,236,0.96)' : '1rpx solid #DDE4ED',
         borderRadius: '16rpx',
-        backgroundColor: '#E7EBF1',
+        backgroundColor: isFloating ? '#F6F8FB' : '#E9EDF3',
+        boxShadow: isFloating
+          ? '0 18rpx 42rpx -18rpx rgba(10,38,72,0.38), 0 3rpx 10rpx rgba(21,52,88,0.08)'
+          : 'none',
         gap: '4rpx'
       }}
     >
@@ -38,11 +47,14 @@ export default function OwnerSegmentedControl<Key extends string>({
             className="motion-tab-item flex flex-1 items-center justify-center"
             style={{
               minWidth: 0,
-              height: '64rpx',
+              height: '68rpx',
               padding: '0 6rpx',
-              borderRadius: '12rpx',
+              border: selected ? '1rpx solid #E1E7EF' : '1rpx solid transparent',
+              borderRadius: '11rpx',
               backgroundColor: selected ? '#FFFFFF' : 'transparent',
-              boxShadow: selected ? '0 2rpx 8rpx rgba(24, 42, 70, 0.08)' : 'none',
+              boxShadow: selected
+                ? '0 4rpx 12rpx rgba(24, 50, 84, 0.1)'
+                : 'none',
               gap: '5rpx'
             }}
           >
@@ -60,7 +72,14 @@ export default function OwnerSegmentedControl<Key extends string>({
               {option.label}
             </Text>
             {typeof option.count === 'number' && option.count > 0 && (
-              <Text style={{ flexShrink: 0, color: selected ? '#1B4F9C' : '#8791A0', fontSize: '19rpx', fontWeight: 600 }}>
+              <Text
+                style={{
+                  flexShrink: 0,
+                  color: selected ? '#1B4F9C' : '#8791A0',
+                  fontSize: '19rpx',
+                  fontWeight: 600
+                }}
+              >
                 {option.count}
               </Text>
             )}

@@ -6,8 +6,10 @@ import { listOwnerSubjects, type OwnerSubject, type SubjectStatus } from '@/lib/
 import { getSubjectProgress, type SubjectProgress } from '@/lib/voting-progress'
 import MiniIcon from '@/components/common/MiniIcon'
 import { CardListSkeleton } from '@/components/common/CardListSkeleton'
+import OwnerEmptyState from '@/components/common/OwnerEmptyState'
 import OwnerTabPageHeader from '@/components/common/OwnerTabPageHeader'
 import OwnerSegmentedControl from '@/components/common/OwnerSegmentedControl'
+import useStore from '@/lib/store'
 
 /* ─── Tab 与议题类型 token（对齐设计稿） ─── */
 const TABS: { key: SubjectStatus; label: string }[] = [
@@ -101,13 +103,16 @@ function DualProgress({ progress }: { progress: SubjectProgress }) {
 
 /** 议事列表只呈现后端议题与双过半进度，不用类型模板替代真实议题摘要或进度。 */
 export default function VotingList() {
+  const tenantName = useStore((state) => state.user?.tenant_name?.trim() || null)
   const [tab, setTab] = useState<SubjectStatus>('VOTING')
   const [allSubjects, setAllSubjects] = useState<OwnerSubject[]>([])
   const [progressById, setProgressById] = useState<Record<number, SubjectProgress>>({})
   const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState<string | null>(null)
 
   async function reload() {
     setLoading(true)
+    setLoadError(null)
     try {
       // 一次拉所有状态供 Tab 计数；列表按当前 tab 过滤
       const list = await listOwnerSubjects({ size: 50 })
@@ -130,7 +135,9 @@ export default function VotingList() {
       })
       setProgressById(next)
     } catch (e) {
-      Taro.showToast({ title: e instanceof Error ? e.message : '加载失败', icon: 'none' })
+      const message = e instanceof Error ? e.message : '议题加载失败'
+      setLoadError(message)
+      Taro.showToast({ title: message, icon: 'none' })
     } finally {
       setLoading(false)
     }
@@ -145,31 +152,46 @@ export default function VotingList() {
     ...item,
     count: allSubjects.filter((subject) => subject.status === item.key).length
   }))
+  const alternateTab = tabOptions.find((item) => item.key !== tab && item.count > 0)
 
   return (
     <View className="min-h-screen flex flex-col motion-screen-enter" style={{ backgroundColor: '#F4F6FA' }}>
       <View className="sticky top-0 z-10">
-        <OwnerTabPageHeader title="社区议事" description="查看公示、参与表决，并追踪依法公开的结果">
-          <OwnerSegmentedControl value={tab} options={tabOptions} onChange={setTab} />
+        <OwnerTabPageHeader
+          title="社区议事"
+          description={tenantName ? `${tenantName} · 公示与表决` : '社区公示与表决'}
+          tone="service"
+        >
+          <OwnerSegmentedControl value={tab} options={tabOptions} tone="floating" onChange={setTab} />
         </OwnerTabPageHeader>
       </View>
 
       <View className="flex-1" style={{ minHeight: 0 }}>
-        <View style={{ padding: '10rpx 32rpx 200rpx' }}>
+        <View style={{ padding: '28rpx 32rpx 200rpx' }}>
           {loading ? (
             <CardListSkeleton count={3} cardHeight="254rpx" />
+          ) : loadError && allSubjects.length === 0 ? (
+            <OwnerEmptyState
+              icon="alert"
+              title="议题暂时无法加载"
+              description="请检查网络后重试。已公开议题与表决结果不会因本次加载失败而改变。"
+              iconColor="#A45C10"
+              iconBackground="#FFF0D7"
+              actionLabel="重新加载"
+              onAction={() => void reload()}
+            />
           ) : filtered.length === 0 ? (
-            <View
-              className="flex flex-col items-center"
-              style={{ marginTop: '132rpx', padding: '64rpx 24rpx', borderRadius: '16rpx', backgroundColor: '#FFFFFF' }}
-            >
-              <View className="flex items-center justify-center" style={{ width: '88rpx', height: '88rpx', borderRadius: '24rpx', backgroundColor: '#EAF1FB' }}>
-                <MiniIcon name="vote" size={42} color="#1B4F9C" />
-              </View>
-              <Text style={{ fontSize: '27rpx', color: '#5A6677', marginTop: '22rpx' }}>
-                暂无{STATUS_EMPTY_LABEL[tab]}的议题
-              </Text>
-            </View>
+            <OwnerEmptyState
+              icon="vote"
+              title={`暂无${STATUS_EMPTY_LABEL[tab]}的议题`}
+              description={alternateTab
+                ? '其他阶段仍有公开议题，可切换查看完整进展与依法公开的结果。'
+                : `当前小区尚无${STATUS_EMPTY_LABEL[tab]}议题，发布后会在对应阶段展示。`}
+              iconColor="#1B4F9C"
+              iconBackground="#EAF1FB"
+              actionLabel={alternateTab ? `查看${alternateTab.label} ${alternateTab.count} 项` : undefined}
+              onAction={alternateTab ? () => setTab(alternateTab.key) : undefined}
+            />
           ) : (
             <View className="flex flex-col" style={{ gap: '18rpx' }}>
               {filtered.map((s) => {
@@ -181,9 +203,11 @@ export default function VotingList() {
                     onClick={() => Taro.navigateTo({ url: subjectDetailUrl(s) })}
                     className="motion-card motion-stagger bg-white"
                     style={{
-                      padding: '24rpx',
+                      padding: '25rpx 24rpx',
                       borderRadius: '16rpx',
-                      border: '1rpx solid #E1E7EF'
+                      border: '1rpx solid #E1E7EF',
+                      borderLeft: `5rpx solid ${meta.color}`,
+                      boxShadow: '0 14rpx 34rpx -28rpx rgba(24,50,84,0.5)'
                     }}
                   >
                     <View className="flex items-center justify-between" style={{ gap: '14rpx' }}>
@@ -231,11 +255,22 @@ export default function VotingList() {
                       <DualProgress progress={progress} />
                     )}
 
-                    <View className="flex items-center justify-end" style={{ marginTop: '18rpx', paddingTop: '15rpx', borderTop: '1rpx solid #E7EBF1', gap: '3rpx' }}>
-                      <Text style={{ color: s.voted ? '#647184' : '#1B4F9C', fontSize: '22rpx', fontWeight: 700 }}>
-                        {progressActionLabel(s)}
-                      </Text>
-                      <MiniIcon name="chevron-right" size={21} color={s.voted ? '#748094' : '#1B4F9C'} stroke={2.3} />
+                    <View className="flex items-center justify-end" style={{ marginTop: '18rpx', paddingTop: '16rpx', borderTop: '1rpx solid #E7EBF1' }}>
+                      <View
+                        className="flex items-center"
+                        style={{
+                          minHeight: '54rpx',
+                          padding: '0 13rpx 0 16rpx',
+                          borderRadius: '10rpx',
+                          backgroundColor: s.voted ? '#F2F4F7' : '#EAF1FB',
+                          gap: '4rpx'
+                        }}
+                      >
+                        <Text style={{ color: s.voted ? '#647184' : '#1B4F9C', fontSize: '22rpx', fontWeight: 700 }}>
+                          {progressActionLabel(s)}
+                        </Text>
+                        <MiniIcon name="chevron-right" size={21} color={s.voted ? '#748094' : '#1B4F9C'} stroke={2.3} />
+                      </View>
                     </View>
                   </View>
                 )

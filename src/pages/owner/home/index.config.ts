@@ -1,6 +1,6 @@
-// 关联业务：业主首页使用浅色社区视觉区承载小区事务入口，状态栏文字保持可读。
+// 关联业务：业主首页以当前小区为首要上下文，深色头部承载房产范围与安全切换入口。
 export default definePageConfig({
   navigationStyle: 'custom',
-  navigationBarTextStyle: 'black',
+  navigationBarTextStyle: 'white',
   enablePullDownRefresh: true
 })

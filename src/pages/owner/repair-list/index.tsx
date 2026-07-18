@@ -20,6 +20,7 @@ import useStore from '@/lib/store'
 import MiniIcon from '@/components/common/MiniIcon'
 import OwnerRepairProgress from '@/components/common/OwnerRepairProgress'
 import { CardListSkeleton } from '@/components/common/CardListSkeleton'
+import OwnerEmptyState from '@/components/common/OwnerEmptyState'
 import OwnerTabPageHeader from '@/components/common/OwnerTabPageHeader'
 import OwnerSegmentedControl from '@/components/common/OwnerSegmentedControl'
 
@@ -37,15 +38,18 @@ function isOwnerRepairActive(order: RepairWorkOrder): boolean {
 
 export default function OwnerRepairList() {
   const isOwner = useStore((state) => state.user?.identity_type === 'C_USER')
+  const tenantName = useStore((state) => state.user?.tenant_name?.trim() || null)
   const [items, setItems] = useState<RepairWorkOrder[]>([])
   const [localDecisions, setLocalDecisions] = useState<RepairOwnerLocalDecision[]>([])
   const [projectDecisionTasks, setProjectDecisionTasks] = useState<RepairProjectDecisionTask[]>([])
   const [acceptanceTasks, setAcceptanceTasks] = useState<RepairProjectAcceptanceTask[]>([])
   const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState<string | null>(null)
   const [filter, setFilter] = useState<RepairFilter>('ALL')
 
   async function reload() {
     setLoading(true)
+    setLoadError(null)
     try {
       const [repairs, decisions, projectDecisions, projectAcceptances] = await Promise.all([
         listMyRepairs(),
@@ -58,7 +62,9 @@ export default function OwnerRepairList() {
       setProjectDecisionTasks(projectDecisions)
       setAcceptanceTasks(projectAcceptances)
     } catch (error) {
-      Taro.showToast({ title: error instanceof Error ? error.message : '报修加载失败', icon: 'none' })
+      const message = error instanceof Error ? error.message : '报修加载失败'
+      setLoadError(message)
+      Taro.showToast({ title: message, icon: 'none' })
     } finally {
       setLoading(false)
     }
@@ -90,62 +96,117 @@ export default function OwnerRepairList() {
         ? activeCount
         : items.length - activeCount
   }))
+  const hasAnyRepairData = items.length > 0 || localDecisions.length > 0 || projectDecisionTasks.length > 0 || acceptanceTasks.length > 0
+  const emptyActionLabel = filter === 'ALL' || items.length === 0
+      ? undefined
+      : `查看全部 ${items.length} 项`
+  const handleEmptyAction = () => setFilter('ALL')
 
   return (
     <View className="min-h-screen flex flex-col motion-screen-enter" style={{ backgroundColor: '#F4F6FA' }}>
       <View style={{ position: 'sticky', top: 0, zIndex: 10 }}>
-        <OwnerTabPageHeader title="维修服务" description="提交报修，并查看方案表决、施工与验收进度">
-          <OwnerSegmentedControl value={filter} options={filterOptions} onChange={setFilter} />
+        <OwnerTabPageHeader
+          title="维修服务"
+          description={tenantName ? `${tenantName} · 报修与工程进度` : '社区报修与工程进度'}
+          tone="service"
+        >
+          <OwnerSegmentedControl value={filter} options={filterOptions} tone="floating" onChange={setFilter} />
         </OwnerTabPageHeader>
       </View>
 
       <View className="flex-1" style={{ minHeight: 0 }}>
+        {/* 新报修是独立于列表查询的主操作，固定放在内容顶部，避免异常状态遮挡入口。 */}
+        <View style={{ padding: '26rpx 32rpx 0' }}>
+          <View
+            onClick={() => Taro.navigateTo({ url: '/pages/owner/repair-submit/index' })}
+            className="motion-card motion-press flex items-center bg-white"
+            style={{
+              minHeight: '112rpx',
+              padding: '18rpx 20rpx',
+              border: '1rpx solid #DDE5EF',
+              borderRadius: '16rpx',
+              boxShadow: '0 14rpx 34rpx -28rpx rgba(24,50,84,0.5)',
+              gap: '18rpx'
+            }}
+          >
+            <View
+              className="flex items-center justify-center"
+              style={{ flexShrink: 0, width: '72rpx', height: '72rpx', borderRadius: '16rpx', backgroundColor: '#FFF0DF' }}
+            >
+              <MiniIcon name="wrench" size={36} color="#B75C12" />
+            </View>
+            <View className="flex-1" style={{ minWidth: 0 }}>
+              <Text style={{ display: 'block', color: '#172238', fontSize: '28rpx', fontWeight: 700 }}>发起报修</Text>
+              <Text style={{ display: 'block', marginTop: '5rpx', color: '#647184', fontSize: '22rpx' }}>
+                提交问题，后续在本页跟进处理进度
+              </Text>
+            </View>
+            <View
+              className="flex items-center justify-center"
+              style={{ flexShrink: 0, width: '58rpx', height: '58rpx', borderRadius: '14rpx', backgroundColor: '#1B4F9C' }}
+            >
+              <MiniIcon name="plus" size={28} color="#FFFFFF" />
+            </View>
+          </View>
+        </View>
+
         <View
           style={{
             width: '100%',
             boxSizing: 'border-box',
-            padding: '10rpx 32rpx calc(220rpx + env(safe-area-inset-bottom))'
+            padding: '18rpx 32rpx calc(200rpx + env(safe-area-inset-bottom))'
           }}
         >
           {loading ? (
             <CardListSkeleton count={3} cardHeight="210rpx" />
           ) : (
             <>
-              {visibleProjectDecisionTasks.length > 0 && (
-                <View style={{ marginBottom: '26rpx' }}>
-                  <View className="flex items-center justify-between" style={{ margin: '0 2rpx 13rpx' }}>
-                    <View className="flex items-center" style={{ gap: '9rpx' }}>
-                      <MiniIcon name="vote" size={26} color="#1B4F9C" />
-                      <Text style={{ fontSize: '28rpx', fontWeight: 700, color: '#172238' }}>待我表决</Text>
-                    </View>
-                    <Text style={{ color: '#8A430A', fontSize: '21rpx', fontWeight: 600 }}>{visibleProjectDecisionTasks.length} 项</Text>
-                  </View>
-                  <View className="flex flex-col" style={{ gap: '14rpx' }}>
-                    {visibleProjectDecisionTasks.map((task) => (
-                      <View
-                        key={task.decisionId}
-                        className="motion-card bg-white"
-                        hoverClass="repair-card-hover"
-                        onClick={() => Taro.navigateTo({ url: `/pages/owner/repair-decision/index?decisionId=${task.decisionId}` })}
-                        style={{ padding: '22rpx 24rpx', border: '1rpx solid #D9E3F1', borderLeft: '6rpx solid #1B4F9C', borderRadius: '16rpx' }}
-                      >
-                        <View className="flex items-start justify-between" style={{ gap: '14rpx' }}>
-                          <Text className="flex-1" style={{ fontSize: '28rpx', fontWeight: 700, color: '#172238', lineHeight: 1.45 }}>{task.projectName}</Text>
-                          <View className="flex items-center" style={{ gap: '8rpx', flexShrink: 0 }}>
-                            <Text style={{ fontSize: '21rpx', fontWeight: 700, color: task.myChoice ? '#197A5A' : '#8A430A' }}>{task.myChoice ? '已表决' : '待处理'}</Text>
-                            <MiniIcon name="chevron-right" size={24} color="#748094" />
-                          </View>
+              {loadError && !hasAnyRepairData ? (
+                <OwnerEmptyState
+                  icon="alert"
+                  title="报修记录暂时无法加载"
+                  description="请检查网络或后端服务后重试，已有报修记录不会因本次加载失败而丢失。"
+                  iconColor="#A45C10"
+                  iconBackground="#FFF0D7"
+                  actionLabel="重新加载"
+                  onAction={() => void reload()}
+                />
+              ) : (
+                <>
+                  {visibleProjectDecisionTasks.length > 0 && (
+                    <View style={{ marginBottom: '26rpx' }}>
+                      <View className="flex items-center justify-between" style={{ margin: '0 2rpx 13rpx' }}>
+                        <View className="flex items-center" style={{ gap: '9rpx' }}>
+                          <MiniIcon name="vote" size={26} color="#1B4F9C" />
+                          <Text style={{ fontSize: '28rpx', fontWeight: 700, color: '#172238' }}>待我表决</Text>
                         </View>
-                        <Text style={{ display: 'block', marginTop: '12rpx', fontSize: '22rpx', color: '#5A6677', lineHeight: 1.6 }}>{task.scopeLabel}</Text>
-                        <Text style={{ display: 'block', marginTop: '6rpx', fontSize: '21rpx', color: '#7A8595' }}>{task.roomName || `房屋 ${task.roomId}`} · {Number(task.buildArea).toLocaleString('zh-CN', { maximumFractionDigits: 2 })} ㎡</Text>
+                        <Text style={{ color: '#8A430A', fontSize: '21rpx', fontWeight: 600 }}>{visibleProjectDecisionTasks.length} 项</Text>
                       </View>
-                    ))}
-                  </View>
-                </View>
-              )}
+                      <View className="flex flex-col" style={{ gap: '14rpx' }}>
+                        {visibleProjectDecisionTasks.map((task) => (
+                          <View
+                            key={task.decisionId}
+                            className="motion-card bg-white"
+                            onClick={() => Taro.navigateTo({ url: `/pages/owner/repair-decision/index?decisionId=${task.decisionId}` })}
+                            style={{ padding: '22rpx 24rpx', border: '1rpx solid #D9E3F1', borderLeft: '6rpx solid #1B4F9C', borderRadius: '16rpx' }}
+                          >
+                            <View className="flex items-start justify-between" style={{ gap: '14rpx' }}>
+                              <Text className="flex-1" style={{ fontSize: '28rpx', fontWeight: 700, color: '#172238', lineHeight: 1.45 }}>{task.projectName}</Text>
+                              <View className="flex items-center" style={{ gap: '8rpx', flexShrink: 0 }}>
+                                <Text style={{ fontSize: '21rpx', fontWeight: 700, color: task.myChoice ? '#197A5A' : '#8A430A' }}>{task.myChoice ? '已表决' : '待处理'}</Text>
+                                <MiniIcon name="chevron-right" size={24} color="#748094" />
+                              </View>
+                            </View>
+                            <Text style={{ display: 'block', marginTop: '12rpx', fontSize: '22rpx', color: '#5A6677', lineHeight: 1.6 }}>{task.scopeLabel}</Text>
+                            <Text style={{ display: 'block', marginTop: '6rpx', fontSize: '21rpx', color: '#7A8595' }}>{task.roomName || `房屋 ${task.roomId}`} · {Number(task.buildArea).toLocaleString('zh-CN', { maximumFractionDigits: 2 })} ㎡</Text>
+                          </View>
+                        ))}
+                      </View>
+                    </View>
+                  )}
 
-              {visibleAcceptanceTasks.length > 0 && (
-                <View style={{ marginBottom: '26rpx' }}>
+                  {visibleAcceptanceTasks.length > 0 && (
+                    <View style={{ marginBottom: '26rpx' }}>
                   <View className="flex items-center justify-between" style={{ margin: '0 2rpx 13rpx' }}>
                     <View className="flex items-center" style={{ gap: '9rpx' }}>
                       <MiniIcon name="task" size={26} color="#1B4F9C" />
@@ -158,7 +219,6 @@ export default function OwnerRepairList() {
                       <View
                         key={task.projectId}
                         className="motion-card bg-white"
-                        hoverClass="repair-card-hover"
                         onClick={() => Taro.navigateTo({ url: `/pages/owner/repair-acceptance/index?projectId=${task.projectId}` })}
                         style={{ padding: '22rpx 24rpx', border: '1rpx solid #D9E3F1', borderLeft: '6rpx solid #1B4F9C', borderRadius: '16rpx' }}
                       >
@@ -181,18 +241,23 @@ export default function OwnerRepairList() {
                       </View>
                     ))}
                   </View>
-                </View>
+                    </View>
+                  )}
+                </>
               )}
 
-              {filteredItems.length === 0 && visibleProjectDecisionTasks.length === 0 && visibleAcceptanceTasks.length === 0 ? (
-                <View className="bg-white flex flex-col items-center" style={{ marginTop: visibleAcceptanceTasks.length > 0 ? '12rpx' : '80rpx', padding: '60rpx 32rpx', borderRadius: '16rpx', textAlign: 'center' }}>
-                  <View className="flex items-center justify-center" style={{ width: '88rpx', height: '88rpx', borderRadius: '24rpx', backgroundColor: '#FFF0DF' }}>
-                    <MiniIcon name="wrench" size={42} color="#B75C12" />
-                  </View>
-                  <Text style={{ display: 'block', marginTop: '20rpx', color: '#5A6677', fontSize: '27rpx' }}>
-                    {filter === 'ALL' ? '暂无报修记录' : filter === 'ACTIVE' ? '暂无处理中的报修' : '暂无已结束的报修'}
-                  </Text>
-                </View>
+              {!loadError && filteredItems.length === 0 && visibleProjectDecisionTasks.length === 0 && visibleAcceptanceTasks.length === 0 ? (
+                <OwnerEmptyState
+                  icon="wrench"
+                  title={filter === 'ALL' ? '暂无报修记录' : filter === 'ACTIVE' ? '暂无处理中的报修' : '暂无已结束的报修'}
+                  description={items.length === 0
+                    ? '公共区域或名下房屋出现问题时，可发起报修并在这里跟进处理记录。'
+                    : '当前筛选下没有记录，可查看全部报修了解其他处理阶段。'}
+                  iconColor="#B75C12"
+                  iconBackground="#FFF0DF"
+                  actionLabel={emptyActionLabel}
+                  onAction={emptyActionLabel ? handleEmptyAction : undefined}
+                />
               ) : (
                 <View className="flex flex-col" style={{ gap: '16rpx' }}>
                   {filteredItems.map((order) => {
@@ -202,12 +267,13 @@ export default function OwnerRepairList() {
                       <View
                         key={order.workOrderId}
                         className="motion-card bg-white"
-                        hoverClass="repair-card-hover"
                         onClick={() => Taro.navigateTo({ url: `/pages/owner/repair-detail/index?id=${order.workOrderId}` })}
                         style={{
-                          padding: '22rpx 24rpx',
+                          padding: '23rpx 24rpx',
                           borderRadius: '16rpx',
-                          border: '1rpx solid #E1E7EF'
+                          border: '1rpx solid #E1E7EF',
+                          borderLeft: `5rpx solid ${statusColor}`,
+                          boxShadow: '0 14rpx 34rpx -28rpx rgba(24,50,84,0.5)'
                         }}
                       >
                         <View className="flex items-start justify-between" style={{ gap: '14rpx' }}>
@@ -247,29 +313,6 @@ export default function OwnerRepairList() {
             </>
           )}
         </View>
-      </View>
-
-      <View
-        onClick={() => Taro.navigateTo({ url: '/pages/owner/repair-submit/index' })}
-        className="motion-press"
-        style={{
-          position: 'fixed',
-          right: '32rpx',
-          bottom: 'calc(160rpx + env(safe-area-inset-bottom))',
-          height: '84rpx',
-          padding: '0 28rpx',
-          borderRadius: '16rpx',
-          backgroundColor: '#1B4F9C',
-          boxShadow: '0 14rpx 34rpx -12rpx rgba(27,79,156,0.5)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          gap: '12rpx',
-          zIndex: 20
-        }}
-      >
-        <MiniIcon name="plus" size={30} color="#FFFFFF" />
-        <Text style={{ color: '#FFFFFF', fontSize: '28rpx', fontWeight: 700 }}>发起报修</Text>
       </View>
     </View>
   )

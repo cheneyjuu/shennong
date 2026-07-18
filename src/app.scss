@@ -28,6 +28,7 @@
   --gov-text-muted: #8A93A2;
   --gov-border: #ECEEF2;
   --gov-bg: #F4F6FA;
+  --motion-ease-out: cubic-bezier(0.23, 1, 0.32, 1);
 }
 
 page {
@@ -382,11 +383,11 @@ scroll-view {
 }
 
 .motion-page-enter {
-  animation: page-enter 360ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: page-enter 200ms var(--motion-ease-out) both;
 }
 
 .motion-nav-enter {
-  animation: nav-enter 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: nav-enter 180ms var(--motion-ease-out) both;
 }
 
 .motion-bell-attention {
@@ -395,41 +396,41 @@ scroll-view {
 }
 
 .motion-press {
-  transition: transform 140ms ease, opacity 140ms ease;
+  transition: transform 140ms var(--motion-ease-out), opacity 120ms ease;
 }
 
 .motion-press:active {
-  opacity: 0.78;
-  transform: scale(0.94);
+  opacity: 0.9;
+  transform: scale(0.97);
 }
 
 /* 关联业务：业主议事、报修和基层工作端使用相同的触达反馈，避免高频事务因装饰性动效增加认知负担。 */
 .motion-screen-enter {
-  animation: screen-enter 340ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: screen-enter 180ms var(--motion-ease-out) both;
 }
 
 .motion-stagger {
-  animation: stagger-enter 400ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: stagger-enter 200ms var(--motion-ease-out) both;
 }
 
 .motion-stagger-1 {
-  animation-delay: 50ms;
+  animation-delay: 20ms;
 }
 
 .motion-stagger-2 {
-  animation-delay: 100ms;
+  animation-delay: 40ms;
 }
 
 .motion-stagger-3 {
-  animation-delay: 150ms;
+  animation-delay: 60ms;
 }
 
 .motion-stagger-4 {
-  animation-delay: 200ms;
+  animation-delay: 80ms;
 }
 
 .motion-card {
-  transition: transform 160ms ease, box-shadow 160ms ease, opacity 160ms ease;
+  transition: transform 150ms var(--motion-ease-out), opacity 120ms ease;
 }
 
 .motion-card:active {
@@ -438,21 +439,17 @@ scroll-view {
 }
 
 .motion-tab-item {
-  transition: transform 160ms ease, opacity 160ms ease;
+  transition: transform 120ms var(--motion-ease-out), opacity 100ms ease;
 }
 
 .motion-tab-item:active {
-  opacity: 0.72;
-  transform: scale(0.9);
-}
-
-.motion-tab-item.is-active {
-  animation: tab-select 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  opacity: 0.86;
+  transform: scale(0.97);
 }
 
 .motion-progress-fill {
   transform-origin: left center;
-  animation: progress-fill 520ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: progress-fill 260ms var(--motion-ease-out) both;
 }
 
 .motion-skeleton {
@@ -462,8 +459,8 @@ scroll-view {
 
 @keyframes screen-enter {
   from {
-    opacity: 0;
-    transform: translateY(14rpx);
+    opacity: 0.72;
+    transform: translateY(6rpx);
   }
   to {
     opacity: 1;
@@ -473,8 +470,8 @@ scroll-view {
 
 @keyframes stagger-enter {
   from {
-    opacity: 0;
-    transform: translateY(18rpx);
+    opacity: 0.5;
+    transform: translateY(10rpx);
   }
   to {
     opacity: 1;
@@ -482,20 +479,13 @@ scroll-view {
   }
 }
 
-@keyframes tab-select {
-  0% {
-    transform: scale(0.92);
-  }
-  100% {
-    transform: scale(1);
-  }
-}
-
 @keyframes progress-fill {
   from {
-    transform: scaleX(0);
+    opacity: 0.7;
+    transform: scaleX(0.04);
   }
   to {
+    opacity: 1;
     transform: scaleX(1);
   }
 }
@@ -516,13 +506,24 @@ scroll-view {
   .motion-bell-attention,
   .motion-screen-enter,
   .motion-stagger,
-  .motion-tab-item.is-active,
   .motion-progress-fill,
   .motion-skeleton,
   .launch-backdrop,
   .launch-shield-mark,
   .launch-animate {
     animation: none;
+  }
+
+  .motion-press,
+  .motion-card,
+  .motion-tab-item {
+    transition-duration: 0.01ms;
+  }
+
+  .motion-press:active,
+  .motion-card:active,
+  .motion-tab-item:active {
+    transform: none;
   }
 
   .launch-animate {

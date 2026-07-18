@@ -1,8 +1,9 @@
 // 关联业务：业主按当前小区查看真实议题与报修状态，并通过后端校验安全切换名下多个小区。
-import { Text, View } from '@tarojs/components'
+import { Swiper, SwiperItem, Text, View } from '@tarojs/components'
 import Taro, { useDidShow, usePullDownRefresh } from '@tarojs/taro'
-import { useState } from 'react'
+import { type ReactNode, useEffect, useState } from 'react'
 import MiniIcon, { type MiniIconName } from '@/components/common/MiniIcon'
+import MockStatusBar from '@/components/common/MockStatusBar'
 import OwnerTabPageHeader from '@/components/common/OwnerTabPageHeader'
 import env from '@/config/env'
 import { switchOwnerTenant } from '@/lib/auth'
@@ -18,6 +19,7 @@ import {
 } from '@/lib/owner-finance'
 import { listOwnerSubjects, type OwnerSubject } from '@/lib/owner-voting'
 import { isRepairClosed, listMyRepairs, type RepairWorkOrder } from '@/lib/repair'
+import { repairStep } from '@/lib/repair-view'
 import useStore from '@/lib/store'
 
 const TYPE_META = {
@@ -35,6 +37,10 @@ const HOME_COLOR = {
   line: '#E1E7EF'
 } as const
 
+const HOME_HEADER_BACKGROUND = 'linear-gradient(135deg, #123A6D 0%, #1B4F9C 54%, #2669AE 100%)'
+const HOME_HEADER_LIGHT = 'linear-gradient(180deg, rgba(255,255,255,0.1) 0%, rgba(255,255,255,0) 48%), linear-gradient(112deg, rgba(255,255,255,0) 42%, rgba(255,255,255,0.08) 100%)'
+const HOME_HEADER_GRID = 'linear-gradient(rgba(255,255,255,0.34) 1rpx, transparent 1rpx), linear-gradient(90deg, rgba(255,255,255,0.28) 1rpx, transparent 1rpx)'
+
 interface CommunityGroup {
   tenantId: number
   name: string
@@ -51,19 +57,42 @@ type LoadResult<T> =
   | { ok: true; data: T }
   | { ok: false; error: string }
 
-interface PriorityTaskProps {
+interface ServiceMetricProps {
+  value: string
+  label: string
+  icon: MiniIconName
+  color: string
+  divider?: boolean
+  onClick?: () => void
+}
+
+interface FocusActionCardProps {
   title: string
   detail: string
   icon: MiniIconName
   color: string
   soft: string
+  actionLabel?: string
   badge?: string
+  onClick?: () => void
+}
+
+interface RepairFocusCardProps {
+  pendingCount: number
+  emergencyCount: number
+  stageCounts: [number, number, number]
   onClick: () => void
 }
 
-interface FinanceSummaryProps {
-  finance: RemoteValue<OwnerMaintenanceFundSummary | null>
-  currentTenantId: number | null
+interface CommunityDisclosureRowProps {
+  title: string
+  detail: string
+  caption: string
+  icon: MiniIconName
+  color: string
+  soft: string
+  divider?: boolean
+  onClick?: () => void
 }
 
 function initialRemote<T>(data: T): RemoteValue<T> {
@@ -136,46 +165,213 @@ function findNextVotingSubject(subjects: OwnerSubject[]): OwnerSubject | null {
     })[0] ?? null
 }
 
-function PriorityTask({ title, detail, icon, color, soft, badge, onClick }: PriorityTaskProps) {
+function ServiceMetric({ value, label, icon, color, divider, onClick }: ServiceMetricProps) {
   return (
     <View
-      className="motion-press flex items-center"
+      className={(onClick ? 'motion-press ' : '') + 'flex flex-1 flex-col items-center justify-center'}
       onClick={onClick}
       style={{
+        position: 'relative',
         minWidth: 0,
-        minHeight: '112rpx',
-        padding: '20rpx 22rpx',
-        gap: '16rpx'
+        height: '154rpx',
+        padding: '20rpx 8rpx'
       }}
     >
-      <View
-        className="flex items-center justify-center"
-        style={{ flexShrink: 0, width: '48rpx', height: '48rpx', borderRadius: '12rpx', backgroundColor: soft }}
-      >
-        <MiniIcon name={icon} size={26} color={color} />
+      {divider && (
+        <View
+          style={{
+            position: 'absolute',
+            top: '28rpx',
+            bottom: '28rpx',
+            left: 0,
+            width: '1rpx',
+            backgroundColor: HOME_COLOR.line
+          }}
+        />
+      )}
+      <View className="flex items-center justify-center" style={{ gap: '10rpx' }}>
+        <MiniIcon name={icon} size={31} color={color} />
+        <Text style={{ color: HOME_COLOR.text, fontSize: '42rpx', fontWeight: 700, lineHeight: 1.15 }}>
+          {value}
+        </Text>
       </View>
-      <View className="flex-1" style={{ minWidth: 0 }}>
-        <View className="flex items-center" style={{ gap: '8rpx' }}>
+      <Text
+        style={{
+          display: 'block',
+          width: '100%',
+          marginTop: '10rpx',
+          color: HOME_COLOR.secondaryText,
+          fontSize: '22rpx',
+          textAlign: 'center',
+          overflow: 'hidden',
+          textOverflow: 'ellipsis',
+          whiteSpace: 'nowrap'
+        }}
+      >
+        {label}
+      </Text>
+    </View>
+  )
+}
+
+function FocusActionCard({ title, detail, icon, color, soft, actionLabel, badge, onClick }: FocusActionCardProps) {
+  return (
+    <View
+      className={(onClick ? 'motion-card ' : '') + 'bg-white'}
+      onClick={onClick}
+      style={{
+        position: 'relative',
+        height: '292rpx',
+        padding: '28rpx',
+        border: '1rpx solid ' + HOME_COLOR.line,
+        borderRadius: '16rpx',
+        boxShadow: '0 10rpx 28rpx rgba(28, 52, 84, 0.07)'
+      }}
+    >
+      <View className="flex items-start justify-between" style={{ gap: '20rpx' }}>
+        <View
+          className="flex items-center justify-center"
+          style={{ flexShrink: 0, width: '62rpx', height: '62rpx', borderRadius: '16rpx', backgroundColor: soft }}
+        >
+          <MiniIcon name={icon} size={33} color={color} />
+        </View>
+        {badge && (
+          <Text style={{ padding: '4rpx 10rpx', borderRadius: '8rpx', backgroundColor: soft, color, fontSize: '20rpx', fontWeight: 700 }}>
+            {badge}
+          </Text>
+        )}
+      </View>
+      <Text
+        style={{
+          display: 'block',
+          marginTop: '22rpx',
+          color: HOME_COLOR.text,
+          fontSize: '29rpx',
+          fontWeight: 700,
+          lineHeight: 1.35,
+          maxHeight: '78rpx',
+          overflow: 'hidden'
+        }}
+      >
+        {title}
+      </Text>
+      <Text
+        style={{
+          display: 'block',
+          marginTop: '10rpx',
+          color: HOME_COLOR.secondaryText,
+          fontSize: '22rpx',
+          lineHeight: 1.45,
+          maxHeight: '64rpx',
+          overflow: 'hidden'
+        }}
+      >
+        {detail}
+      </Text>
+      {actionLabel && (
+        <View className="flex items-center" style={{ position: 'absolute', right: '28rpx', bottom: '24rpx', gap: '4rpx' }}>
+          <Text style={{ color, fontSize: '23rpx', fontWeight: 700 }}>{actionLabel}</Text>
+          <MiniIcon name="chevron-right" size={22} color={color} />
+        </View>
+      )}
+    </View>
+  )
+}
+
+function RepairFocusCard({ pendingCount, emergencyCount, stageCounts, onClick }: RepairFocusCardProps) {
+  const labels = ['待受理', '处理中', '待确认'] as const
+
+  return (
+    <View
+      className="motion-card bg-white"
+      onClick={onClick}
+      style={{
+        height: '292rpx',
+        padding: '28rpx',
+        border: '1rpx solid ' + HOME_COLOR.line,
+        borderRadius: '16rpx',
+        boxShadow: '0 10rpx 28rpx rgba(28, 52, 84, 0.07)'
+      }}
+    >
+      <View className="flex items-center" style={{ gap: '14rpx' }}>
+        <View
+          className="flex items-center justify-center"
+          style={{ width: '60rpx', height: '60rpx', borderRadius: '16rpx', backgroundColor: emergencyCount > 0 ? '#FBEAEA' : '#E8F7F2' }}
+        >
+          <MiniIcon name={emergencyCount > 0 ? 'alert' : 'wrench'} size={32} color={emergencyCount > 0 ? '#B83A3A' : '#13876C'} />
+        </View>
+        <View className="flex-1" style={{ minWidth: 0 }}>
           <Text
             style={{
-              flex: 1,
-              minWidth: 0,
+              display: 'block',
               color: HOME_COLOR.text,
-              fontSize: '26rpx',
-              fontWeight: 600,
+              fontSize: '28rpx',
+              fontWeight: 700,
               overflow: 'hidden',
               textOverflow: 'ellipsis',
               whiteSpace: 'nowrap'
             }}
           >
-            {title}
+            {emergencyCount > 0 ? `${emergencyCount} 项紧急报修待跟进` : `${pendingCount} 项报修处理中`}
           </Text>
-          {badge && (
-            <Text style={{ flexShrink: 0, padding: '3rpx 8rpx', borderRadius: '6rpx', backgroundColor: soft, color, fontSize: '20rpx', fontWeight: 700 }}>
-              {badge}
-            </Text>
-          )}
+          <Text style={{ display: 'block', marginTop: '4rpx', color: HOME_COLOR.secondaryText, fontSize: '21rpx' }}>
+            查看当前房产范围内的处理进度
+          </Text>
         </View>
+        <View className="flex items-center" style={{ flexShrink: 0, gap: '3rpx' }}>
+          <Text style={{ color: HOME_COLOR.primary, fontSize: '21rpx', fontWeight: 700 }}>查看进度</Text>
+          <MiniIcon name="chevron-right" size={22} color={HOME_COLOR.primary} />
+        </View>
+      </View>
+
+      <View className="flex" style={{ marginTop: '28rpx', borderTop: '1rpx solid ' + HOME_COLOR.line, paddingTop: '22rpx' }}>
+        {stageCounts.map((count, index) => (
+          <View key={labels[index]} className="flex-1" style={{ position: 'relative', minWidth: 0, textAlign: 'center' }}>
+            {index > 0 && (
+              <View style={{ position: 'absolute', top: '4rpx', bottom: '4rpx', left: 0, width: '1rpx', backgroundColor: HOME_COLOR.line }} />
+            )}
+            <Text style={{ display: 'block', color: count > 0 ? HOME_COLOR.primary : '#8A93A2', fontSize: '31rpx', fontWeight: 700 }}>
+              {count}
+            </Text>
+            <Text style={{ display: 'block', marginTop: '4rpx', color: HOME_COLOR.secondaryText, fontSize: '21rpx' }}>
+              {labels[index]}
+            </Text>
+          </View>
+        ))}
+      </View>
+    </View>
+  )
+}
+
+function CommunityDisclosureRow({
+  title,
+  detail,
+  caption,
+  icon,
+  color,
+  soft,
+  divider,
+  onClick
+}: CommunityDisclosureRowProps) {
+  return (
+    <View
+      className={(onClick ? 'motion-press ' : '') + 'flex items-center'}
+      onClick={onClick}
+      style={{
+        minHeight: '136rpx',
+        padding: '22rpx 24rpx',
+        gap: '18rpx',
+        borderTop: divider ? '1rpx solid ' + HOME_COLOR.line : 'none'
+      }}
+    >
+      <View
+        className="flex items-center justify-center"
+        style={{ flexShrink: 0, width: '58rpx', height: '58rpx', borderRadius: '16rpx', backgroundColor: soft }}
+      >
+        <MiniIcon name={icon} size={30} color={color} />
+      </View>
+      <View className="flex-1" style={{ minWidth: 0 }}>
+        <Text style={{ display: 'block', color: HOME_COLOR.text, fontSize: '26rpx', fontWeight: 700 }}>{title}</Text>
         <Text
           style={{
             display: 'block',
@@ -189,86 +385,9 @@ function PriorityTask({ title, detail, icon, color, soft, badge, onClick }: Prio
         >
           {detail}
         </Text>
+        <Text style={{ display: 'block', marginTop: '5rpx', color: '#8A93A2', fontSize: '20rpx' }}>{caption}</Text>
       </View>
-      <MiniIcon name="chevron-right" size={24} color="#6B7687" stroke={2.3} />
-    </View>
-  )
-}
-
-function FinanceSummary({ finance, currentTenantId }: FinanceSummaryProps) {
-  const summary = finance.data
-  const summaryStatus = currentTenantId == null
-    ? '请选择小区后查看'
-    : !finance.loaded && !finance.error
-      ? '正在同步最近一期公示数据'
-      : finance.error
-        ? '资金摘要暂不可用'
-        : summary
-          ? summary.period + ' · ' + formatPublishedDate(summary.publishedAt)
-          : '暂无已公示资金摘要'
-  const emptyHint = currentTenantId == null
-    ? '切换小区后可查看已公示摘要。'
-    : finance.error
-      ? '可使用页面顶部入口重新加载。'
-      : !finance.loaded
-        ? '正在准备已公示摘要。'
-        : '公示后会在这里汇总展示。'
-
-  return (
-    <View
-      className="bg-white"
-      style={{
-        padding: '22rpx',
-        border: '1rpx solid ' + HOME_COLOR.line,
-        borderRadius: '16rpx'
-      }}
-    >
-      <View className="flex items-center" style={{ gap: '12rpx' }}>
-        <View
-          className="flex items-center justify-center"
-          style={{ flexShrink: 0, width: '46rpx', height: '46rpx', borderRadius: '12rpx', backgroundColor: '#EAF1FB' }}
-        >
-          <MiniIcon name="wallet" size={25} color={HOME_COLOR.primary} />
-        </View>
-        <View className="flex-1" style={{ minWidth: 0 }}>
-          <Text style={{ display: 'block', color: HOME_COLOR.text, fontSize: '25rpx', fontWeight: 600 }}>最近一期已公示收支</Text>
-          <Text
-            style={{
-              display: 'block',
-              marginTop: '3rpx',
-              color: HOME_COLOR.secondaryText,
-              fontSize: '21rpx',
-              overflow: 'hidden',
-              textOverflow: 'ellipsis',
-              whiteSpace: 'nowrap'
-            }}
-          >
-            {summaryStatus}
-          </Text>
-        </View>
-      </View>
-      {summary ? (
-        <View className="flex" style={{ marginTop: '20rpx' }}>
-          <View className="flex-1">
-            <Text style={{ display: 'block', color: HOME_COLOR.secondaryText, fontSize: '22rpx' }}>本期入账</Text>
-            <Text style={{ display: 'block', marginTop: '6rpx', color: '#197A5A', fontSize: '30rpx', fontWeight: 700 }}>
-              {formatMoney(summary.inflowAmount)}
-            </Text>
-          </View>
-          <View style={{ width: '1rpx', backgroundColor: HOME_COLOR.line }} />
-          <View className="flex-1" style={{ paddingLeft: '22rpx' }}>
-            <Text style={{ display: 'block', color: HOME_COLOR.secondaryText, fontSize: '22rpx' }}>本期支出</Text>
-            <Text style={{ display: 'block', marginTop: '6rpx', color: '#B45220', fontSize: '30rpx', fontWeight: 700 }}>
-              {formatMoney(summary.outflowAmount)}
-            </Text>
-          </View>
-        </View>
-      ) : (
-        <View className="flex items-center" style={{ marginTop: '18rpx', gap: '8rpx' }}>
-          <MiniIcon name="info" size={21} color="#738890" />
-          <Text style={{ color: HOME_COLOR.secondaryText, fontSize: '22rpx' }}>{emptyHint}</Text>
-        </View>
-      )}
+      {onClick && <MiniIcon name="chevron-right" size={25} color="#6B7687" />}
     </View>
   )
 }
@@ -284,6 +403,7 @@ function AuthenticatedOwnerHome() {
   const [repairs, setRepairs] = useState<RemoteValue<RepairWorkOrder[]>>(initialRemote([]))
   const [finance, setFinance] = useState<RemoteValue<OwnerMaintenanceFundSummary | null>>(initialRemote(null))
   const [refreshing, setRefreshing] = useState(false)
+  const [focusIndex, setFocusIndex] = useState(0)
 
   async function reload(tenantIdOverride?: number) {
     setRefreshing(true)
@@ -372,14 +492,19 @@ function AuthenticatedOwnerHome() {
   const canSwitchCommunity = portfolio.loaded && !portfolio.error && communityGroups.length > 1
   const canOpenServiceScope = canSwitchCommunity || currentTenantId != null
   const authLevel = user?.auth_level ?? 1
-  const pendingRepairCount = repairs.data.filter(
+  const pendingRepairs = repairs.data.filter(
     (item) => !isRepairClosed(item.status) && item.status !== 'EVALUATED'
-  ).length
-  const emergencyRepairCount = repairs.data.filter((item) => item.status.startsWith('EMERGENCY_')).length
-  const normalPendingRepairCount = Math.max(0, pendingRepairCount - emergencyRepairCount)
+  )
+  const pendingRepairCount = pendingRepairs.length
+  const emergencyRepairCount = pendingRepairs.filter((item) => item.status.startsWith('EMERGENCY_')).length
+  const repairStageCounts = pendingRepairs.reduce<[number, number, number]>((counts, item) => {
+    const step = repairStep(item.status)
+    const index = step <= 1 ? 0 : step === 2 ? 1 : 2
+    counts[index] += 1
+    return counts
+  }, [0, 0, 0])
   const nextVotingSubject = subjects.loaded && !subjects.error ? findNextVotingSubject(subjects.data) : null
   const hasDataIssue = Boolean(portfolio.error || subjects.error || repairs.error || finance.error)
-  const taskDataSyncing = (!subjects.loaded && !subjects.error) || (!repairs.loaded && !repairs.error)
   const communityName = activeProperty
     ? ownerPropertyCommunity(activeProperty)
     : user?.tenant_name?.trim() || '当前小区'
@@ -388,72 +513,28 @@ function AuthenticatedOwnerHome() {
     : portfolio.loaded
       ? '未关联房产'
       : '房产信息同步中'
-  const priorityTasks: PriorityTaskProps[] = []
 
-  if (repairs.loaded && !repairs.error && emergencyRepairCount > 0) {
-    priorityTasks.push({
-      title: '紧急报修待跟进',
-      detail: '当前有 ' + String(emergencyRepairCount) + ' 项需要关注',
-      icon: 'alert',
-      color: '#B83A3A',
-      soft: '#FBEAEA',
-      badge: '紧急',
-      onClick: () => Taro.switchTab({ url: '/pages/owner/repair-list/index' })
-    })
-  }
-
-  if (authLevel < 3) {
-    priorityTasks.push({
-      title: '完成高级实名认证',
-      detail: '重大决议投票需通过刷脸核验',
-      icon: 'shield',
-      color: '#A45C10',
-      soft: '#FFF0D7',
-      badge: '需认证',
-      onClick: () => {
-        void Taro.navigateTo({ url: '/pages/auth/auth-overview/index' })
-      }
-    })
-  }
-
-  if (nextVotingSubject) {
-    priorityTasks.push({
-      title: nextVotingSubject.title,
-      detail: '公开表决 · ' + fmtDeadline(nextVotingSubject.voteEndAt),
-      icon: 'vote',
-      color: HOME_COLOR.primary,
-      soft: HOME_COLOR.primarySoft,
-      badge: subjects.data.length > 1 ? '共 ' + String(subjects.data.length) + ' 项' : '待表决',
-      onClick: () => {
-        void Taro.navigateTo({ url: subjectDetailUrl(nextVotingSubject) })
-      }
-    })
-  }
-
-  if (repairs.loaded && !repairs.error && normalPendingRepairCount > 0) {
-    priorityTasks.push({
-      title: '跟进中报修',
-      detail: '当前有 ' + String(normalPendingRepairCount) + ' 项等待处理进展',
-      icon: 'wrench',
-      color: '#B75C12',
-      soft: '#FFF0DF',
-      badge: '报修',
-      onClick: () => Taro.switchTab({ url: '/pages/owner/repair-list/index' })
-    })
-  }
-
-  const taskCount = (subjects.loaded && !subjects.error ? subjects.data.length : 0)
-    + (repairs.loaded && !repairs.error ? pendingRepairCount : 0)
-    + (authLevel < 3 ? 1 : 0)
-  const prioritySummary = taskDataSyncing || refreshing
-    ? '正在同步当前服务范围'
-    : hasDataIssue
-      ? taskCount > 0
-        ? String(taskCount) + ' 项待处理 · 部分数据暂不可用'
-        : '部分数据暂不可用'
-      : taskCount > 0
-        ? String(taskCount) + ' 项需要关注'
-        : '当前暂无待处理事项'
+  const financeDetail = currentTenantId == null
+    ? '请选择小区后查看'
+    : !finance.loaded && !finance.error
+      ? '正在同步最近一期公示'
+      : finance.error
+        ? '公示数据暂不可用'
+        : finance.data
+          ? `入账 ${formatMoney(finance.data.inflowAmount)} · 支出 ${formatMoney(finance.data.outflowAmount)}`
+          : '最近一期暂未公示'
+  const financeCaption = finance.data
+    ? `${finance.data.period} · ${formatPublishedDate(finance.data.publishedAt)}`
+    : finance.error
+      ? '点击重新加载正式公示数据'
+      : '仅展示正式公示数据'
+  const subjectDetail = !subjects.loaded && !subjects.error
+    ? '正在同步公开议题'
+    : subjects.error
+      ? '公开议题暂不可用'
+      : subjects.data.length > 0
+        ? `${subjects.data.length} 项议题正在公开表决`
+        : '当前暂无进行中议题'
   async function selectCommunity() {
     if (!canSwitchCommunity) return
 
@@ -525,86 +606,247 @@ function AuthenticatedOwnerHome() {
     openCurrentProperty()
   }
 
+  function openFinanceDisclosure() {
+    if (finance.error) {
+      void reload()
+      return
+    }
+    if (!finance.data) return
+
+    void Taro.showModal({
+      title: `${finance.data.period}专项维修资金`,
+      content: [
+        `本期入账：${formatMoney(finance.data.inflowAmount)}`,
+        `本期支出：${formatMoney(finance.data.outflowAmount)}`,
+        `公示日期：${formatPublishedDate(finance.data.publishedAt)}`
+      ].join('\n'),
+      showCancel: false,
+      confirmText: '知道了'
+    })
+  }
+
+  const focusItems: Array<{ key: string; content: ReactNode }> = []
+
+  if (repairs.loaded && !repairs.error && pendingRepairCount > 0) {
+    focusItems.push({
+      key: 'repair',
+      content: (
+        <RepairFocusCard
+          pendingCount={pendingRepairCount}
+          emergencyCount={emergencyRepairCount}
+          stageCounts={repairStageCounts}
+          onClick={() => Taro.switchTab({ url: '/pages/owner/repair-list/index' })}
+        />
+      )
+    })
+  }
+
+  if (nextVotingSubject) {
+    const meta = TYPE_META[nextVotingSubject.subjectType]
+    focusItems.push({
+      key: `subject-${nextVotingSubject.subjectId}`,
+      content: (
+        <FocusActionCard
+          title={nextVotingSubject.title}
+          detail={`公开表决 · ${fmtDeadline(nextVotingSubject.voteEndAt)}`}
+          icon="vote"
+          color={meta.color}
+          soft={meta.soft}
+          badge={meta.label}
+          actionLabel="去表决"
+          onClick={() => Taro.navigateTo({ url: subjectDetailUrl(nextVotingSubject) })}
+        />
+      )
+    })
+  }
+
+  if (authLevel < 3) {
+    focusItems.push({
+      key: 'authentication',
+      content: (
+        <FocusActionCard
+          title="完成高级实名认证"
+          detail="参与重大决议表决前，需要完成刷脸核验。"
+          icon="shield"
+          color="#A45C10"
+          soft="#FFF0D7"
+          badge={`当前 L${authLevel}`}
+          actionLabel="去认证"
+          onClick={() => Taro.navigateTo({ url: '/pages/auth/auth-overview/index' })}
+        />
+      )
+    })
+  }
+
+  if (focusItems.length === 0) {
+    const syncing = (!subjects.loaded && !subjects.error) || (!repairs.loaded && !repairs.error)
+    focusItems.push({
+      key: 'empty',
+      content: (
+        <FocusActionCard
+          title={syncing ? '正在同步重点事项' : hasDataIssue ? '重点事项暂不可用' : '当前重点事项已处理'}
+          detail={syncing ? '请稍候，正在获取当前房产范围内的事项。' : hasDataIssue ? '可重新加载当前小区的议题与报修状态。' : '暂无待表决议题或需要跟进的报修。'}
+          icon={syncing ? 'refresh' : hasDataIssue ? 'alert' : 'check'}
+          color={syncing ? HOME_COLOR.primary : hasDataIssue ? '#A45C10' : '#197A5A'}
+          soft={syncing ? HOME_COLOR.primarySoft : hasDataIssue ? '#FFF0D7' : '#E8F7F2'}
+          actionLabel={hasDataIssue ? '重新加载' : undefined}
+          onClick={hasDataIssue ? () => void reload() : undefined}
+        />
+      )
+    })
+  }
+
+  useEffect(() => {
+    if (focusIndex >= focusItems.length) setFocusIndex(0)
+  }, [focusIndex, focusItems.length])
+
   return (
     <View
       className="min-h-screen motion-screen-enter"
       style={{ backgroundColor: HOME_COLOR.page }}
     >
-      <OwnerTabPageHeader
-        title="社区首页"
-        description="查看当前房产范围内的待办、资金与公开议题"
-      />
-
-      <View style={{ padding: '2rpx 32rpx 0' }}>
+      <View
+        style={{
+          position: 'relative',
+          overflow: 'hidden',
+          paddingBottom: '78rpx',
+          backgroundColor: HOME_COLOR.primary,
+          backgroundImage: HOME_HEADER_BACKGROUND,
+          boxShadow: 'inset 0 -1rpx 0 rgba(255,255,255,0.12)'
+        }}
+      >
         <View
-          onClick={canOpenServiceScope ? openServiceScope : undefined}
-          className={(canOpenServiceScope ? 'motion-press ' : '') + 'motion-stagger motion-stagger-1 bg-white flex items-center'}
           style={{
-            minHeight: '118rpx',
-            padding: '18rpx 20rpx',
-            border: '1rpx solid ' + HOME_COLOR.line,
-            borderRadius: '16rpx',
-            gap: '16rpx'
+            position: 'absolute',
+            inset: 0,
+            pointerEvents: 'none',
+            backgroundImage: HOME_HEADER_LIGHT
           }}
-        >
-          <View
-            className="flex items-center justify-center"
-            style={{ flexShrink: 0, width: '56rpx', height: '56rpx', borderRadius: '14rpx', backgroundColor: HOME_COLOR.primarySoft }}
-          >
-            <MiniIcon name="building" size={30} color={HOME_COLOR.primary} />
-          </View>
-          <View className="flex-1" style={{ minWidth: 0 }}>
-            <Text
-              style={{
-                display: 'block',
-                color: HOME_COLOR.text,
-                fontSize: '29rpx',
-                fontWeight: 700,
-                overflow: 'hidden',
-                textOverflow: 'ellipsis',
-                whiteSpace: 'nowrap'
-              }}
-            >
-              {communityName}
-            </Text>
-            <View className="flex items-center" style={{ minWidth: 0, marginTop: '6rpx', gap: '6rpx' }}>
-              <MiniIcon name="home" size={22} color="#567080" />
+        />
+        {/* 右侧低对比度蓝图网格呼应楼宇场景，并避开可能较长的小区名称。 */}
+        <View
+          style={{
+            position: 'absolute',
+            top: '18rpx',
+            right: '-20rpx',
+            width: '320rpx',
+            height: '286rpx',
+            opacity: 0.13,
+            pointerEvents: 'none',
+            backgroundImage: HOME_HEADER_GRID,
+            backgroundSize: '46rpx 46rpx'
+          }}
+        />
+
+        <View style={{ position: 'relative', zIndex: 1 }}>
+          <MockStatusBar light />
+          <View style={{ height: '72rpx' }} />
+          <View className="motion-nav-enter" style={{ padding: '8rpx 32rpx 0' }}>
+            <View className="flex items-center" style={{ gap: '12rpx', minWidth: 0 }}>
               <Text
                 style={{
                   flex: 1,
                   minWidth: 0,
-                  color: HOME_COLOR.secondaryText,
-                  fontSize: '23rpx',
-                  fontWeight: 400,
+                  color: '#FFFFFF',
+                  fontSize: '40rpx',
+                  fontWeight: 700,
+                  lineHeight: 1.25,
                   overflow: 'hidden',
                   textOverflow: 'ellipsis',
                   whiteSpace: 'nowrap'
                 }}
               >
-                {propertyName}
+                {communityName}
               </Text>
+            </View>
+
+            <View className="flex items-center justify-between" style={{ marginTop: '22rpx', gap: '24rpx' }}>
+              <View
+                className={(currentTenantId != null ? 'motion-press ' : '') + 'flex items-center'}
+                onClick={currentTenantId != null ? openCurrentProperty : undefined}
+                style={{ flex: 1, minWidth: 0, gap: '8rpx', padding: '8rpx 0' }}
+              >
+                <MiniIcon name="home" size={25} color="rgba(255,255,255,0.82)" />
+                <Text
+                  style={{
+                    minWidth: 0,
+                    color: 'rgba(255,255,255,0.92)',
+                    fontSize: '27rpx',
+                    fontWeight: 500,
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis',
+                    whiteSpace: 'nowrap'
+                  }}
+                >
+                  {propertyName}
+                </Text>
+                {currentProperties.length > 1 && <MiniIcon name="chevron-down" size={22} color="rgba(255,255,255,0.82)" />}
+              </View>
+
+              {canOpenServiceScope && (
+                <View
+                  className="motion-press flex items-center"
+                  onClick={openServiceScope}
+                  style={{ flexShrink: 0, gap: '4rpx', padding: '8rpx 0 8rpx 14rpx' }}
+                >
+                  <Text style={{ color: '#FFFFFF', fontSize: '25rpx', fontWeight: 600 }}>
+                    {canSwitchCommunity ? '切换小区' : currentProperties.length > 1 ? '切换房产' : '查看房产'}
+                  </Text>
+                  <MiniIcon name="chevron-right" size={23} color="#FFFFFF" />
+                </View>
+              )}
             </View>
           </View>
-          {canOpenServiceScope && (
-            <View className="flex items-center" style={{ flexShrink: 0, gap: '2rpx' }}>
-              <Text style={{ color: HOME_COLOR.primary, fontSize: '22rpx', fontWeight: 600 }}>
-                {canSwitchCommunity ? '切换' : '查看'}
-              </Text>
-              <MiniIcon name="chevron-right" size={22} color={HOME_COLOR.primary} stroke={2.4} />
-            </View>
-          )}
         </View>
       </View>
 
-      <View style={{ padding: '16rpx 32rpx 260rpx' }}>
+      <View style={{ padding: '0 32rpx 260rpx' }}>
+        <View
+          className="motion-stagger motion-stagger-1 bg-white flex"
+          style={{
+            position: 'relative',
+            zIndex: 2,
+            marginTop: '-54rpx',
+            border: '1rpx solid ' + HOME_COLOR.line,
+            borderRadius: '16rpx',
+            boxShadow: '0 12rpx 30rpx rgba(24, 50, 84, 0.1)',
+            overflow: 'hidden'
+          }}
+        >
+          <ServiceMetric
+            value={subjects.loaded && !subjects.error ? String(subjects.data.length) : '--'}
+            label="待表决"
+            icon="vote"
+            color={HOME_COLOR.primary}
+            onClick={() => Taro.switchTab({ url: '/pages/owner/voting-list/index' })}
+          />
+          <ServiceMetric
+            value={repairs.loaded && !repairs.error ? String(pendingRepairCount) : '--'}
+            label="跟进中报修"
+            icon="wrench"
+            color="#13876C"
+            divider
+            onClick={() => Taro.switchTab({ url: '/pages/owner/repair-list/index' })}
+          />
+          <ServiceMetric
+            value={`L${authLevel}`}
+            label="当前认证"
+            icon="shield"
+            color="#D57A08"
+            divider
+            onClick={authLevel < 3 ? () => Taro.navigateTo({ url: '/pages/auth/auth-overview/index' }) : undefined}
+          />
+        </View>
+
         {hasDataIssue && (
           <View
             onClick={refreshing ? undefined : () => void reload()}
             className={(refreshing ? '' : 'motion-press ') + 'flex items-center'}
             style={{
+              marginTop: '22rpx',
               padding: '16rpx 18rpx',
               border: '1rpx solid #ECD7AE',
-              borderRadius: '14rpx',
+              borderRadius: '12rpx',
               backgroundColor: '#FFF9ED',
               gap: '12rpx'
             }}
@@ -623,116 +865,80 @@ function AuthenticatedOwnerHome() {
           </View>
         )}
 
-        <View style={{ marginTop: hasDataIssue ? '28rpx' : '8rpx', marginBottom: '14rpx' }}>
-          <Text style={{ color: HOME_COLOR.text, fontSize: '30rpx', fontWeight: 700 }}>待处理</Text>
-          <Text style={{ display: 'block', marginTop: '4rpx', color: HOME_COLOR.secondaryText, fontSize: '23rpx' }}>
-            {prioritySummary}
-          </Text>
+        <View style={{ marginTop: hasDataIssue ? '34rpx' : '40rpx', marginBottom: '16rpx' }}>
+          <Text style={{ color: HOME_COLOR.text, fontSize: '32rpx', fontWeight: 700 }}>当前重点</Text>
         </View>
-        {priorityTasks.length > 0 ? (
-          <View
-            className="motion-stagger motion-stagger-2 bg-white"
-            style={{ borderRadius: '16rpx', border: '1rpx solid ' + HOME_COLOR.line, overflow: 'hidden' }}
-          >
-            {priorityTasks.map((task, index) => (
-              <View key={task.title} style={{ borderTop: index > 0 ? '1rpx solid ' + HOME_COLOR.line : 'none' }}>
-                <PriorityTask {...task} />
+        <Swiper
+          className="motion-stagger motion-stagger-2"
+          current={focusIndex}
+          nextMargin={focusItems.length > 1 ? '112rpx' : '0rpx'}
+          onChange={(event) => setFocusIndex(event.detail.current)}
+          style={{ height: '304rpx', overflow: 'visible' }}
+        >
+          {focusItems.map((item, index) => (
+            <SwiperItem key={item.key}>
+              <View style={{ height: '292rpx', paddingRight: index < focusItems.length - 1 ? '16rpx' : 0 }}>
+                {item.content}
               </View>
+            </SwiperItem>
+          ))}
+        </Swiper>
+
+        {focusItems.length > 1 && (
+          <View className="flex items-center justify-center" style={{ height: '34rpx', gap: '12rpx' }}>
+            {focusItems.map((item, index) => (
+              <View
+                key={item.key}
+                style={{
+                  width: '18rpx',
+                  height: '12rpx',
+                  borderRadius: '999rpx',
+                  backgroundColor: index === focusIndex ? HOME_COLOR.primary : '#CFD6E1',
+                  transform: index === focusIndex ? 'scaleX(1)' : 'scaleX(0.67)',
+                  transformOrigin: 'center',
+                  transition: 'transform 160ms cubic-bezier(0.23,1,0.32,1), background-color 140ms ease'
+                }}
+              />
             ))}
           </View>
-        ) : (
-          <View
-            className="bg-white flex items-center"
-            style={{ minHeight: '96rpx', padding: '18rpx 22rpx', borderRadius: '16rpx', border: '1rpx solid ' + HOME_COLOR.line, gap: '12rpx' }}
-          >
-            <MiniIcon name="info" size={24} color="#738890" />
-            <Text style={{ color: HOME_COLOR.secondaryText, fontSize: '23rpx' }}>
-              {taskDataSyncing ? '正在同步待办事项' : hasDataIssue ? '待办将在数据恢复后显示' : '当前暂无待处理事项'}
-            </Text>
-          </View>
         )}
 
-        <View style={{ marginTop: '30rpx', marginBottom: '14rpx' }}>
-          <Text style={{ color: HOME_COLOR.text, fontSize: '30rpx', fontWeight: 700 }}>专项维修资金</Text>
-          <Text style={{ display: 'block', marginTop: '4rpx', color: HOME_COLOR.secondaryText, fontSize: '23rpx' }}>
-            仅展示当前小区已公示的最近一期收支
+        <View style={{ marginTop: focusItems.length > 1 ? '26rpx' : '36rpx', marginBottom: '16rpx' }}>
+          <Text style={{ color: HOME_COLOR.text, fontSize: '32rpx', fontWeight: 700 }}>社区公开</Text>
+          <Text style={{ display: 'block', marginTop: '4rpx', color: HOME_COLOR.secondaryText, fontSize: '22rpx' }}>
+            仅展示当前小区正式公开的信息
           </Text>
         </View>
-        <View className="motion-stagger motion-stagger-3">
-          <FinanceSummary finance={finance} currentTenantId={currentTenantId} />
-        </View>
 
-        <View className="flex items-end justify-between" style={{ marginTop: '30rpx', marginBottom: '14rpx' }}>
-          <View>
-            <Text style={{ color: HOME_COLOR.text, fontSize: '30rpx', fontWeight: 700 }}>进行中议题</Text>
-            <Text style={{ display: 'block', marginTop: '4rpx', color: HOME_COLOR.secondaryText, fontSize: '23rpx' }}>
-              当前小区公开表决
-            </Text>
-          </View>
-          <View
+        <View
+          className="motion-stagger motion-stagger-3 bg-white"
+          style={{
+            border: '1rpx solid ' + HOME_COLOR.line,
+            borderRadius: '16rpx',
+            boxShadow: '0 8rpx 24rpx rgba(28, 52, 84, 0.055)',
+            overflow: 'hidden'
+          }}
+        >
+          <CommunityDisclosureRow
+            title="专项维修资金"
+            detail={financeDetail}
+            caption={financeCaption}
+            icon="wallet"
+            color={HOME_COLOR.primary}
+            soft={HOME_COLOR.primarySoft}
+            onClick={finance.data || finance.error ? openFinanceDisclosure : undefined}
+          />
+          <CommunityDisclosureRow
+            title="公开议题"
+            detail={subjectDetail}
+            caption="查看全部议题及依法公开的结果"
+            icon="vote"
+            color="#13876C"
+            soft="#E8F7F2"
+            divider
             onClick={() => Taro.switchTab({ url: '/pages/owner/voting-list/index' })}
-            className="motion-press flex items-center"
-            style={{ gap: '2rpx', padding: '8rpx 0 8rpx 16rpx' }}
-          >
-            <Text style={{ fontSize: '24rpx', color: HOME_COLOR.primary, fontWeight: 600 }}>全部议题</Text>
-            <MiniIcon name="chevron-right" size={22} color={HOME_COLOR.primary} stroke={2.4} />
-          </View>
+          />
         </View>
-
-        {subjects.error ? (
-          <View
-            className="bg-white flex items-center"
-            style={{ minHeight: '88rpx', padding: '18rpx 22rpx', border: '1rpx solid ' + HOME_COLOR.line, borderRadius: '16rpx', gap: '12rpx' }}
-          >
-            <MiniIcon name="info" size={24} color="#738890" />
-            <Text style={{ color: HOME_COLOR.secondaryText, fontSize: '23rpx' }}>议题暂不可用，可在页面顶部重新加载。</Text>
-          </View>
-        ) : !subjects.loaded ? (
-          <View className="bg-white flex items-center" style={{ minHeight: '88rpx', padding: '18rpx 22rpx', border: '1rpx solid ' + HOME_COLOR.line, borderRadius: '16rpx', gap: '12rpx' }}>
-            <MiniIcon name="refresh" size={24} color="#738890" />
-            <Text style={{ color: HOME_COLOR.secondaryText, fontSize: '23rpx' }}>正在同步进行中议题</Text>
-          </View>
-        ) : subjects.data.length === 0 ? (
-          <View
-            className="bg-white flex flex-col items-center"
-            style={{ padding: '28rpx 0', border: '1rpx solid ' + HOME_COLOR.line, borderRadius: '16rpx' }}
-          >
-            <MiniIcon name="vote" size={30} color="#738890" />
-            <Text style={{ marginTop: '8rpx', color: HOME_COLOR.secondaryText, fontSize: '22rpx' }}>当前小区暂无进行中的议题</Text>
-          </View>
-        ) : (
-          <View className="bg-white" style={{ border: `1rpx solid ${HOME_COLOR.line}`, borderRadius: '16rpx', overflow: 'hidden' }}>
-            {subjects.data.slice(0, 3).map((subject, index) => {
-              const meta = TYPE_META[subject.subjectType]
-              return (
-                <View
-                  key={subject.subjectId}
-                  onClick={() => Taro.navigateTo({ url: subjectDetailUrl(subject) })}
-                  className="motion-card"
-                  style={{ padding: '20rpx 22rpx', borderTop: index > 0 ? `1rpx solid ${HOME_COLOR.line}` : 'none' }}
-                >
-                  <View className="flex items-start justify-between" style={{ gap: '18rpx' }}>
-                    <View className="flex-1" style={{ minWidth: 0 }}>
-                      <View style={{ display: 'inline-flex', padding: '4rpx 12rpx', borderRadius: '8rpx', backgroundColor: meta.soft }}>
-                        <Text style={{ fontSize: '22rpx', color: meta.color, fontWeight: 700 }}>{meta.label}</Text>
-                      </View>
-                      <Text
-                        style={{ display: 'block', marginTop: '10rpx', color: HOME_COLOR.text, fontSize: '26rpx', fontWeight: 600, lineHeight: 1.45 }}
-                      >
-                        {subject.title}
-                      </Text>
-                    </View>
-                    <MiniIcon name="chevron-right" size={26} color="#6B7687" stroke={2.2} />
-                  </View>
-                  <View className="flex items-center" style={{ gap: '6rpx', marginTop: '12rpx' }}>
-                    <MiniIcon name="clock" size={21} color="#A9500D" stroke={2} />
-                    <Text style={{ fontSize: '22rpx', color: '#8A430A' }}>{fmtDeadline(subject.voteEndAt)}</Text>
-                  </View>
-                </View>
-              )
-            })}
-          </View>
-        )}
       </View>
     </View>
   )
