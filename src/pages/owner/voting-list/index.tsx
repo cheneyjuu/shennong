@@ -12,6 +12,7 @@ import OwnerSegmentedControl from '@/components/common/OwnerSegmentedControl'
 import OwnerStickyFilter from '@/components/common/OwnerStickyFilter'
 import OwnerInlineNotice from '@/components/common/OwnerInlineNotice'
 import { getServiceHeaderBackdropScrollThreshold } from '@/components/common/MockStatusBar'
+import { OWNER_TAB_INDEX, useOwnerTabSelection } from '@/lib/owner-tab'
 import useStore from '@/lib/store'
 
 /* ─── Tab 与议题类型 token（对齐设计稿） ─── */
@@ -130,6 +131,7 @@ function DualProgress({ progress }: { progress: SubjectProgress }) {
 
 /** 议事列表只呈现后端议题与双过半进度，不用类型模板替代真实议题摘要或进度。 */
 export default function VotingList() {
+  useOwnerTabSelection(OWNER_TAB_INDEX.voting)
   const tenantName = useStore((state) => state.user?.tenant_name?.trim() || null)
   const [tab, setTab] = useState<SubjectStatus>('VOTING')
   const [allSubjects, setAllSubjects] = useState<OwnerSubject[]>([])

@@ -22,6 +22,7 @@ import {
 } from '@/lib/auth'
 import MiniIcon, { type MiniIconName } from '@/components/common/MiniIcon'
 import OwnerTabPageHeader from '@/components/common/OwnerTabPageHeader'
+import { OWNER_TAB_INDEX, useOwnerTabSelection } from '@/lib/owner-tab'
 
 const AUTH_LEVEL_META: Record<number, { color: string; bg: string; label: string }> = {
   3: { color: '#1B4F9C', bg: '#EAF1FB', label: 'L3 刷脸' },
@@ -877,10 +878,7 @@ function AuthenticatedOwnerProfile({ user }: { user: UserInfo }) {
 
 export default function OwnerProfile() {
   const user = useStore((state) => state.user)
-
-  useDidShow(() => {
-    Taro.eventCenter.trigger('owner:tab-show', 3)
-  })
+  useOwnerTabSelection(OWNER_TAB_INDEX.profile)
 
   return user ? <AuthenticatedOwnerProfile user={user} /> : <GuestOwnerProfile />
 }

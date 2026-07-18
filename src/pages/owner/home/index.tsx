@@ -18,6 +18,7 @@ import {
   type OwnerMaintenanceFundSummary
 } from '@/lib/owner-finance'
 import { listOwnerSubjects, type OwnerSubject } from '@/lib/owner-voting'
+import { OWNER_TAB_INDEX, useOwnerTabSelection } from '@/lib/owner-tab'
 import { isRepairClosed, listMyRepairs, type RepairWorkOrder } from '@/lib/repair'
 import { repairStep } from '@/lib/repair-view'
 import useStore from '@/lib/store'
@@ -1034,6 +1035,7 @@ function GuestOwnerHome() {
 }
 
 export default function OwnerHome() {
+  useOwnerTabSelection(OWNER_TAB_INDEX.home)
   const user = useStore((state) => state.user)
   return user ? <AuthenticatedOwnerHome /> : <GuestOwnerHome />
 }

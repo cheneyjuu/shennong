@@ -26,6 +26,7 @@ import OwnerSegmentedControl from '@/components/common/OwnerSegmentedControl'
 import OwnerStickyFilter from '@/components/common/OwnerStickyFilter'
 import OwnerInlineNotice from '@/components/common/OwnerInlineNotice'
 import { getServiceHeaderBackdropScrollThreshold } from '@/components/common/MockStatusBar'
+import { OWNER_TAB_INDEX, useOwnerTabSelection } from '@/lib/owner-tab'
 
 type RepairFilter = 'ALL' | 'ACTIVE' | 'CLOSED'
 
@@ -40,6 +41,7 @@ function isOwnerRepairActive(order: RepairWorkOrder): boolean {
 }
 
 export default function OwnerRepairList() {
+  useOwnerTabSelection(OWNER_TAB_INDEX.repair)
   const isOwner = useStore((state) => state.user?.identity_type === 'C_USER')
   const tenantName = useStore((state) => state.user?.tenant_name?.trim() || null)
   const [items, setItems] = useState<RepairWorkOrder[]>([])

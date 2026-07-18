@@ -3,6 +3,12 @@ import { View, Text } from '@tarojs/components'
 import Taro, { useDidShow } from '@tarojs/taro'
 import { useEffect, useState } from 'react'
 import MiniIcon, { type MiniIconName } from '@/components/common/MiniIcon'
+import {
+  isOwnerTabIndex,
+  OWNER_TAB_SELECTION_EVENT,
+  syncOwnerTabSelection,
+  type OwnerTabIndex
+} from '@/lib/owner-tab'
 import useStore from '@/lib/store'
 
 /**
@@ -50,14 +56,14 @@ export default function CustomTabBar() {
   })
 
   useEffect(() => {
-    // 自定义 TabBar 的页面生命周期在部分微信运行时不会随 switchTab 重跑，页面主动同步可避免高亮停留在上一栏。
-    const syncActive = (index?: number) => {
+    // 微信会缓存每个主页面的 TabBar 实例，统一事件会把所有缓存实例更新到当前页面索引。
+    const syncActive = (index?: OwnerTabIndex) => {
       const current = typeof index === 'number' ? index : getCurrentTabIndex()
-      if (current >= 0 && current < TABS.length) setActive(current)
+      if (isOwnerTabIndex(current)) setActive(current)
     }
-    Taro.eventCenter.on('owner:tab-show', syncActive)
+    Taro.eventCenter.on(OWNER_TAB_SELECTION_EVENT, syncActive)
     return () => {
-      Taro.eventCenter.off('owner:tab-show', syncActive)
+      Taro.eventCenter.off(OWNER_TAB_SELECTION_EVENT, syncActive)
     }
   }, [])
 
@@ -66,7 +72,7 @@ export default function CustomTabBar() {
     const requireOwnerAuthorization = !user && idx !== 0
     const targetIndex = requireOwnerAuthorization ? TABS.length - 1 : idx
     const target = TABS[targetIndex]
-    if (!target) return
+    if (!target || !isOwnerTabIndex(targetIndex)) return
 
     if (targetIndex === activeIndex) {
       if (requireOwnerAuthorization) {
@@ -75,6 +81,8 @@ export default function CustomTabBar() {
       return
     }
     setActive(targetIndex)
+    // 在页面切换前同步全部缓存实例，避免目标页先显示旧高亮；目标页 useDidShow 会再次校准。
+    syncOwnerTabSelection(targetIndex)
     Taro.switchTab({ url: target.pagePath })
       .then(() => {
         if (requireOwnerAuthorization) {
