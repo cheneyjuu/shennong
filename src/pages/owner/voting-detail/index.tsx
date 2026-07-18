@@ -1,3 +1,9 @@
+/**
+ * 关联业务：普通公开议题的业主查看与线上表决页面。
+ *
+ * 业主大会的书面征求意见和纸质投票不在本页办理；识别到业主大会表决包后，
+ * 页面会跳转至已发布材料的只读披露页。
+ */
 import { View, Text, ScrollView, Button } from '@tarojs/components'
 import Taro, { useRouter, useDidShow } from '@tarojs/taro'
 import { useMemo, useState } from 'react'
@@ -59,10 +65,13 @@ function fmtCountdown(iso: string | null): { text: string; urgent: boolean } {
  * - 顶部白卡：类型徽章 + 状态文字（公示中/核算中/法定通过/未通过）+ 标题 + 发起方/发布时间
  * - 重大决议提示卡：红软底 + 民法典 278 条文案
  * - 双过半进度：ThresholdBar 横条 + 橙色 2/3 门槛线 + 「橙线为法定 2/3 (66.7%) 门槛」legend
- * - 结算结果横幅 + 司法链存证胶囊
- * - 议案正文 + 附件列表
+ * - 结算结果横幅
+ * - 议案正文
  * - 底部投票面板（仅 VOTING 且未投）：表决房产蓝底 chip + 三选项 icon+label + 主按钮
  * - 不满足条件 → LockSheet 底部 Sheet 弹层（取代 toast），引导 L2/L3 认证
+ *
+ * 业主大会不复用本页：当前业务仅支持书面征求意见和纸质投票，识别到
+ * 业主大会表决包后直接跳转到只读披露页。
  */
 export default function VotingDetail() {
   const router = useRouter()
@@ -84,11 +93,18 @@ export default function VotingDetail() {
   async function reload() {
     setLoading(true)
     try {
-      const [s, p] = await Promise.all([getOwnerSubject(subjectId), getSubjectProgress(subjectId)])
+      const s = await getOwnerSubject(subjectId)
+      if (s.assemblyPackage?.packageId) {
+        Taro.redirectTo({
+          url: `/pages/owner/assembly-disclosure/index?packageId=${s.assemblyPackage.packageId}`
+        })
+        return
+      }
       if (s.subjectType === 'ELECTION') {
         Taro.redirectTo({ url: `/pages/owner/election/index?id=${subjectId}` })
         return
       }
+      const p = await getSubjectProgress(subjectId)
       setSubject(s)
       setProgress(p)
     } catch (e) {
@@ -103,9 +119,6 @@ export default function VotingDetail() {
   })
 
   const meta = subject ? TYPE_META[subject.subjectType] : null
-  const assemblyPackage = subject?.assemblyPackage ?? null
-  const isOwnersAssembly = !!assemblyPackage
-  const onlineAssemblyAllowed = assemblyPackage?.onlineAllowed === true
   const isMajor = subject?.subjectType === 'MAJOR'
   const isVoting = subject?.status === 'VOTING'
   const isSettled = subject?.status === 'SETTLED'
@@ -131,13 +144,11 @@ export default function VotingDetail() {
     if (!activeOpid) {
       return { ok: false, need: 'L2', reason: '请先选择名下房产作为表决身份' }
     }
-    if ((isMajor || isOwnersAssembly) && authLevel < 3) {
+    if (isMajor && authLevel < 3) {
       return {
         ok: false,
         need: 'L3',
-        reason: isOwnersAssembly
-          ? '业主大会线上表决须完成 L3 刷脸认证与电子签名'
-          : '重大决议须完成 L3 刷脸认证后方可投票'
+        reason: '重大决议须完成 L3 刷脸认证后方可投票'
       }
     }
     if (!isMajor && authLevel < 2) {
@@ -148,10 +159,6 @@ export default function VotingDetail() {
 
   async function onSubmitVote() {
     if (!choice) return
-    if (isOwnersAssembly && !onlineAssemblyAllowed) {
-      Taro.showToast({ title: '本次业主大会采用纸质投票，请以送达选票为准', icon: 'none' })
-      return
-    }
     const cond = checkConditions()
     if (!cond.ok) {
       // 设计稿要求：不满足条件用 LockSheet 弹层，而不是 toast
@@ -231,7 +238,7 @@ export default function VotingDetail() {
     )
   }
 
-  const showVotePanel = isVoting && !alreadyVoted && (!isOwnersAssembly || onlineAssemblyAllowed)
+  const showVotePanel = isVoting && !alreadyVoted
 
   return (
     <View className="min-h-screen flex flex-col" style={{ backgroundColor: COLOR.bg }}>
@@ -387,36 +394,6 @@ export default function VotingDetail() {
           </View>
           )}
 
-          {isOwnersAssembly && (isVoting || isPublished) && (
-          <View
-            style={{
-              marginTop: '24rpx',
-              padding: '24rpx',
-              borderRadius: '24rpx',
-              backgroundColor: COLOR.blueSoft
-            }}
-          >
-            <View className="flex items-start" style={{ gap: '16rpx' }}>
-              <MiniIcon name="file" size={30} color={COLOR.blue} stroke={3} />
-              <Text
-                style={{
-                  flex: 1,
-                  fontSize: '25rpx',
-                  fontWeight: 400,
-                  color: COLOR.blue,
-                  lineHeight: 1.6,
-                  display: 'block'
-                }}
-              >
-                本议题属于<Text style={{ fontWeight: 700 }}>业主大会表决包</Text>。
-                {onlineAssemblyAllowed
-                  ? ' 可线上电子签名投票；若此前已录入纸质票，截止前提交的线上实名票会作为新的有效票。'
-                  : ' 本次采用纸质投票，请以已送达的盖章纸质选票为准。'}
-              </Text>
-            </View>
-          </View>
-          )}
-
           {/* 3. 双过半进度 */}
           {(isVoting || isSettled || isClosed) && progress && (
           <View
@@ -458,7 +435,7 @@ export default function VotingDetail() {
           </View>
           )}
 
-        {/* 4. 结算结果横幅 + 司法链存证 */}
+        {/* 4. 结算结果横幅 */}
         {isSettled && progress && (
           <View
             style={{
@@ -496,36 +473,6 @@ export default function VotingDetail() {
                 : ''}
               ，依规则成立。
             </Text>
-            {/* 司法链存证 */}
-            <View
-              className="flex items-center"
-              style={{
-                gap: '16rpx',
-                marginTop: '24rpx',
-                padding: '20rpx',
-                borderRadius: '16rpx',
-                backgroundColor: 'rgba(255,255,255,0.7)'
-              }}
-            >
-              <MiniIcon name="link" size={32} color={COLOR.blue} />
-              <View className="flex-1">
-                <Text style={{ fontSize: '22rpx', color: COLOR.gray, display: 'block' }}>
-                  司法链存证哈希
-                </Text>
-                <Text
-                  style={{
-                    fontSize: '24rpx',
-                    fontWeight: 600,
-                    color: COLOR.ink,
-                    fontFamily: 'monospace',
-                    display: 'block'
-                  }}
-                >
-                  0x9e2c8fd34a...4f7a
-                </Text>
-              </View>
-              <MiniIcon name="check" size={32} color={COLOR.green} stroke={4} />
-            </View>
           </View>
         )}
 
@@ -553,64 +500,6 @@ export default function VotingDetail() {
           <View style={{ fontSize: '28rpx', color: COLOR.gray, lineHeight: 1.75 }}>
             <MiniappRichText html={subject.content} />
           </View>
-        </View>
-
-        {/* 6. 附件 */}
-        <View
-          className="bg-white"
-          style={{
-            marginTop: '24rpx',
-            padding: '32rpx',
-            borderRadius: '24rpx',
-            boxShadow: '0 2rpx 16rpx rgba(20,60,120,0.06)'
-          }}
-        >
-          <Text
-            style={{
-              fontSize: '28rpx',
-              fontWeight: 600,
-              color: COLOR.ink,
-              marginBottom: '20rpx',
-              display: 'block'
-            }}
-          >
-            相关附件（2）
-          </Text>
-          {[
-            { name: '电梯更新方案-完整版.pdf', size: '2.4 MB' },
-            { name: '维修资金使用预算明细.xlsx', size: '156 KB' }
-          ].map((a, i) => (
-            <View
-              key={a.name}
-              className="flex items-center"
-              style={{
-                gap: '20rpx',
-                padding: '16rpx 0',
-                borderTop: i > 0 ? `1rpx solid ${COLOR.line}` : 'none'
-              }}
-            >
-              <View
-                className="flex items-center justify-center shrink-0"
-                style={{
-                  width: '72rpx',
-                  height: '72rpx',
-                  borderRadius: '16rpx',
-                  backgroundColor: COLOR.blueSoft
-                }}
-              >
-                <MiniIcon name="file" size={34} color={COLOR.blue} />
-              </View>
-              <View className="flex-1">
-                <Text style={{ fontSize: '26rpx', color: COLOR.ink, display: 'block' }}>
-                  {a.name}
-                </Text>
-                <Text style={{ fontSize: '22rpx', color: COLOR.grayLight, display: 'block' }}>
-                  {a.size}
-                </Text>
-              </View>
-              <MiniIcon name="download" size={32} color={COLOR.gray} />
-            </View>
-          ))}
         </View>
 
         {/* 已投提示 */}
@@ -689,7 +578,7 @@ export default function VotingDetail() {
           >
             <MiniIcon name="home" size={28} color={COLOR.blue} />
             <Text style={{ flex: 1, fontSize: '25rpx', fontWeight: 400, color: COLOR.blue }}>
-              以 3 栋 2 单元 1802（89.6㎡）参与表决
+              {activeOpid ? '以当前选择的名下房产参与表决' : '请选择名下房产作为表决身份'}
             </Text>
             <Text style={{ fontSize: '30rpx', color: COLOR.blue }}>›</Text>
           </View>
@@ -738,15 +627,15 @@ export default function VotingDetail() {
               height: '96rpx',
               borderRadius: '14rpx',
               backgroundColor: !choice
-                ? ((isMajor || isOwnersAssembly) ? '#F0B2B2' : '#C5CFDD')
-                : (isMajor || isOwnersAssembly) ? COLOR.red : COLOR.blue,
+                ? (isMajor ? '#F0B2B2' : '#C5CFDD')
+                : isMajor ? COLOR.red : COLOR.blue,
               color: '#FFFFFF',
               fontSize: '30rpx',
               fontWeight: 600,
               lineHeight: '96rpx'
             }}
           >
-            {isOwnersAssembly ? '电子签名投票' : isMajor ? '刷脸确认投票' : '确认投票'}
+            {isMajor ? '刷脸确认投票' : '确认投票'}
           </Button>
           </View>
         </View>

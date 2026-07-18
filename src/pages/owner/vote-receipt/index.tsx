@@ -1,3 +1,8 @@
+/**
+ * 关联业务：普通公开议题线上投票成功后的确认页。
+ *
+ * 业主大会的纸质投票不产生线上投票回执；其本人参与状态仅在大会只读披露页展示。
+ */
 import { View, Text, Button } from '@tarojs/components'
 import Taro, { useRouter } from '@tarojs/taro'
 import MockStatusBar from '@/components/common/MockStatusBar'
@@ -15,14 +20,14 @@ const CHOICE_META: Record<string, { label: string; color: string }> = {
  * 设计要点：
  * - 顶部居中绿色圆形勾选图标（96×96 + 浅绿底）
  * - 「投票成功」大标题 + 副标题说明
- * - 蓝底胶囊：「0x9e2c...4f7a 存证成功」
  * - 底部「返回议事大厅」按钮
+ *
+ * 业主大会的纸质投票不进入本页；其本人参与状态由只读披露页展示。
  */
 export default function VoteReceipt() {
   const router = useRouter()
-  const { subjectId, voteId, choice, assembly } = router.params
+  const { choice } = router.params
   const m = CHOICE_META[choice ?? ''] ?? CHOICE_META.SUPPORT
-  const isAssembly = assembly === '1'
 
   function backToList() {
     Taro.reLaunch({ url: '/pages/owner/voting-list/index' })
@@ -70,26 +75,8 @@ export default function VoteReceipt() {
         >
           您已对该议题投出「
           <Text style={{ color: m.color, fontWeight: 600 }}>{m.label}</Text>
-          」票，{isAssembly ? '业主大会电子签名表决记录已保存。' : '投票记录已加密上链存证，可在「我的投票历史」中查看。'}
+          」票，投票记录已保存，可在「我的投票历史」中查看。
         </Text>
-
-        {/* 司法链存证胶囊 */}
-        <View
-          className="flex items-center"
-          style={{
-            gap: '16rpx',
-            marginTop: '32rpx',
-            padding: '16rpx 28rpx',
-            borderRadius: '999rpx',
-            backgroundColor: '#EAF1FB'
-          }}
-        >
-          <MiniIcon name="link" size={28} color="#1B4F9C" stroke={2} />
-          <Text style={{ fontSize: '24rpx', color: '#1B4F9C', fontFamily: 'monospace' }}>
-            {`0x${(voteId ?? '0000').toString().padStart(4, '0')}...${(subjectId ?? '0000').toString().slice(-4).padStart(4, '0')} 存证成功`}
-          </Text>
-        </View>
-
       </View>
 
       <View style={{ padding: '0 56rpx 80rpx' }}>

@@ -138,6 +138,9 @@ function fmtDeadline(iso: string | null): string {
 }
 
 function subjectDetailUrl(subject: OwnerSubject): string {
+  if (subject.assemblyPackage?.packageId) {
+    return `/pages/owner/assembly-disclosure/index?packageId=${subject.assemblyPackage.packageId}`
+  }
   return subject.subjectType === 'ELECTION'
     ? `/pages/owner/election/index?id=${subject.subjectId}`
     : `/pages/owner/voting-detail/index?id=${subject.subjectId}`
@@ -534,7 +537,7 @@ function AuthenticatedOwnerHome() {
     : subjects.error
       ? '公开议题暂不可用'
       : subjects.data.length > 0
-        ? `${subjects.data.length} 项议题正在公开表决`
+        ? `${subjects.data.length} 项公开事项正在办理`
         : '当前暂无进行中议题'
   async function selectCommunity() {
     if (!canSwitchCommunity) return
@@ -643,18 +646,21 @@ function AuthenticatedOwnerHome() {
   }
 
   if (nextVotingSubject) {
-    const meta = TYPE_META[nextVotingSubject.subjectType]
+    const isOwnersAssembly = Boolean(nextVotingSubject.assemblyPackage?.packageId)
+    const meta = isOwnersAssembly
+      ? { label: '业主大会', color: '#1B4F9C', soft: '#EAF1FB' }
+      : TYPE_META[nextVotingSubject.subjectType]
     focusItems.push({
       key: `subject-${nextVotingSubject.subjectId}`,
       content: (
         <FocusActionCard
           title={nextVotingSubject.title}
-          detail={`公开表决 · ${fmtDeadline(nextVotingSubject.voteEndAt)}`}
+          detail={isOwnersAssembly ? '已发布材料 · 纸质投票办理' : `公开表决 · ${fmtDeadline(nextVotingSubject.voteEndAt)}`}
           icon="vote"
           color={meta.color}
           soft={meta.soft}
           badge={meta.label}
-          actionLabel="去表决"
+          actionLabel={isOwnersAssembly ? '查看材料' : '去表决'}
           onClick={() => Taro.navigateTo({ url: subjectDetailUrl(nextVotingSubject) })}
         />
       )
@@ -932,7 +938,7 @@ function AuthenticatedOwnerHome() {
           <CommunityDisclosureRow
             title="公开议题"
             detail={subjectDetail}
-            caption="查看全部议题及依法公开的结果"
+            caption="查看全部已公开事项及依法公开的结果"
             icon="vote"
             color="#13876C"
             soft="#E8F7F2"

@@ -60,17 +60,21 @@ function formatMonthDayTime(iso: string | null): string | null {
 
 /** 公示与投票使用各自阶段的时间字段，避免把投票截止误写成公示截止。 */
 function subjectTimelineLabel(subject: OwnerSubject): string {
-  const packageInfo = subject.assemblyPackage
+  // 业主大会的正式时间和材料必须以披露接口返回的已发布快照为准，列表不复用旧表决包字段。
+  if (subject.assemblyPackage?.packageId) {
+    if (subject.status === 'PUBLISHED') return '查看已发布公示材料'
+    if (subject.status === 'VOTING') return '查看纸质投票安排'
+    if (subject.status === 'SETTLED') return '查看结果办理状态'
+    return '查看业主大会材料'
+  }
   if (subject.status === 'VOTING') {
-    return fmtDeadline(packageInfo?.voteEndAt ?? subject.voteEndAt)
+    return fmtDeadline(subject.voteEndAt)
   }
   if (subject.status === 'PUBLISHED') {
-    const noticeEnd = formatMonthDayTime(packageInfo?.publicNoticeEndAt ?? null)
-    if (noticeEnd) return `公示期至 ${noticeEnd}`
-    const voteStart = formatMonthDayTime(packageInfo?.voteStartAt ?? subject.voteStartAt)
+    const voteStart = formatMonthDayTime(subject.voteStartAt)
     return voteStart ? `${voteStart} 开始投票` : '公示中'
   }
-  const voteEnd = formatMonthDayTime(packageInfo?.voteEndAt ?? subject.voteEndAt)
+  const voteEnd = formatMonthDayTime(subject.voteEndAt)
   return voteEnd ? `截止 ${voteEnd}` : '截止时间待确定'
 }
 
@@ -81,12 +85,16 @@ function scopeLabel(subject: OwnerSubject): string {
 }
 
 function subjectDetailUrl(subject: OwnerSubject): string {
+  if (subject.assemblyPackage?.packageId) {
+    return `/pages/owner/assembly-disclosure/index?packageId=${subject.assemblyPackage.packageId}`
+  }
   return subject.subjectType === 'ELECTION'
     ? `/pages/owner/election/index?id=${subject.subjectId}`
     : `/pages/owner/voting-detail/index?id=${subject.subjectId}`
 }
 
 function progressActionLabel(subject: OwnerSubject): string {
+  if (subject.assemblyPackage?.packageId) return '查看大会材料'
   if (subject.voted) return '已完成表决'
   if (subject.status === 'VOTING') return '查看并表决'
   if (subject.status === 'PUBLISHED') return '查看公示'
@@ -154,7 +162,9 @@ export default function VotingList() {
       const list = await listOwnerSubjects({ size: 50 })
       setAllSubjects(list)
       const progressSubjects = list.filter((subject) => (
-        subject.status === 'VOTING' || subject.status === 'SETTLED' || subject.status === 'CLOSED'
+        !subject.assemblyPackage && (
+          subject.status === 'VOTING' || subject.status === 'SETTLED' || subject.status === 'CLOSED'
+        )
       ))
       const progressResults = await Promise.allSettled(
         progressSubjects.map((subject) => getSubjectProgress(subject.subjectId))
@@ -258,8 +268,11 @@ export default function VotingList() {
           ) : (
             <View className="flex flex-col" style={{ gap: '18rpx' }}>
               {filtered.map((s) => {
-                const meta = TYPE_META[s.subjectType]
+                const meta = s.assemblyPackage
+                  ? { label: '业主大会', color: '#1B4F9C', soft: '#EAF1FB' }
+                  : TYPE_META[s.subjectType]
                 const progress = progressById[s.subjectId]
+                const showPersonalVotingState = !s.assemblyPackage && s.voted
                 return (
                   <View
                     key={s.subjectId}
@@ -291,7 +304,7 @@ export default function VotingList() {
                         </Text>
                         <Text style={{ color: '#748094', fontSize: '21rpx' }}>{scopeLabel(s)}</Text>
                       </View>
-                      {s.voted && (
+                      {showPersonalVotingState && (
                         <View className="flex items-center" style={{ flexShrink: 0, gap: '5rpx' }}>
                           <MiniIcon name="check" size={20} color="#197A5A" />
                           <Text style={{ color: '#197A5A', fontSize: '20rpx', fontWeight: 600 }}>已投</Text>
@@ -335,14 +348,14 @@ export default function VotingList() {
                           minHeight: '54rpx',
                           padding: '0 13rpx 0 16rpx',
                           borderRadius: '10rpx',
-                          backgroundColor: s.voted ? '#F2F4F7' : '#EAF1FB',
+                          backgroundColor: showPersonalVotingState ? '#F2F4F7' : '#EAF1FB',
                           gap: '4rpx'
                         }}
                       >
-                        <Text style={{ color: s.voted ? '#647184' : '#1B4F9C', fontSize: '22rpx', fontWeight: 700 }}>
+                        <Text style={{ color: showPersonalVotingState ? '#647184' : '#1B4F9C', fontSize: '22rpx', fontWeight: 700 }}>
                           {progressActionLabel(s)}
                         </Text>
-                        <MiniIcon name="chevron-right" size={21} color={s.voted ? '#748094' : '#1B4F9C'} stroke={2.3} />
+                        <MiniIcon name="chevron-right" size={21} color={showPersonalVotingState ? '#748094' : '#1B4F9C'} stroke={2.3} />
                       </View>
                     </View>
                   </View>

@@ -1,12 +1,15 @@
 /**
  * 业主投票端封装——对齐后端 OwnerVotingController（pangu-interfaces/.../OwnerVotingController.java）。
  *
- * 5 个端点：
+ * 4 个端点：
  *   GET  /me/voting-subjects                       业主可见议题列表
  *   GET  /me/voting-subjects/{id}                  议题详情
  *   GET  /me/voting-subjects/{id}/candidates       选举类候选人列表
- *   POST /me/voting-subjects/{id}/votes            投票提交
- *   POST /me/owners-assembly-packages/{id}/online-votes 业主大会线上表决
+ *   POST /me/voting-subjects/{id}/votes            普通议题投票提交
+ *
+ * 业主大会当前仅支持书面征求意见和纸质投票。业主大会的公示、附件、
+ * 纸质投票说明与本人参与状态由 owner-assembly-disclosure 模块只读展示，
+ * 不能复用普通议题的线上投票写接口。
  *
  * 投票枚举与后端一致（按 name 序列化）。
  */
@@ -21,16 +24,11 @@ export type VoteChannel = 'ONLINE' | 'PAPER' | 'OFFLINE_PROXY'
 export interface OwnerAssemblyPackage {
   packageId: number
   status: string
-  votingChannelPolicy: 'PAPER_ONLY' | 'ONLINE_ONLY' | 'PAPER_AND_ONLINE'
-  paperAllowed: boolean
-  onlineAllowed: boolean
-  ballotTemplateHash?: string | null
-  electronicSealHash?: string | null
-  packageHash?: string | null
-  publicNoticeStartAt?: string | null
-  publicNoticeEndAt?: string | null
-  voteStartAt?: string | null
-  voteEndAt?: string | null
+  /**
+   * 仅作为旧议题列表到业主大会只读披露页的跳转标识。
+   * 正式展示内容必须以业主大会披露接口的已发布快照为准。
+   */
+  disclosurePublished?: boolean
 }
 
 /** 业主可见议题（OwnerSubjectResponse）。 */
@@ -71,33 +69,16 @@ export interface VoteAcknowledgement {
   votedAt?: string
 }
 
-export interface OwnersAssemblyVoteAcknowledgement {
-  assemblyVoteId: number
-  packageId: number
-  subjectId: number
-  voteId: number
-  voteChannel: 'ONLINE' | 'PAPER'
-  valid: boolean
-}
-
 export interface CastVoteRequest {
   /** 业主名下房产 opid（一户多房用户必传） */
   opid: number
   /** 选举投票必传：候选人 id；一般 / 重大决议传 null */
   targetId?: number | null
   choice: VoteChoice
-  /** 重大决议必传：签名图哈希（前端 sha256） */
+  /** 普通重大决议必传：签名图哈希（前端 sha256） */
   signatureHash?: string | null
   /** 投票写入通道；C 端正常投票固定为 ONLINE */
   voteChannel?: VoteChannel | null
-}
-
-export interface CastOwnersAssemblyOnlineVoteRequest {
-  subjectId: number
-  opid: number
-  choice: VoteChoice
-  ballotFileHash: string
-  signatureHash: string
 }
 
 export function listOwnerSubjects(params: { status?: SubjectStatus; size?: number } = {}): Promise<OwnerSubject[]> {
@@ -123,14 +104,4 @@ export function listCandidates(subjectId: number): Promise<Candidate[]> {
 
 export function castVote(subjectId: number, req: CastVoteRequest): Promise<VoteAcknowledgement> {
   return apiPost<VoteAcknowledgement>(`/me/voting-subjects/${subjectId}/votes`, req)
-}
-
-export function castOwnersAssemblyOnlineVote(
-  packageId: number,
-  req: CastOwnersAssemblyOnlineVoteRequest
-): Promise<OwnersAssemblyVoteAcknowledgement> {
-  return apiPost<OwnersAssemblyVoteAcknowledgement>(
-    `/me/owners-assembly-packages/${packageId}/online-votes`,
-    req
-  )
 }

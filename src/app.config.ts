@@ -15,6 +15,7 @@ export default defineAppConfig({
     'pages/owner/disclosure/index',
     'pages/owner/profile/index',
     'pages/owner/voting-detail/index',
+    'pages/owner/assembly-disclosure/index',
     'pages/owner/vote-confirm/index',
     'pages/owner/election/index',
     'pages/owner/vote-receipt/index',
