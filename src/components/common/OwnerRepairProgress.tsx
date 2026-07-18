@@ -23,7 +23,12 @@ export default function OwnerRepairProgress({ status, compact = false }: OwnerRe
         const completed = index < currentIndex
         const active = index === currentIndex
         const reached = completed || active
-        const currentIcon = index === 0 ? 'check' : 'clock'
+        const activeStepCompleted = active && (
+          (status === 'COMPLETED' && index === 2)
+          || ((status === 'EVALUATED' || status === 'ARCHIVED') && index === 3)
+        )
+        const currentIcon = index === 0 || activeStepCompleted ? 'check' : 'clock'
+        const activeColor = activeStepCompleted ? '#2E9E5B' : '#1B4F9C'
 
         return (
           <View key={step} style={{ flex: 1, position: 'relative', minWidth: 0 }}>
@@ -47,7 +52,7 @@ export default function OwnerRepairProgress({ status, compact = false }: OwnerRe
                   width: `${circleSize}rpx`,
                   height: `${circleSize}rpx`,
                   borderRadius: '999rpx',
-                  backgroundColor: reached ? '#1B4F9C' : '#ECEEF2'
+                  backgroundColor: reached ? (active ? activeColor : '#1B4F9C') : '#ECEEF2'
                 }}
               >
                 {reached && <MiniIcon name={completed ? 'check' : currentIcon} size={iconSize} color="#FFFFFF" />}

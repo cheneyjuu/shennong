@@ -447,6 +447,24 @@ scroll-view {
   transform: scale(0.97);
 }
 
+/* 关联业务：状态筛选只过渡可感知的视觉属性，避免高频切换产生位移动画或布局抖动。 */
+.owner-segmented-item {
+  transition: transform 120ms var(--motion-ease-out),
+    opacity 100ms ease,
+    background-color 140ms ease,
+    border-color 140ms ease,
+    box-shadow 160ms ease;
+}
+
+.owner-segmented-item:active {
+  opacity: 0.88;
+  transform: scale(0.97);
+}
+
+.owner-segmented-label {
+  transition: color 140ms ease;
+}
+
 .motion-progress-fill {
   transform-origin: left center;
   animation: progress-fill 260ms var(--motion-ease-out) both;
@@ -516,13 +534,16 @@ scroll-view {
 
   .motion-press,
   .motion-card,
-  .motion-tab-item {
+  .motion-tab-item,
+  .owner-segmented-item,
+  .owner-segmented-label {
     transition-duration: 0.01ms;
   }
 
   .motion-press:active,
   .motion-card:active,
-  .motion-tab-item:active {
+  .motion-tab-item:active,
+  .owner-segmented-item:active {
     transform: none;
   }
 

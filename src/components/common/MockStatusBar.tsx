@@ -40,6 +40,39 @@ export function getMiniProgramCapsuleRightInset(): string {
   return '32rpx'
 }
 
+/**
+ * 返回筛选条吸顶后需要避让的系统胶囊底部位置。
+ * 吸顶内容必须位于胶囊下方，避免滚动后覆盖微信原生操作。
+ */
+export function getMiniProgramCapsuleBottomInset(): string {
+  try {
+    const menuButton = Taro.getMenuButtonBoundingClientRect()
+    if (menuButton.bottom > 0) {
+      return `${Math.ceil(menuButton.bottom + 6)}px`
+    }
+  } catch {
+    // 非微信运行环境使用状态栏与常规导航高度组合兜底。
+  }
+  return `${getStatusBarHeight() + 48}px`
+}
+
+/**
+ * 返回服务页蓝色标题背景完全滚出胶囊安全区所需的滚动距离。
+ * 筛选条在此时补上品牌色背景，避免吸顶过程中出现一段突兀的浅色空隙。
+ */
+export function getServiceHeaderBackdropScrollThreshold(): number {
+  try {
+    const menuButton = Taro.getMenuButtonBoundingClientRect()
+    const windowWidth = Taro.getWindowInfo().windowWidth
+    const rpxScale = windowWidth > 0 ? windowWidth / 750 : 0.5
+    const headerBottom = getStatusBarHeight() + (112 + 32) * rpxScale
+    const stickyTop = menuButton.bottom > 0 ? menuButton.bottom + 6 : getStatusBarHeight() + 48
+    return Math.max(0, Math.ceil(headerBottom - stickyTop))
+  } catch {
+    return 24
+  }
+}
+
 let cachedStatusBarHeight: number | null = null
 
 function getStatusBarHeight(): number {

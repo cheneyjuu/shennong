@@ -43,11 +43,15 @@ export default function OwnerSegmentedControl<Key extends string>({
         return (
           <View
             key={option.key}
-            onClick={() => onChange(option.key)}
-            className="motion-tab-item flex flex-1 items-center justify-center"
+            onClick={() => {
+              if (!selected) onChange(option.key)
+            }}
+            ariaRole="button"
+            ariaLabel={`${option.label}${typeof option.count === 'number' ? ` ${option.count} 项` : ''}${selected ? '，当前筛选' : ''}`}
+            className="owner-segmented-item flex flex-1 items-center justify-center"
             style={{
               minWidth: 0,
-              height: '68rpx',
+              height: '76rpx',
               padding: '0 6rpx',
               border: selected ? '1rpx solid #E1E7EF' : '1rpx solid transparent',
               borderRadius: '11rpx',
@@ -59,6 +63,7 @@ export default function OwnerSegmentedControl<Key extends string>({
             }}
           >
             <Text
+              className="owner-segmented-label"
               style={{
                 minWidth: 0,
                 color: selected ? '#1B4F9C' : '#647184',
@@ -71,13 +76,16 @@ export default function OwnerSegmentedControl<Key extends string>({
             >
               {option.label}
             </Text>
-            {typeof option.count === 'number' && option.count > 0 && (
+            {typeof option.count === 'number' && (
               <Text
+                className="owner-segmented-label"
                 style={{
                   flexShrink: 0,
+                  minWidth: '18rpx',
                   color: selected ? '#1B4F9C' : '#8791A0',
                   fontSize: '19rpx',
-                  fontWeight: 600
+                  fontWeight: 600,
+                  textAlign: 'left'
                 }}
               >
                 {option.count}

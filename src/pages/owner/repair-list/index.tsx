@@ -1,7 +1,7 @@
 // 关联业务：业主查看本人及名下房屋公共维修工单，并从列表直接进入进度、表决与验收流程。
 import { View, Text } from '@tarojs/components'
-import Taro, { useDidShow, usePullDownRefresh } from '@tarojs/taro'
-import { useState } from 'react'
+import Taro, { useDidShow, usePageScroll, usePullDownRefresh } from '@tarojs/taro'
+import { useRef, useState } from 'react'
 import {
   formatRepairPlace,
   isRepairClosed,
@@ -23,6 +23,9 @@ import { CardListSkeleton } from '@/components/common/CardListSkeleton'
 import OwnerEmptyState from '@/components/common/OwnerEmptyState'
 import OwnerTabPageHeader from '@/components/common/OwnerTabPageHeader'
 import OwnerSegmentedControl from '@/components/common/OwnerSegmentedControl'
+import OwnerStickyFilter from '@/components/common/OwnerStickyFilter'
+import OwnerInlineNotice from '@/components/common/OwnerInlineNotice'
+import { getServiceHeaderBackdropScrollThreshold } from '@/components/common/MockStatusBar'
 
 type RepairFilter = 'ALL' | 'ACTIVE' | 'CLOSED'
 
@@ -44,39 +47,65 @@ export default function OwnerRepairList() {
   const [projectDecisionTasks, setProjectDecisionTasks] = useState<RepairProjectDecisionTask[]>([])
   const [acceptanceTasks, setAcceptanceTasks] = useState<RepairProjectAcceptanceTask[]>([])
   const [loading, setLoading] = useState(true)
+  const [refreshing, setRefreshing] = useState(false)
   const [loadError, setLoadError] = useState<string | null>(null)
+  const [dataNotice, setDataNotice] = useState<string | null>(null)
   const [filter, setFilter] = useState<RepairFilter>('ALL')
+  const [filterStuck, setFilterStuck] = useState(false)
+  const hasLoadedRef = useRef(false)
+  const filterBackdropThreshold = useRef(getServiceHeaderBackdropScrollThreshold()).current
 
   async function reload() {
-    setLoading(true)
-    setLoadError(null)
+    const firstLoad = !hasLoadedRef.current
+    if (firstLoad) setLoading(true)
+    else setRefreshing(true)
     try {
-      const [repairs, decisions, projectDecisions, projectAcceptances] = await Promise.all([
+      const [repairs, decisions, projectDecisions, projectAcceptances] = await Promise.allSettled([
         listMyRepairs(),
         listMyRepairLocalDecisions(),
         isOwner ? listMyRepairProjectDecisionTasks() : Promise.resolve([]),
         isOwner ? listMyRepairProjectAcceptanceTasks() : Promise.resolve([])
       ])
-      setItems(repairs)
-      setLocalDecisions(decisions)
-      setProjectDecisionTasks(projectDecisions)
-      setAcceptanceTasks(projectAcceptances)
-    } catch (error) {
-      const message = error instanceof Error ? error.message : '报修加载失败'
-      setLoadError(message)
-      Taro.showToast({ title: message, icon: 'none' })
+      if (repairs.status === 'fulfilled') setItems(repairs.value)
+      if (decisions.status === 'fulfilled') setLocalDecisions(decisions.value)
+      if (projectDecisions.status === 'fulfilled') setProjectDecisionTasks(projectDecisions.value)
+      if (projectAcceptances.status === 'fulfilled') setAcceptanceTasks(projectAcceptances.value)
+
+      const repairsFailed = repairs.status === 'rejected'
+      const auxiliaryFailed = decisions.status === 'rejected'
+        || projectDecisions.status === 'rejected'
+        || projectAcceptances.status === 'rejected'
+      const repairsMessage = repairsFailed && repairs.reason instanceof Error
+        ? repairs.reason.message
+        : repairsFailed ? '报修加载失败' : null
+      setLoadError(repairsMessage)
+      setDataNotice(repairsFailed
+        ? '报修记录暂未更新；待表决和待验收任务会按各自接口的成功结果继续展示。'
+        : auxiliaryFailed
+          ? '部分表决或验收任务暂不可用，报修记录仍可正常查看。'
+          : null)
     } finally {
+      hasLoadedRef.current = true
       setLoading(false)
+      setRefreshing(false)
     }
   }
 
   useDidShow(() => {
-    reload()
+    void reload()
   })
 
   usePullDownRefresh(async () => {
-    await reload()
-    Taro.stopPullDownRefresh()
+    try {
+      await reload()
+    } finally {
+      Taro.stopPullDownRefresh()
+    }
+  })
+
+  usePageScroll(({ scrollTop }) => {
+    const next = scrollTop >= filterBackdropThreshold
+    setFilterStuck((current) => current === next ? current : next)
   })
 
   const activeCount = items.filter(isOwnerRepairActive).length
@@ -103,23 +132,24 @@ export default function OwnerRepairList() {
   const handleEmptyAction = () => setFilter('ALL')
 
   return (
-    <View className="min-h-screen flex flex-col motion-screen-enter" style={{ backgroundColor: '#F4F6FA' }}>
-      <View style={{ position: 'sticky', top: 0, zIndex: 10 }}>
-        <OwnerTabPageHeader
-          title="维修服务"
-          description={tenantName ? `${tenantName} · 报修与工程进度` : '社区报修与工程进度'}
-          tone="service"
-        >
-          <OwnerSegmentedControl value={filter} options={filterOptions} tone="floating" onChange={setFilter} />
-        </OwnerTabPageHeader>
-      </View>
+    <View className="min-h-screen flex flex-col" style={{ backgroundColor: '#F4F6FA' }}>
+      <OwnerTabPageHeader
+        title="维修服务"
+        eyebrow={tenantName || '当前小区'}
+        tone="service"
+      />
+      <OwnerStickyFilter stuck={filterStuck}>
+        <OwnerSegmentedControl value={filter} options={filterOptions} tone="floating" onChange={setFilter} />
+      </OwnerStickyFilter>
 
       <View className="flex-1" style={{ minHeight: 0 }}>
         {/* 新报修是独立于列表查询的主操作，固定放在内容顶部，避免异常状态遮挡入口。 */}
-        <View style={{ padding: '26rpx 32rpx 0' }}>
+        <View style={{ padding: '14rpx 32rpx 0' }}>
           <View
             onClick={() => Taro.navigateTo({ url: '/pages/owner/repair-submit/index' })}
-            className="motion-card motion-press flex items-center bg-white"
+            ariaRole="button"
+            ariaLabel="发起报修"
+            className="motion-card flex items-center bg-white"
             style={{
               minHeight: '112rpx',
               padding: '18rpx 20rpx',
@@ -157,6 +187,12 @@ export default function OwnerRepairList() {
             padding: '18rpx 32rpx calc(200rpx + env(safe-area-inset-bottom))'
           }}
         >
+          {refreshing && hasAnyRepairData && (
+            <View className="motion-skeleton" style={{ height: '4rpx', marginBottom: '12rpx', borderRadius: '999rpx', backgroundColor: '#B9CBE3' }} />
+          )}
+          {dataNotice && !(loadError && !hasAnyRepairData) && (
+            <OwnerInlineNotice message={dataNotice} onRetry={() => { void reload() }} />
+          )}
           {loading ? (
             <CardListSkeleton count={3} cardHeight="210rpx" />
           ) : (
@@ -170,6 +206,7 @@ export default function OwnerRepairList() {
                   iconBackground="#FFF0D7"
                   actionLabel="重新加载"
                   onAction={() => void reload()}
+                  variant="error"
                 />
               ) : (
                 <>

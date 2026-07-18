@@ -2,5 +2,6 @@
 export default definePageConfig({
   navigationStyle: 'custom',
   navigationBarTextStyle: 'white',
+  backgroundTextStyle: 'dark',
   enablePullDownRefresh: true
 })

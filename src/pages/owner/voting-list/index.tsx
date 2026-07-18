@@ -1,7 +1,7 @@
 // 关联业务：业主在议事大厅查看公示、投票与结算状态，按法定程序清晰区分每个议题可执行的动作。
 import { View, Text } from '@tarojs/components'
-import Taro, { useDidShow } from '@tarojs/taro'
-import { useState } from 'react'
+import Taro, { useDidShow, usePageScroll, usePullDownRefresh } from '@tarojs/taro'
+import { useRef, useState } from 'react'
 import { listOwnerSubjects, type OwnerSubject, type SubjectStatus } from '@/lib/owner-voting'
 import { getSubjectProgress, type SubjectProgress } from '@/lib/voting-progress'
 import MiniIcon from '@/components/common/MiniIcon'
@@ -9,6 +9,9 @@ import { CardListSkeleton } from '@/components/common/CardListSkeleton'
 import OwnerEmptyState from '@/components/common/OwnerEmptyState'
 import OwnerTabPageHeader from '@/components/common/OwnerTabPageHeader'
 import OwnerSegmentedControl from '@/components/common/OwnerSegmentedControl'
+import OwnerStickyFilter from '@/components/common/OwnerStickyFilter'
+import OwnerInlineNotice from '@/components/common/OwnerInlineNotice'
+import { getServiceHeaderBackdropScrollThreshold } from '@/components/common/MockStatusBar'
 import useStore from '@/lib/store'
 
 /* ─── Tab 与议题类型 token（对齐设计稿） ─── */
@@ -44,6 +47,30 @@ function fmtDeadline(iso: string | null): string {
   if (d >= 1) return `剩 ${d} 天`
   const h = Math.floor(ms / 3600000)
   return h >= 1 ? `剩 ${h} 小时` : '不到 1 小时'
+}
+
+function formatMonthDayTime(iso: string | null): string | null {
+  if (!iso) return null
+  const date = new Date(iso)
+  if (Number.isNaN(date.getTime())) return null
+  const pad = (value: number) => String(value).padStart(2, '0')
+  return `${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`
+}
+
+/** 公示与投票使用各自阶段的时间字段，避免把投票截止误写成公示截止。 */
+function subjectTimelineLabel(subject: OwnerSubject): string {
+  const packageInfo = subject.assemblyPackage
+  if (subject.status === 'VOTING') {
+    return fmtDeadline(packageInfo?.voteEndAt ?? subject.voteEndAt)
+  }
+  if (subject.status === 'PUBLISHED') {
+    const noticeEnd = formatMonthDayTime(packageInfo?.publicNoticeEndAt ?? null)
+    if (noticeEnd) return `公示期至 ${noticeEnd}`
+    const voteStart = formatMonthDayTime(packageInfo?.voteStartAt ?? subject.voteStartAt)
+    return voteStart ? `${voteStart} 开始投票` : '公示中'
+  }
+  const voteEnd = formatMonthDayTime(packageInfo?.voteEndAt ?? subject.voteEndAt)
+  return voteEnd ? `截止 ${voteEnd}` : '截止时间待确定'
 }
 
 function scopeLabel(subject: OwnerSubject): string {
@@ -107,44 +134,72 @@ export default function VotingList() {
   const [tab, setTab] = useState<SubjectStatus>('VOTING')
   const [allSubjects, setAllSubjects] = useState<OwnerSubject[]>([])
   const [progressById, setProgressById] = useState<Record<number, SubjectProgress>>({})
+  const [progressErrorIds, setProgressErrorIds] = useState<Set<number>>(new Set())
   const [loading, setLoading] = useState(true)
+  const [refreshing, setRefreshing] = useState(false)
   const [loadError, setLoadError] = useState<string | null>(null)
+  const [dataNotice, setDataNotice] = useState<string | null>(null)
+  const [filterStuck, setFilterStuck] = useState(false)
+  const hasLoadedRef = useRef(false)
+  const filterBackdropThreshold = useRef(getServiceHeaderBackdropScrollThreshold()).current
 
   async function reload() {
-    setLoading(true)
-    setLoadError(null)
+    const firstLoad = !hasLoadedRef.current
+    if (firstLoad) setLoading(true)
+    else setRefreshing(true)
     try {
       // 一次拉所有状态供 Tab 计数；列表按当前 tab 过滤
       const list = await listOwnerSubjects({ size: 50 })
       setAllSubjects(list)
-      const progressPairs = await Promise.all(
-        list.map(async (subject) => {
-          if (subject.status !== 'VOTING' && subject.status !== 'SETTLED' && subject.status !== 'CLOSED') {
-            return null
-          }
-          try {
-            return [subject.subjectId, await getSubjectProgress(subject.subjectId)] as const
-          } catch {
-            return null
-          }
-        })
+      const progressSubjects = list.filter((subject) => (
+        subject.status === 'VOTING' || subject.status === 'SETTLED' || subject.status === 'CLOSED'
+      ))
+      const progressResults = await Promise.allSettled(
+        progressSubjects.map((subject) => getSubjectProgress(subject.subjectId))
       )
       const next: Record<number, SubjectProgress> = {}
-      progressPairs.forEach((pair) => {
-        if (pair) next[pair[0]] = pair[1]
+      const failedProgressIds = new Set<number>()
+      progressResults.forEach((result, index) => {
+        const subjectId = progressSubjects[index].subjectId
+        if (result.status === 'fulfilled') next[subjectId] = result.value
+        else failedProgressIds.add(subjectId)
       })
-      setProgressById(next)
+      const visibleSubjectIds = new Set(list.map((subject) => subject.subjectId))
+      setProgressById((current) => {
+        const retained = Object.fromEntries(
+          Object.entries(current).filter(([subjectId]) => visibleSubjectIds.has(Number(subjectId)))
+        ) as Record<number, SubjectProgress>
+        return { ...retained, ...next }
+      })
+      setProgressErrorIds(failedProgressIds)
+      setLoadError(null)
+      setDataNotice(failedProgressIds.size > 0 ? '部分议题的参与进度暂未更新，议题阶段和本人表决状态仍可正常查看。' : null)
     } catch (e) {
       const message = e instanceof Error ? e.message : '议题加载失败'
       setLoadError(message)
-      Taro.showToast({ title: message, icon: 'none' })
+      setDataNotice(allSubjects.length > 0 ? '议题列表暂未更新，当前展示上次成功加载的内容。' : null)
     } finally {
+      hasLoadedRef.current = true
       setLoading(false)
+      setRefreshing(false)
     }
   }
 
   useDidShow(() => {
-    reload()
+    void reload()
+  })
+
+  usePullDownRefresh(async () => {
+    try {
+      await reload()
+    } finally {
+      Taro.stopPullDownRefresh()
+    }
+  })
+
+  usePageScroll(({ scrollTop }) => {
+    const next = scrollTop >= filterBackdropThreshold
+    setFilterStuck((current) => current === next ? current : next)
   })
 
   const filtered = allSubjects.filter((s) => s.status === tab)
@@ -155,19 +210,24 @@ export default function VotingList() {
   const alternateTab = tabOptions.find((item) => item.key !== tab && item.count > 0)
 
   return (
-    <View className="min-h-screen flex flex-col motion-screen-enter" style={{ backgroundColor: '#F4F6FA' }}>
-      <View className="sticky top-0 z-10">
-        <OwnerTabPageHeader
-          title="社区议事"
-          description={tenantName ? `${tenantName} · 公示与表决` : '社区公示与表决'}
-          tone="service"
-        >
-          <OwnerSegmentedControl value={tab} options={tabOptions} tone="floating" onChange={setTab} />
-        </OwnerTabPageHeader>
-      </View>
+    <View className="min-h-screen flex flex-col" style={{ backgroundColor: '#F4F6FA' }}>
+      <OwnerTabPageHeader
+        title="社区议事"
+        eyebrow={tenantName || '当前小区'}
+        tone="service"
+      />
+      <OwnerStickyFilter stuck={filterStuck}>
+        <OwnerSegmentedControl value={tab} options={tabOptions} tone="floating" onChange={setTab} />
+      </OwnerStickyFilter>
 
       <View className="flex-1" style={{ minHeight: 0 }}>
-        <View style={{ padding: '28rpx 32rpx 200rpx' }}>
+        <View style={{ padding: '14rpx 32rpx 200rpx' }}>
+          {refreshing && allSubjects.length > 0 && (
+            <View className="motion-skeleton" style={{ height: '4rpx', marginBottom: '12rpx', borderRadius: '999rpx', backgroundColor: '#B9CBE3' }} />
+          )}
+          {dataNotice && !loading && (
+            <OwnerInlineNotice message={dataNotice} onRetry={() => { void reload() }} />
+          )}
           {loading ? (
             <CardListSkeleton count={3} cardHeight="254rpx" />
           ) : loadError && allSubjects.length === 0 ? (
@@ -179,6 +239,7 @@ export default function VotingList() {
               iconBackground="#FFF0D7"
               actionLabel="重新加载"
               onAction={() => void reload()}
+              variant="error"
             />
           ) : filtered.length === 0 ? (
             <OwnerEmptyState
@@ -201,7 +262,7 @@ export default function VotingList() {
                   <View
                     key={s.subjectId}
                     onClick={() => Taro.navigateTo({ url: subjectDetailUrl(s) })}
-                    className="motion-card motion-stagger bg-white"
+                    className="motion-card bg-white"
                     style={{
                       padding: '25rpx 24rpx',
                       borderRadius: '16rpx',
@@ -243,21 +304,31 @@ export default function VotingList() {
                     <View className="flex items-center" style={{ marginTop: '15rpx', gap: '7rpx' }}>
                       <MiniIcon name="clock" size={20} color={tab === 'VOTING' ? '#A9500D' : '#748094'} />
                       <Text style={{ color: tab === 'VOTING' ? '#8A430A' : '#647184', fontSize: '22rpx' }}>
-                        {tab === 'VOTING'
-                          ? fmtDeadline(s.voteEndAt)
-                          : tab === 'PUBLISHED'
-                            ? `公示期至 ${s.voteEndAt?.slice(5, 10) ?? '待确定'}`
-                            : `截止 ${s.voteEndAt?.slice(0, 10) ?? '待确定'}`}
+                        {subjectTimelineLabel(s)}
                       </Text>
                     </View>
 
                     {progress && (tab === 'VOTING' || tab === 'CLOSED' || tab === 'SETTLED') && (
                       <DualProgress progress={progress} />
                     )}
+                    {!progress && progressErrorIds.has(s.subjectId) && (
+                      <View className="flex items-center" style={{ marginTop: '18rpx', padding: '14rpx 16rpx', borderRadius: '10rpx', backgroundColor: '#FFF9EE', gap: '8rpx' }}>
+                        <MiniIcon name="alert" size={21} color="#A45C10" />
+                        <Text className="flex-1" style={{ minWidth: 0, color: '#78501F', fontSize: '20rpx' }}>
+                          参与进度暂不可用，下拉刷新后重试
+                        </Text>
+                      </View>
+                    )}
 
                     <View className="flex items-center justify-end" style={{ marginTop: '18rpx', paddingTop: '16rpx', borderTop: '1rpx solid #E7EBF1' }}>
                       <View
-                        className="flex items-center"
+                        onClick={(event) => {
+                          event.stopPropagation()
+                          Taro.navigateTo({ url: subjectDetailUrl(s) })
+                        }}
+                        ariaRole="button"
+                        ariaLabel={progressActionLabel(s)}
+                        className="motion-press flex items-center"
                         style={{
                           minHeight: '54rpx',
                           padding: '0 13rpx 0 16rpx',

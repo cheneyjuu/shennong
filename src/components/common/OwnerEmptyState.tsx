@@ -10,6 +10,7 @@ interface OwnerEmptyStateProps {
   iconBackground: string
   actionLabel?: string
   onAction?: () => void
+  variant?: 'empty' | 'error'
 }
 
 export default function OwnerEmptyState({
@@ -19,16 +20,19 @@ export default function OwnerEmptyState({
   iconColor,
   iconBackground,
   actionLabel,
-  onAction
+  onAction,
+  variant = 'empty'
 }: OwnerEmptyStateProps) {
+  const isError = variant === 'error'
+
   return (
     <View
       className="motion-stagger motion-stagger-1 flex flex-col items-center justify-center"
       style={{
         width: '100%',
-        minHeight: '304rpx',
+        minHeight: isError ? '252rpx' : '304rpx',
         boxSizing: 'border-box',
-        padding: '42rpx 36rpx',
+        padding: isError ? '32rpx 36rpx' : '42rpx 36rpx',
         border: '1rpx solid #E1E7EF',
         borderRadius: '16rpx',
         backgroundColor: '#FFFFFF',
@@ -39,17 +43,17 @@ export default function OwnerEmptyState({
       <View
         className="flex items-center justify-center"
         style={{
-          width: '94rpx',
-          height: '94rpx',
-          borderRadius: '24rpx',
+          width: isError ? '82rpx' : '94rpx',
+          height: isError ? '82rpx' : '94rpx',
+          borderRadius: isError ? '20rpx' : '24rpx',
           backgroundColor: iconBackground,
           boxShadow: '0 10rpx 24rpx -20rpx rgba(24,50,84,0.5)'
         }}
       >
-        <MiniIcon name={icon} size={44} color={iconColor} />
+        <MiniIcon name={icon} size={isError ? 38 : 44} color={iconColor} />
       </View>
 
-      <Text style={{ display: 'block', marginTop: '24rpx', color: '#172238', fontSize: '30rpx', fontWeight: 700, textAlign: 'center' }}>
+      <Text style={{ display: 'block', marginTop: isError ? '18rpx' : '24rpx', color: '#172238', fontSize: '30rpx', fontWeight: 700, textAlign: 'center' }}>
         {title}
       </Text>
       <Text
@@ -73,7 +77,7 @@ export default function OwnerEmptyState({
           style={{
             minWidth: '208rpx',
             height: '72rpx',
-            marginTop: '28rpx',
+            marginTop: isError ? '22rpx' : '28rpx',
             padding: '0 28rpx',
             borderRadius: '12rpx',
             backgroundColor: iconBackground,

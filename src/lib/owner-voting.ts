@@ -49,8 +49,8 @@ export interface OwnerSubject {
   assemblyPackage?: OwnerAssemblyPackage | null
   maxWinners?: number | null
   partyRatioFloor: number | null
-  /** 业主侧已投状态——后端 PR-C 落地后切真实，目前 USE_MOCK 时前端 stub */
-  voted?: boolean
+  /** 当前登录业主是否已提交过有效投票；不包含选择结果和其他业主数据。 */
+  voted: boolean
   voteChoice?: VoteChoice | null
 }
 
