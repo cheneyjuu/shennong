@@ -1,12 +1,17 @@
 // 关联业务：业主从“我的”按需登录；开发体验版手工模拟取号，正式版使用微信手机号授权，展示资料不替代身份核验。
-import { Button, Image, Input, Text, View } from '@tarojs/components'
+import { Button, Image, Input, Swiper, SwiperItem, Text, View } from '@tarojs/components'
 import Taro, { useDidShow } from '@tarojs/taro'
 import { useEffect, useState } from 'react'
 import env from '@/config/env'
 import useStore from '@/lib/store'
 import { ApiError } from '@/lib/api'
 import { listMyRepairs } from '@/lib/repair'
-import { listMyPropertyPortfolio } from '@/lib/owner-properties'
+import {
+  listMyPropertyPortfolio,
+  ownerPropertyCommunity,
+  ownerPropertyTitle,
+  type OwnerProperty
+} from '@/lib/owner-properties'
 import {
   loginByWechatPhone,
   loginByPhone,
@@ -24,8 +29,7 @@ const AUTH_LEVEL_META: Record<number, { color: string; bg: string; label: string
   1: { color: '#8A93A2', bg: '#F1F3F7', label: 'L1 注册' }
 }
 
-const PROFILE_IDENTITY_BACKGROUND = 'linear-gradient(135deg, #123A6D 0%, #1B4F9C 58%, #2669AE 100%)'
-const PROFILE_IDENTITY_GRID = 'linear-gradient(rgba(255,255,255,0.32) 1rpx, transparent 1rpx), linear-gradient(90deg, rgba(255,255,255,0.25) 1rpx, transparent 1rpx)'
+const PROFILE_PROPERTY_GRID = 'linear-gradient(rgba(255,255,255,0.28) 1rpx, transparent 1rpx), linear-gradient(90deg, rgba(255,255,255,0.22) 1rpx, transparent 1rpx)'
 
 interface ProfileRow {
   icon: MiniIconName
@@ -33,7 +37,6 @@ interface ProfileRow {
   sub?: string
   badge?: number
   color?: string
-  soft?: string
   onClick: () => void
 }
 
@@ -549,29 +552,32 @@ function AuthenticatedOwnerProfile({ user }: { user: UserInfo }) {
   const authLevel = user.auth_level ?? 1
   const authMeta = AUTH_LEVEL_META[authLevel] ?? AUTH_LEVEL_META[1]
   const [repairCount, setRepairCount] = useState<number | null>(null)
-  const [propertyCount, setPropertyCount] = useState<number | null>(null)
-  const [communityCount, setCommunityCount] = useState<number | null>(null)
-  const [communityName, setCommunityName] = useState<string | null>(null)
+  const [propertyPortfolio, setPropertyPortfolio] = useState<OwnerProperty[] | null>(null)
+  const [propertyLoadFailed, setPropertyLoadFailed] = useState(false)
   const [profileSheetVisible, setProfileSheetVisible] = useState(false)
   useOwnerModalTabBarVisibility(profileSheetVisible)
   const displayName = displayNameOf(user)
   const avatarUrl = user.wechat_avatar_url?.trim() || null
+  const propertyCount = propertyPortfolio?.length ?? null
+  const communityCount = propertyPortfolio == null
+    ? null
+    : new Set(propertyPortfolio.map((property) => property.tenantId)).size
+  const communityName = propertyPortfolio?.[0]?.communityName ?? null
 
-  useDidShow(async () => {
-    try {
-      // 个人资料显示自然人名下总房产，不随当前小区上下文缩减统计。
-      const [repairs, properties] = await Promise.all([listMyRepairs(), listMyPropertyPortfolio()])
-      setRepairCount(repairs.length)
-      setPropertyCount(properties.length)
-      setCommunityCount(new Set(properties.map((property) => property.tenantId)).size)
-      setCommunityName(properties[0]?.communityName ?? null)
-    } catch {
-      // 汇总请求失败时不把未知数量误显示为 0，避免用户误判名下房产或历史记录。
-      setRepairCount(null)
-      setPropertyCount(null)
-      setCommunityCount(null)
-      setCommunityName(null)
-    }
+  async function loadProfileSummary() {
+    setPropertyLoadFailed(false)
+    // 两类汇总独立降级，避免报修接口失败时连带隐藏已经返回的名下房产。
+    const [repairs, properties] = await Promise.all([
+      listMyRepairs().catch(() => null),
+      listMyPropertyPortfolio().catch(() => null)
+    ])
+    setRepairCount(repairs?.length ?? null)
+    setPropertyPortfolio(properties)
+    setPropertyLoadFailed(properties == null)
+  }
+
+  useDidShow(() => {
+    void loadProfileSummary()
   })
 
   function toast(label: string) {
@@ -579,167 +585,280 @@ function AuthenticatedOwnerProfile({ user }: { user: UserInfo }) {
   }
 
   const accountItems: ProfileRow[] = [
-    { icon: 'bell', label: '消息中心', color: '#A44E3B', soft: '#FBEAE5', onClick: () => Taro.navigateTo({ url: '/pages/owner/messages/index' }) },
-    { icon: 'shield', label: '实名认证', sub: `L${authLevel}`, color: '#197A5A', soft: '#E8F7F2', onClick: () => Taro.navigateTo({ url: '/pages/auth/auth-overview/index' }) },
-    { icon: 'settings', label: '设置', color: '#526174', soft: '#EEF1F5', onClick: () => Taro.navigateTo({ url: '/pages/owner/settings/index' }) }
+    { icon: 'shield', label: '实名认证', sub: `L${authLevel}`, color: '#197A5A', onClick: () => Taro.navigateTo({ url: '/pages/auth/auth-overview/index' }) },
+    { icon: 'settings', label: '设置', color: '#526174', onClick: () => Taro.navigateTo({ url: '/pages/owner/settings/index' }) },
+    { icon: 'help', label: '帮助与反馈', color: '#5A6677', onClick: () => toast('帮助与反馈') }
   ]
   if (wechatProfileAvailable) {
-    accountItems.unshift({
+    accountItems.splice(1, 0, {
       icon: 'user',
       label: '微信头像和昵称',
       sub: avatarUrl || user.wechat_nickname ? '已授权' : '未设置',
       color: '#1B4F9C',
-      soft: '#EAF1FB',
       onClick: () => setProfileSheetVisible(true)
     })
   }
 
-  const groups: { title: string; items: ProfileRow[] }[] = [
-    {
-      title: '社区服务',
-      items: [
-        { icon: 'home', label: '我的房产', sub: propertyCount == null ? '暂不可用' : `${propertyCount} 套`, color: '#1B4F9C', soft: '#EAF1FB', onClick: () => Taro.navigateTo({ url: '/pages/owner/my-properties/index' }) },
-        { icon: 'file', label: '我的投票历史', color: '#0B7480', soft: '#E2F4F5', onClick: () => Taro.navigateTo({ url: '/pages/owner/vote-history/index' }) },
-        { icon: 'wrench', label: '我的报修单', badge: repairCount ?? undefined, color: '#B75C12', soft: '#FFF0DF', onClick: () => Taro.switchTab({ url: '/pages/owner/repair-list/index' }) }
-      ]
-    },
-    {
-      title: '账号与安全',
-      items: accountItems
-    }
+  const serviceActions: ProfileRow[] = [
+    { icon: 'file', label: '投票历史', color: '#0B8A98', onClick: () => Taro.navigateTo({ url: '/pages/owner/vote-history/index' }) },
+    { icon: 'wrench', label: '报修记录', badge: repairCount ?? undefined, color: '#D36A14', onClick: () => Taro.switchTab({ url: '/pages/owner/repair-list/index' }) },
+    { icon: 'bell', label: '消息中心', color: '#1B4F9C', onClick: () => Taro.navigateTo({ url: '/pages/owner/messages/index' }) }
   ]
 
   const propertySummary = propertyCount == null
-    ? '房产信息暂不可用'
+    ? propertyLoadFailed ? '房产信息暂不可用' : '正在加载房产信息'
     : propertyCount === 0
       ? '尚未绑定房产'
       : communityCount != null && communityCount > 1
         ? `名下 ${propertyCount} 套房产，分布于 ${communityCount} 个小区`
         : `${communityName ?? '当前账户'} · 名下 ${propertyCount} 套房产`
 
+  function openProfileDetails() {
+    if (wechatProfileAvailable) {
+      setProfileSheetVisible(true)
+      return
+    }
+    void Taro.navigateTo({ url: '/pages/auth/auth-overview/index' })
+  }
+
+  function openProperties() {
+    void Taro.navigateTo({ url: '/pages/owner/my-properties/index' })
+  }
+
   return (
-    <View className="min-h-screen motion-screen-enter" style={{ backgroundColor: '#F4F6FA' }}>
+    <View className="min-h-screen" style={{ backgroundColor: '#F4F6FA' }}>
       <OwnerTabPageHeader title="我的" description="管理身份、房产与个人服务" />
 
       <View style={{ padding: '8rpx 32rpx 200rpx' }}>
         <View
+          className="profile-row-press flex items-center"
+          onClick={openProfileDetails}
           style={{
-            position: 'relative',
-            overflow: 'hidden',
-            borderRadius: '16rpx',
-            backgroundColor: '#1B4F9C',
-            backgroundImage: PROFILE_IDENTITY_BACKGROUND,
-            boxShadow: '0 16rpx 34rpx -22rpx rgba(18, 58, 109, 0.56)'
+            gap: '20rpx',
+            minHeight: '128rpx',
+            padding: '10rpx 0 18rpx'
           }}
         >
           <View
+            className="flex items-center justify-center shrink-0"
             style={{
-              position: 'absolute',
-              top: '-20rpx',
-              right: '-24rpx',
-              width: '286rpx',
-              height: '250rpx',
-              opacity: 0.12,
-              pointerEvents: 'none',
-              backgroundImage: PROFILE_IDENTITY_GRID,
-              backgroundSize: '42rpx 42rpx'
+              width: '96rpx',
+              height: '96rpx',
+              borderRadius: '999rpx',
+              backgroundColor: '#1B4F9C',
+              overflow: 'hidden',
+              boxShadow: '0 10rpx 24rpx -18rpx rgba(18,58,109,0.65)'
             }}
-          />
-          <View style={{ position: 'relative', zIndex: 1 }}>
-            <View className="flex items-center" style={{ gap: '22rpx', padding: '30rpx 26rpx' }}>
-              <View
-                className="flex items-center justify-center shrink-0"
-                style={{
-                  width: '92rpx',
-                  height: '92rpx',
-                  border: '2rpx solid rgba(255,255,255,0.38)',
-                  borderRadius: '999rpx',
-                  backgroundColor: 'rgba(255,255,255,0.16)',
-                  overflow: 'hidden'
-                }}
-              >
-                {avatarUrl ? (
-                  <Image src={avatarUrl} mode="aspectFill" style={{ width: '92rpx', height: '92rpx' }} />
-                ) : (
-                  <Text style={{ color: '#FFFFFF', fontSize: '38rpx', fontWeight: 700 }}>{avatarTextOf(displayName)}</Text>
-                )}
-              </View>
-              <View className="flex-1" style={{ minWidth: 0 }}>
-                <View className="flex items-center" style={{ gap: '12rpx' }}>
-                  <Text style={{ color: '#FFFFFF', fontSize: '32rpx', fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{displayName}</Text>
-                  <View style={{ flexShrink: 0, padding: '5rpx 11rpx', border: '1rpx solid rgba(255,255,255,0.22)', borderRadius: '8rpx', backgroundColor: 'rgba(255,255,255,0.14)' }}>
-                    <Text style={{ color: '#FFFFFF', fontSize: '19rpx', fontWeight: 600 }}>{authMeta.label}</Text>
-                  </View>
-                </View>
-                <Text style={{ display: 'block', marginTop: '8rpx', color: 'rgba(255,255,255,0.78)', fontSize: '23rpx', lineHeight: 1.45 }}>
-                  {propertySummary}
-                </Text>
-              </View>
-            </View>
-            <View className="flex" style={{ borderTop: '1rpx solid rgba(255,255,255,0.16)', backgroundColor: 'rgba(7, 31, 68, 0.14)' }}>
-              {[
-                { n: propertyCount == null ? '--' : String(propertyCount), l: '名下房产' },
-                { n: repairCount == null ? '--' : String(repairCount), l: '报修记录' }
-              ].map((item, index) => (
-                <View key={item.l} className="flex-1 flex items-baseline justify-center" style={{ gap: '8rpx', padding: '21rpx 0', borderLeft: index > 0 ? '1rpx solid rgba(255,255,255,0.16)' : 'none' }}>
-                  <Text style={{ color: '#FFFFFF', fontSize: '30rpx', fontWeight: 700 }}>{item.n}</Text>
-                  <Text style={{ color: 'rgba(255,255,255,0.72)', fontSize: '22rpx' }}>{item.l}</Text>
-                </View>
-              ))}
-            </View>
+          >
+            {avatarUrl ? (
+              <Image src={avatarUrl} mode="aspectFill" style={{ width: '96rpx', height: '96rpx' }} />
+            ) : (
+              <Text style={{ color: '#FFFFFF', fontSize: '38rpx', fontWeight: 700 }}>{avatarTextOf(displayName)}</Text>
+            )}
           </View>
+          <View className="flex-1" style={{ minWidth: 0 }}>
+            <View className="flex items-center" style={{ gap: '12rpx' }}>
+              <Text style={{ color: '#1A2230', fontSize: '32rpx', fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{displayName}</Text>
+              <View style={{ flexShrink: 0, padding: '4rpx 10rpx', border: '1rpx solid #B7CBE8', borderRadius: '8rpx', backgroundColor: '#F7FAFE' }}>
+                <Text style={{ color: '#1B4F9C', fontSize: '20rpx', fontWeight: 600 }}>{authMeta.label}</Text>
+              </View>
+            </View>
+            <Text style={{ display: 'block', marginTop: '7rpx', color: '#687588', fontSize: '23rpx', lineHeight: 1.45 }}>
+              {propertySummary}
+            </Text>
+          </View>
+          <MiniIcon name="chevron-right" size={28} color="#8A93A2" />
         </View>
 
-        {groups.map((group, groupIndex) => (
-          <View key={group.title} className={`motion-stagger motion-stagger-${groupIndex + 1}`} style={{ marginTop: '30rpx' }}>
-            <Text style={{ display: 'block', marginBottom: '12rpx', color: '#344054', fontSize: '24rpx', fontWeight: 700 }}>{group.title}</Text>
-            <View className="bg-white" style={{ padding: '0 24rpx', border: '1rpx solid #E1E6EE', borderRadius: '16rpx', boxShadow: '0 10rpx 28rpx -26rpx rgba(24,50,84,0.32)' }}>
-              {group.items.map((item, index) => (
-                <View
-                  key={item.label}
-                  className="motion-press flex items-center"
-                  onClick={item.onClick}
-                  style={{ gap: '18rpx', minHeight: '96rpx', borderTop: index > 0 ? '1rpx solid #ECEEF2' : 'none' }}
-                >
-                  <View className="flex items-center justify-center" style={{ width: '52rpx', height: '52rpx', borderRadius: '14rpx', backgroundColor: item.soft ?? '#EEF3F9' }}>
-                    <MiniIcon name={item.icon} size={29} color={item.color ?? '#1B4F9C'} />
-                  </View>
-                  <Text className="flex-1" style={{ color: '#1A2230', fontSize: '28rpx' }}>{item.label}</Text>
-                  {item.badge ? (
-                    <View className="flex items-center justify-center" style={{ minWidth: '34rpx', height: '34rpx', padding: '0 9rpx', borderRadius: '999rpx', backgroundColor: '#D14343' }}>
-                      <Text style={{ color: '#FFFFFF', fontSize: '20rpx', fontWeight: 700 }}>{item.badge}</Text>
-                    </View>
-                  ) : item.sub ? (
-                    <Text style={{ color: '#7B8798', fontSize: '23rpx' }}>{item.sub}</Text>
-                  ) : null}
-                  <MiniIcon name="chevron-right" size={26} color="#8A93A2" />
-                </View>
-              ))}
+        <View style={{ marginTop: '22rpx' }}>
+          <View className="flex items-center justify-between" style={{ minHeight: '48rpx', marginBottom: '12rpx' }}>
+            <Text style={{ color: '#1A2230', fontSize: '29rpx', fontWeight: 700 }}>我的房产</Text>
+            <View className="profile-row-press flex items-center" onClick={openProperties} style={{ gap: '4rpx', minHeight: '48rpx', paddingLeft: '20rpx' }}>
+              <Text style={{ color: '#1B4F9C', fontSize: '24rpx', fontWeight: 600 }}>管理全部</Text>
+              <MiniIcon name="chevron-right" size={24} color="#1B4F9C" />
             </View>
           </View>
-        ))}
 
-        <View style={{ marginTop: '30rpx' }}>
-          <Text style={{ display: 'block', marginBottom: '12rpx', color: '#344054', fontSize: '24rpx', fontWeight: 700 }}>支持与关于</Text>
-          <View className="bg-white" style={{ padding: '0 24rpx', border: '1rpx solid #E1E6EE', borderRadius: '16rpx' }}>
-            {[
-              { icon: 'help' as const, label: '帮助与反馈' },
-              { icon: 'file' as const, label: '关于盘古·业主自治' }
-            ].map((item, index) => (
-              <View key={item.label} className="motion-press flex items-center" onClick={() => toast(item.label)} style={{ gap: '18rpx', minHeight: '96rpx', borderTop: index > 0 ? '1rpx solid #ECEEF2' : 'none' }}>
-                <View className="flex items-center justify-center" style={{ width: '52rpx', height: '52rpx', borderRadius: '14rpx', backgroundColor: '#F1F3F6' }}>
-                  <MiniIcon name={item.icon} size={29} color="#5A6677" />
+          {propertyPortfolio == null ? (
+            <View
+              className="motion-card flex items-center"
+              onClick={() => void loadProfileSummary()}
+              style={{
+                gap: '20rpx',
+                height: '220rpx',
+                padding: '0 28rpx',
+                border: '1rpx solid #DCE4EE',
+                borderRadius: '16rpx',
+                backgroundColor: '#FFFFFF'
+              }}
+            >
+              <View className="flex items-center justify-center" style={{ width: '72rpx', height: '72rpx', borderRadius: '16rpx', backgroundColor: '#EAF1FB' }}>
+                <MiniIcon name={propertyLoadFailed ? 'refresh' : 'building'} size={38} color="#1B4F9C" />
+              </View>
+              <View className="flex-1">
+                <Text style={{ display: 'block', color: '#1A2230', fontSize: '28rpx', fontWeight: 600 }}>
+                  {propertyLoadFailed ? '房产信息暂不可用' : '正在加载房产信息'}
+                </Text>
+                <Text style={{ display: 'block', marginTop: '6rpx', color: '#6B7788', fontSize: '23rpx' }}>
+                  {propertyLoadFailed ? '点击重新加载' : '正在查询名下跨小区房产'}
+                </Text>
+              </View>
+              {propertyLoadFailed && <MiniIcon name="chevron-right" size={26} color="#8A93A2" />}
+            </View>
+          ) : propertyPortfolio.length === 0 ? (
+            <View
+              className="motion-card flex items-center"
+              onClick={() => Taro.navigateTo({ url: '/pages/owner/property-bind/index' })}
+              style={{
+                gap: '20rpx',
+                height: '220rpx',
+                padding: '0 28rpx',
+                border: '1rpx solid #DCE4EE',
+                borderRadius: '16rpx',
+                backgroundColor: '#FFFFFF'
+              }}
+            >
+              <View className="flex items-center justify-center" style={{ width: '72rpx', height: '72rpx', borderRadius: '16rpx', backgroundColor: '#EAF1FB' }}>
+                <MiniIcon name="home" size={38} color="#1B4F9C" />
+              </View>
+              <View className="flex-1">
+                <Text style={{ display: 'block', color: '#1A2230', fontSize: '28rpx', fontWeight: 600 }}>尚未绑定房产</Text>
+                <Text style={{ display: 'block', marginTop: '6rpx', color: '#6B7788', fontSize: '23rpx' }}>绑定后可查看对应社区服务</Text>
+              </View>
+              <MiniIcon name="chevron-right" size={26} color="#8A93A2" />
+            </View>
+          ) : (
+            <Swiper
+              style={{ height: '220rpx' }}
+              duration={240}
+              easingFunction="easeOutCubic"
+              nextMargin={propertyPortfolio.length > 1 ? '24rpx' : '0rpx'}
+            >
+              {propertyPortfolio.map((property, index) => (
+                <SwiperItem key={property.opid}>
+                  <View
+                    className="motion-card"
+                    onClick={openProperties}
+                    style={{
+                      position: 'relative',
+                      height: '220rpx',
+                      marginRight: propertyPortfolio.length > 1 ? '12rpx' : 0,
+                      padding: '24rpx 28rpx',
+                      overflow: 'hidden',
+                      borderRadius: '16rpx',
+                      backgroundColor: '#174783',
+                      boxShadow: '0 18rpx 38rpx -30rpx rgba(18,58,109,0.72)'
+                    }}
+                  >
+                    <View
+                      style={{
+                        position: 'absolute',
+                        top: 0,
+                        right: 0,
+                        width: '46%',
+                        height: '100%',
+                        opacity: 0.08,
+                        pointerEvents: 'none',
+                        backgroundImage: PROFILE_PROPERTY_GRID,
+                        backgroundSize: '32rpx 32rpx'
+                      }}
+                    />
+                    <View
+                      style={{
+                        position: 'absolute',
+                        top: '44rpx',
+                        right: '38rpx',
+                        opacity: 1,
+                        pointerEvents: 'none'
+                      }}
+                    >
+                      <MiniIcon name="building" size={132} color="rgba(255,255,255,0.28)" />
+                    </View>
+                    <View style={{ position: 'relative', zIndex: 1, width: '66%', minWidth: 0 }}>
+                      <View style={{ display: 'inline-flex', padding: '4rpx 12rpx', borderRadius: '8rpx', backgroundColor: 'rgba(255,255,255,0.14)' }}>
+                        <Text style={{ color: 'rgba(255,255,255,0.88)', fontSize: '20rpx', fontWeight: 600 }}>已绑定房产</Text>
+                      </View>
+                      <Text style={{ display: 'block', marginTop: '10rpx', color: '#FFFFFF', fontSize: '32rpx', fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                        {ownerPropertyCommunity(property)}
+                      </Text>
+                      <Text style={{ display: 'block', marginTop: '5rpx', color: 'rgba(255,255,255,0.78)', fontSize: '23rpx', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                        {ownerPropertyTitle(property)}
+                      </Text>
+                      <View className="flex items-center" style={{ gap: '8rpx', marginTop: '12rpx' }}>
+                        <View className="flex items-center justify-center" style={{ minWidth: '34rpx', height: '34rpx', padding: '0 8rpx', borderRadius: '7rpx', backgroundColor: '#FFFFFF' }}>
+                          <Text style={{ color: '#174783', fontSize: '19rpx', fontWeight: 700 }}>{index + 1}</Text>
+                        </View>
+                        <Text style={{ color: 'rgba(255,255,255,0.76)', fontSize: '20rpx' }}>/ {propertyPortfolio.length}</Text>
+                      </View>
+                    </View>
+                  </View>
+                </SwiperItem>
+              ))}
+            </Swiper>
+          )}
+        </View>
+
+        <View
+          className="flex bg-white"
+          style={{
+            height: '152rpx',
+            marginTop: '24rpx',
+            border: '1rpx solid #E1E6EE',
+            borderRadius: '16rpx',
+            boxShadow: '0 12rpx 30rpx -28rpx rgba(24,50,84,0.32)'
+          }}
+        >
+          {serviceActions.map((item, index) => (
+            <View
+              key={item.label}
+              className="profile-action-press flex-1 flex flex-col items-center justify-center"
+              onClick={item.onClick}
+              style={{
+                position: 'relative',
+                gap: '13rpx',
+                borderLeft: index > 0 ? '1rpx solid #E7EBF1' : 'none'
+              }}
+            >
+              <View style={{ position: 'relative' }}>
+                <MiniIcon name={item.icon} size={42} color={item.color} />
+                {item.badge != null && item.badge > 0 && (
+                  <View className="flex items-center justify-center" style={{ position: 'absolute', top: '-14rpx', right: '-20rpx', minWidth: '34rpx', height: '34rpx', padding: '0 8rpx', borderRadius: '999rpx', backgroundColor: '#D14343' }}>
+                    <Text style={{ color: '#FFFFFF', fontSize: '19rpx', fontWeight: 700 }}>{item.badge}</Text>
+                  </View>
+                )}
+              </View>
+              <Text style={{ color: '#1A2230', fontSize: '24rpx', fontWeight: 600 }}>{item.label}</Text>
+            </View>
+          ))}
+        </View>
+
+        <View style={{ marginTop: '28rpx' }}>
+          <Text style={{ display: 'block', marginBottom: '12rpx', color: '#344054', fontSize: '24rpx', fontWeight: 700 }}>账户与支持</Text>
+          <View className="bg-white" style={{ padding: '0 24rpx', border: '1rpx solid #E1E6EE', borderRadius: '16rpx', boxShadow: '0 10rpx 28rpx -26rpx rgba(24,50,84,0.32)' }}>
+            {accountItems.map((item, index) => (
+              <View
+                key={item.label}
+                className="profile-row-press flex items-center"
+                onClick={item.onClick}
+                style={{ gap: '18rpx', minHeight: '100rpx', borderTop: index > 0 ? '1rpx solid #ECEEF2' : 'none' }}
+              >
+                <View className="flex items-center justify-center" style={{ width: '52rpx', height: '52rpx' }}>
+                  <MiniIcon name={item.icon} size={34} color={item.color ?? '#1B4F9C'} />
                 </View>
                 <Text className="flex-1" style={{ color: '#1A2230', fontSize: '28rpx' }}>{item.label}</Text>
+                {item.sub ? (
+                  <Text style={{ color: '#7B8798', fontSize: '23rpx' }}>{item.sub}</Text>
+                ) : null}
                 <MiniIcon name="chevron-right" size={26} color="#8A93A2" />
               </View>
             ))}
           </View>
         </View>
 
-        <Text className="text-center" style={{ display: 'block', margin: '40rpx 0 24rpx', color: '#8A93A2', fontSize: '22rpx' }}>
-          盘古·业主自治 v2.6.0
-        </Text>
+        <View className="profile-row-press flex items-center justify-center" onClick={() => toast('关于盘古·业主自治')} style={{ gap: '4rpx', minHeight: '80rpx', marginTop: '12rpx' }}>
+          <Text style={{ color: '#8A93A2', fontSize: '22rpx' }}>关于盘古·业主自治 · v2.6.0</Text>
+          <MiniIcon name="chevron-right" size={21} color="#9AA3B2" />
+        </View>
       </View>
 
       {wechatProfileAvailable && (
@@ -758,5 +877,10 @@ function AuthenticatedOwnerProfile({ user }: { user: UserInfo }) {
 
 export default function OwnerProfile() {
   const user = useStore((state) => state.user)
+
+  useDidShow(() => {
+    Taro.eventCenter.trigger('owner:tab-show', 3)
+  })
+
   return user ? <AuthenticatedOwnerProfile user={user} /> : <GuestOwnerProfile />
 }

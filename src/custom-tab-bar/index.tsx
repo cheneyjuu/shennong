@@ -1,7 +1,7 @@
 // 关联业务：业主在社区议事、维修和个人资料间高频切换时，提供清晰且可触达的主导航反馈。
 import { View, Text } from '@tarojs/components'
 import Taro, { useDidShow } from '@tarojs/taro'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import MiniIcon, { type MiniIconName } from '@/components/common/MiniIcon'
 import useStore from '@/lib/store'
 
@@ -30,25 +30,36 @@ function getCurrentTabIndex(): number {
   try {
     const pages = Taro.getCurrentPages()
     const cur = pages[pages.length - 1]
-    if (!cur) return 0
+    if (!cur) return -1
     const route = '/' + (cur.route || '')
-    const idx = TABS.findIndex((t) => t.pagePath === route)
-    return idx >= 0 ? idx : 0
+    return TABS.findIndex((t) => t.pagePath === route)
   } catch {
-    return 0
+    return -1
   }
 }
 
 export default function CustomTabBar() {
-  const [active, setActive] = useState(0)
+  const [active, setActive] = useState(() => Math.max(0, getCurrentTabIndex()))
   const user = useStore((state) => state.user)
   const ownerModalVisible = useStore((state) => state.ownerModalVisible)
-  const currentActive = getCurrentTabIndex()
-  const activeIndex = currentActive >= 0 ? currentActive : active
+  const activeIndex = active
 
   useDidShow(() => {
-    setActive(getCurrentTabIndex())
+    const current = getCurrentTabIndex()
+    if (current >= 0) setActive(current)
   })
+
+  useEffect(() => {
+    // 自定义 TabBar 的页面生命周期在部分微信运行时不会随 switchTab 重跑，页面主动同步可避免高亮停留在上一栏。
+    const syncActive = (index?: number) => {
+      const current = typeof index === 'number' ? index : getCurrentTabIndex()
+      if (current >= 0 && current < TABS.length) setActive(current)
+    }
+    Taro.eventCenter.on('owner:tab-show', syncActive)
+    return () => {
+      Taro.eventCenter.off('owner:tab-show', syncActive)
+    }
+  }, [])
 
   function switchTo(item: TabItem, idx: number) {
     // 未授权用户仍可浏览首页；其余个人服务统一从“我的”底部授权入口进入，避免空 token 请求。

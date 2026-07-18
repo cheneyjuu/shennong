@@ -447,6 +447,22 @@ scroll-view {
   transform: scale(0.97);
 }
 
+/* 关联业务：个人中心的大面积行与紧凑服务入口使用不同按压幅度，避免整行缩放过强或图标按钮缺少反馈。 */
+.profile-row-press,
+.profile-action-press {
+  transition: transform 140ms var(--motion-ease-out), opacity 120ms ease;
+}
+
+.profile-row-press:active {
+  opacity: 0.9;
+  transform: scale(0.992);
+}
+
+.profile-action-press:active {
+  opacity: 0.88;
+  transform: scale(0.97);
+}
+
 /* 关联业务：状态筛选只过渡可感知的视觉属性，避免高频切换产生位移动画或布局抖动。 */
 .owner-segmented-item {
   transition: transform 120ms var(--motion-ease-out),
@@ -535,6 +551,8 @@ scroll-view {
   .motion-press,
   .motion-card,
   .motion-tab-item,
+  .profile-row-press,
+  .profile-action-press,
   .owner-segmented-item,
   .owner-segmented-label {
     transition-duration: 0.01ms;
@@ -543,6 +561,8 @@ scroll-view {
   .motion-press:active,
   .motion-card:active,
   .motion-tab-item:active,
+  .profile-row-press:active,
+  .profile-action-press:active,
   .owner-segmented-item:active {
     transform: none;
   }
