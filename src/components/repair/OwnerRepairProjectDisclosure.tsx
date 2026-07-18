@@ -1,4 +1,4 @@
-// 关联业务：在业主报修详情中按章节展示已锁定维修工程方案，不披露逐户分摊和人员隐私。
+// 关联业务：向业主披露已锁定维修方案中的点位事实、可信资金切片、可选中选报价及受控附件。
 import { Button, Text, View } from '@tarojs/components'
 import Taro from '@tarojs/taro'
 import { useState } from 'react'
@@ -8,7 +8,11 @@ import {
   getMyRepairProjectAttachmentTicket,
   getMyRepairProjectDecisionAttachmentTicket,
   type OwnerRepairProjectDisclosure,
-  type OwnerRepairPublishedPlan
+  type OwnerRepairPublishedPlan,
+  type RepairProjectFundingSourceType,
+  type RepairQuoteLineType,
+  type RepairWorkPointCauseStatus,
+  type RepairWorkPointLocationType
 } from '@/lib/repair-project-disclosure'
 
 interface Props {
@@ -17,6 +21,8 @@ interface Props {
 }
 
 type PublishedAttachment = OwnerRepairPublishedPlan['attachments'][number]
+type PublishedWorkPoint = OwnerRepairPublishedPlan['workPoints'][number]
+type PublishedQuoteLine = NonNullable<OwnerRepairPublishedPlan['selectedSupplier']>['quoteLines'][number]
 
 const PROJECT_STATUS_LABEL: Record<OwnerRepairProjectDisclosure['status'], string> = {
   DRAFT: '方案编制中',
@@ -39,28 +45,31 @@ const SUPPLIER_SELECTION_LABEL: Record<OwnerRepairPublishedPlan['supplierSelecti
   EMERGENCY_APPOINTMENT: '紧急指定'
 }
 
-const EVIDENCE_STAGE_LABEL: Record<OwnerRepairPublishedPlan['evidenceRequirements'][number]['stage'], string> = {
-  BEFORE_CONSTRUCTION: '施工前',
-  MATERIAL_ENTRY: '材料进场',
-  DURING_CONSTRUCTION: '施工过程',
-  CONCEALED_WORK: '隐蔽工程',
-  COMPLETION: '完工',
-  ACCEPTANCE: '验收'
+const WORK_POINT_LOCATION_LABEL: Record<RepairWorkPointLocationType, string> = {
+  REFERENCE_ROOM: '关联房屋位置',
+  COMMON_AREA: '公共部位'
 }
 
-const PAYMENT_LABEL: Record<OwnerRepairPublishedPlan['paymentMilestones'][number]['type'], string> = {
-  ADVANCE: '首次支取',
-  PROGRESS: '进度款',
-  COMPLETION: '完工款',
-  WARRANTY_RELEASE: '质保金释放'
+const WORK_POINT_CAUSE_LABEL: Record<RepairWorkPointCauseStatus, string> = {
+  PENDING_INVESTIGATION: '原因待查',
+  CONFIRMED: '原因已确认',
+  UNCONFIRMED: '原因尚未确认'
 }
 
-const EVIDENCE_CODE_LABEL: Record<string, string> = {
-  SIGNED_CONTRACT: '已签合同',
-  PROGRESS_RECORD: '施工进度记录',
-  ACCEPTANCE: '验收材料',
-  SETTLEMENT: '结算材料',
-  WARRANTY_EXPIRED_CERTIFICATE: '质保期届满证明'
+const FUNDING_SOURCE_LABEL: Record<RepairProjectFundingSourceType, string> = {
+  SPECIAL_MAINTENANCE_LEDGER: '专项维修资金账簿',
+  PUBLIC_REVENUE_LEDGER: '公共收益账簿',
+  LIABLE_PARTY: '责任方承担',
+  DEVELOPER_WARRANTY: '建设单位保修',
+  OWNER_SELF_FUNDING: '业主自筹'
+}
+
+const QUOTE_LINE_TYPE_LABEL: Record<RepairQuoteLineType, string> = {
+  MATERIAL_EQUIPMENT: '材料设备',
+  LABOR_SERVICE: '人工服务',
+  CONSTRUCTION_MEASURE: '施工措施',
+  TRANSPORT_CLEANUP: '运输清运',
+  OTHER: '其他'
 }
 
 const ATTACHMENT_PURPOSE_LABEL: Record<PublishedAttachment['purpose'], string> = {
@@ -72,10 +81,6 @@ const ATTACHMENT_PURPOSE_LABEL: Record<PublishedAttachment['purpose'], string> =
 
 function money(value: number): string {
   return Number(value).toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
-}
-
-function ratio(value: number): string {
-  return `${(Number(value) * 100).toLocaleString('zh-CN', { maximumFractionDigits: 2 })}%`
 }
 
 function fileSize(value: number): string {
@@ -121,27 +126,48 @@ function RichTextBlock({ title, html }: { title: string; html: string }) {
   )
 }
 
-function projectScope(disclosure: OwnerRepairProjectDisclosure): string {
-  if (disclosure.scopeType === 'COMMUNITY') return '全小区公共区域'
-  if (disclosure.scopeType === 'BUILDING_UNIT') return disclosure.unitName ? `${disclosure.unitName}单元` : '楼栋单元'
-  return '整栋公共区域'
+function decisionScope(disclosure: OwnerRepairProjectDisclosure): string {
+  if (disclosure.scopeType === 'COMMUNITY') return '已核验小区范围'
+  if (disclosure.scopeType === 'BUILDING_UNIT') {
+    return disclosure.unitName ? `已核验楼栋单元范围 · ${disclosure.unitName}` : '已核验楼栋单元范围'
+  }
+  return '已核验楼栋范围'
 }
 
-function acceptanceRule(plan: OwnerRepairPublishedPlan): string | null {
-  if (!plan.affectedOwnerPassRule || !plan.minimumAffectedOwnerAcceptors) return null
-  if (plan.affectedOwnerPassRule === 'ALL') {
-    return `至少 ${plan.minimumAffectedOwnerAcceptors} 位受影响业主参与，参与人全部同意`
-  }
-  return `至少 ${plan.minimumAffectedOwnerAcceptors} 位受影响业主参与，同意比例不低于 ${ratio(plan.affectedOwnerApprovalRatio ?? 0)}`
+function uniqueText(parts: Array<string | null | undefined>): string[] {
+  return parts
+    .map((part) => part?.trim())
+    .filter((part): part is string => Boolean(part))
+    .filter((part, index, all) => all.indexOf(part) === index)
+}
+
+function workPointLocation(workPoint: PublishedWorkPoint): string {
+  // 房屋和楼栋主键只用于后端权利范围校验，业主端不将内部 ID 伪装成房号或楼号。
+  const details = uniqueText([
+    workPoint.unitName,
+    workPoint.commonAreaName,
+    workPoint.spaceName,
+    workPoint.orientation,
+    workPoint.component,
+    workPoint.specificPart
+  ])
+  const locationType = WORK_POINT_LOCATION_LABEL[workPoint.locationType]
+  return details.length > 0 ? `${locationType} · ${details.join(' · ')}` : locationType
+}
+
+function workPointQuantity(workPoint: PublishedWorkPoint): string | null {
+  if (workPoint.quantity == null || !workPoint.unit) return null
+  return `${workPoint.quantity} ${workPoint.unit}`
+}
+
+function quoteLineAssociation(line: PublishedQuoteLine): string {
+  if (line.workPointId == null) return '项目通用明细'
+  return line.workPointName?.trim() || '关联维修点位'
 }
 
 export default function OwnerRepairProjectDisclosurePanel({ disclosure, decisionId }: Props) {
   const { plan } = disclosure
   const [openingAttachmentId, setOpeningAttachmentId] = useState<number | null>(null)
-  const ownerAcceptanceRule = acceptanceRule(plan)
-  const projectItemOrdinalById = new Map(
-    plan.items.map((item, index) => [item.itemId, index + 1])
-  )
 
   async function openAttachment(attachment: PublishedAttachment) {
     setOpeningAttachmentId(attachment.attachmentId)
@@ -192,7 +218,7 @@ export default function OwnerRepairProjectDisclosurePanel({ disclosure, decision
 
       <View style={{ marginTop: '24rpx', padding: '18rpx 20rpx', borderRadius: '14rpx', backgroundColor: '#F4F7FB' }}>
         <Text style={{ display: 'block', fontSize: '23rpx', color: '#5A6677', lineHeight: 1.65 }}>
-          第 {plan.versionNo} 版方案已于 {dateTime(plan.lockedAt)} 锁定。以下内容为当前有效版本，后续按工程项目推进。
+          第 {plan.versionNo} 版方案已于 {dateTime(plan.lockedAt)} 锁定，当前展示该锁定版本。
         </Text>
       </View>
 
@@ -202,51 +228,110 @@ export default function OwnerRepairProjectDisclosurePanel({ disclosure, decision
       </View>
 
       <View style={{ marginTop: '30rpx', paddingTop: '28rpx', borderTop: '1rpx solid #ECEEF2' }}>
-        <SectionTitle>工程明细</SectionTitle>
-        {plan.items.map((item, index) => (
-          <View key={item.itemId} style={{ marginTop: '20rpx', paddingTop: index === 0 ? 0 : '20rpx', borderTop: index === 0 ? 'none' : '1rpx solid #ECEEF2' }}>
-            <View className="flex items-start justify-between" style={{ gap: '18rpx' }}>
-              <View className="flex-1">
-                <Text style={{ display: 'block', fontSize: '25rpx', fontWeight: 600, color: '#1A2230' }}>
-                  第 {index + 1} 项 · {item.workContent}
-                </Text>
-                <Text style={{ display: 'block', marginTop: '7rpx', fontSize: '22rpx', color: '#687384' }}>
-                  {item.locationText || '项目范围内'} · {item.quantity} {item.unit} × ¥{money(item.estimatedUnitPrice)}
+        <SectionTitle>维修点位</SectionTitle>
+        {plan.workPoints.map((workPoint, index) => {
+          const quantity = workPointQuantity(workPoint)
+          return (
+            <View
+              key={workPoint.workPointId}
+              style={{ marginTop: '20rpx', paddingTop: index === 0 ? 0 : '22rpx', borderTop: index === 0 ? 'none' : '1rpx solid #ECEEF2' }}
+            >
+              <Text style={{ display: 'block', fontSize: '25rpx', fontWeight: 700, lineHeight: 1.55, color: '#1A2230' }}>
+                第 {index + 1} 处 · {workPoint.businessName}
+              </Text>
+              <Text style={{ display: 'block', marginTop: '7rpx', fontSize: '22rpx', lineHeight: 1.6, color: '#687384' }}>
+                {workPointLocation(workPoint)}
+              </Text>
+
+              <View style={{ marginTop: '16rpx' }}>
+                <Text style={{ display: 'block', fontSize: '22rpx', fontWeight: 600, color: '#5A6677' }}>现场问题</Text>
+                <Text style={{ display: 'block', marginTop: '5rpx', fontSize: '24rpx', lineHeight: 1.7, color: '#303947' }}>
+                  {workPoint.symptom}
                 </Text>
               </View>
-              <Text style={{ fontSize: '25rpx', fontWeight: 700, color: '#1B4F9C', whiteSpace: 'nowrap' }}>
-                ¥{money(item.estimatedAmount)}
+
+              <View className="flex items-center" style={{ gap: '12rpx', marginTop: '14rpx', flexWrap: 'wrap' }}>
+                <Text style={{ padding: '5rpx 10rpx', borderRadius: '8rpx', fontSize: '21rpx', color: '#425069', backgroundColor: '#F1F4F8' }}>
+                  {WORK_POINT_CAUSE_LABEL[workPoint.causeStatus]}
+                </Text>
+                {workPoint.causeBasis && (
+                  <Text style={{ fontSize: '22rpx', lineHeight: 1.6, color: '#687384' }}>核验依据：{workPoint.causeBasis}</Text>
+                )}
+              </View>
+
+              <Text style={{ display: 'block', marginTop: '14rpx', fontSize: '24rpx', lineHeight: 1.7, color: '#303947' }}>
+                计划措施：{workPoint.proposedMeasure}
               </Text>
+              {workPoint.technicalRequirements && (
+                <Text style={{ display: 'block', marginTop: '8rpx', fontSize: '22rpx', lineHeight: 1.65, color: '#687384' }}>
+                  技术要求：{workPoint.technicalRequirements}
+                </Text>
+              )}
+
+              {(quantity || workPoint.preliminaryEstimatedAmount != null) && (
+                <View className="flex" style={{ flexWrap: 'wrap', marginTop: '8rpx' }}>
+                  {quantity && <InfoCell label="初步工程量" value={quantity} />}
+                  {workPoint.preliminaryEstimatedAmount != null && (
+                    <InfoCell label="点位初步估算" value={`¥${money(workPoint.preliminaryEstimatedAmount)}`} />
+                  )}
+                </View>
+              )}
+              {workPoint.estimateSource && (
+                <Text style={{ display: 'block', marginTop: '4rpx', fontSize: '21rpx', lineHeight: 1.55, color: '#8A93A2' }}>
+                  估算来源：{workPoint.estimateSource}
+                </Text>
+              )}
             </View>
+          )
+        })}
+      </View>
+
+      <View style={{ marginTop: '30rpx', paddingTop: '28rpx', borderTop: '1rpx solid #ECEEF2' }}>
+        <SectionTitle>决定范围与资金</SectionTitle>
+        <View className="flex" style={{ flexWrap: 'wrap', marginTop: '10rpx' }}>
+          <InfoCell label="锁定方案参考预算" value={`¥${money(plan.budgetTotal)}`} />
+          <InfoCell label="已确认决定范围" value={decisionScope(disclosure)} />
+        </View>
+        {plan.fundingSlices.map((slice, index) => (
+          <View
+            key={`${slice.sourceType}-${index}`}
+            className="flex items-center justify-between"
+            style={{ gap: '18rpx', marginTop: '14rpx', paddingTop: index === 0 ? '12rpx' : '16rpx', borderTop: '1rpx solid #ECEEF2' }}
+          >
+            <View className="flex-1" style={{ minWidth: 0 }}>
+              <Text style={{ display: 'block', fontSize: '23rpx', fontWeight: 600, color: '#303947' }}>
+                {FUNDING_SOURCE_LABEL[slice.sourceType]}
+              </Text>
+              <Text style={{ display: 'block', marginTop: '4rpx', fontSize: '20rpx', color: '#8A93A2' }}>已核定资金切片</Text>
+            </View>
+            <Text style={{ fontSize: '25rpx', fontWeight: 700, color: '#1B4F9C', whiteSpace: 'nowrap' }}>
+              ¥{money(slice.approvedAmount)}
+            </Text>
           </View>
         ))}
       </View>
 
       <View style={{ marginTop: '30rpx', paddingTop: '28rpx', borderTop: '1rpx solid #ECEEF2' }}>
-        <SectionTitle>资金与分摊</SectionTitle>
+        <SectionTitle>施工单位与报价</SectionTitle>
         <View className="flex" style={{ flexWrap: 'wrap', marginTop: '10rpx' }}>
-          <InfoCell label="参考预算" value={`¥${money(plan.budgetTotal)}`} />
-          <InfoCell label="资金来源" value={disclosure.fundSource === 'BUILDING_MAINTENANCE_FUND' ? '楼栋维修资金' : '小区公共维修资金'} />
-          <InfoCell label="工程范围" value={projectScope(disclosure)} />
-          <InfoCell label="治理路径" value={disclosure.governancePath === 'BUILDING_REPAIR_DECISION' ? '楼栋维修共同决定' : '业主大会表决'} />
-          <InfoCell label="分摊方式" value={plan.allocationRuleType === 'BY_BUILDING_AREA' ? '按建筑面积' : '按房屋均摊'} />
-          <InfoCell label="分摊房屋" value={`${plan.allocationSummary.roomCount} 户`} />
-          <InfoCell label="涉及业主" value={`${plan.allocationSummary.ownerCount} 人`} />
-          <InfoCell label="汇总面积" value={`${plan.allocationSummary.totalBuildArea} ㎡`} />
+          <InfoCell label="方案载明的选择方式" value={SUPPLIER_SELECTION_LABEL[plan.supplierSelectionMethod]} />
         </View>
-        <Text style={{ display: 'block', marginTop: '10rpx', fontSize: '23rpx', lineHeight: 1.65, color: '#5A6677' }}>
-          {plan.allocationRuleDescription}
-        </Text>
-      </View>
+        {plan.supplierSelectionReason && (
+          <Text style={{ display: 'block', marginTop: '6rpx', fontSize: '23rpx', lineHeight: 1.65, color: '#5A6677' }}>
+            选择方式说明：{plan.supplierSelectionReason}
+          </Text>
+        )}
 
-      <View style={{ marginTop: '30rpx', paddingTop: '28rpx', borderTop: '1rpx solid #ECEEF2' }}>
-        <SectionTitle>实施要求</SectionTitle>
-        <View className="flex" style={{ flexWrap: 'wrap', marginTop: '10rpx' }}>
-          <InfoCell label="施工单位选择" value={SUPPLIER_SELECTION_LABEL[plan.supplierSelectionMethod]} />
-          <InfoCell label="计划工期" value={`${plan.plannedStartDate} 至 ${plan.plannedCompletionDate}`} />
-        </View>
+        {!plan.selectedSupplier && (
+          <View style={{ marginTop: '16rpx', padding: '18rpx 0', borderTop: '1rpx solid #ECEEF2', borderBottom: '1rpx solid #ECEEF2' }}>
+            <Text style={{ display: 'block', fontSize: '23rpx', lineHeight: 1.65, color: '#687384' }}>
+              当前锁定方案未包含中选施工单位或报价结果。
+            </Text>
+          </View>
+        )}
+
         {plan.selectedSupplier && (
-          <View style={{ marginTop: '16rpx', padding: '18rpx 20rpx', borderTop: '1rpx solid #DDE6F2', borderBottom: '1rpx solid #DDE6F2', backgroundColor: '#F6F9FD' }}>
+          <View style={{ marginTop: '16rpx', padding: '18rpx 0', borderTop: '1rpx solid #DDE6F2', borderBottom: '1rpx solid #DDE6F2' }}>
             <View className="flex items-start justify-between" style={{ gap: '16rpx' }}>
               <View className="flex-1" style={{ minWidth: 0 }}>
                 <Text style={{ display: 'block', fontSize: '25rpx', fontWeight: 700, color: '#1A2230' }}>
@@ -256,12 +341,19 @@ export default function OwnerRepairProjectDisclosurePanel({ disclosure, decision
                   {SUPPLIER_SELECTION_LABEL[plan.selectedSupplier.selectionMethod]} · 报价记录 #{plan.selectedSupplier.quoteId}
                 </Text>
               </View>
-              <Text style={{ fontSize: '26rpx', fontWeight: 700, color: '#1B4F9C', whiteSpace: 'nowrap' }}>
-                ¥{money(plan.selectedSupplier.quoteAmount)}
-              </Text>
+              <View style={{ flexShrink: 0, textAlign: 'right' }}>
+                <Text style={{ display: 'block', fontSize: '26rpx', fontWeight: 700, color: '#1B4F9C', whiteSpace: 'nowrap' }}>
+                  ¥{money(plan.selectedSupplier.quoteAmount)}
+                </Text>
+                <Text style={{ display: 'block', marginTop: '3rpx', fontSize: '19rpx', color: '#8A93A2' }}>含税总价</Text>
+              </View>
             </View>
+
+            <Text style={{ display: 'block', marginTop: '12rpx', fontSize: '22rpx', lineHeight: 1.6, color: '#687384' }}>
+              不含税金额 ¥{money(plan.selectedSupplier.amountExcludingTax)} · 税率 {plan.selectedSupplier.taxRate}% · 税额 ¥{money(plan.selectedSupplier.taxAmount)}
+            </Text>
             {plan.selectedSupplier.quoteSummary && (
-              <Text style={{ display: 'block', marginTop: '12rpx', fontSize: '23rpx', lineHeight: 1.65, color: '#5A6677' }}>
+              <Text style={{ display: 'block', marginTop: '10rpx', fontSize: '23rpx', lineHeight: 1.65, color: '#5A6677' }}>
                 报价说明：{plan.selectedSupplier.quoteSummary}
               </Text>
             )}
@@ -280,102 +372,55 @@ export default function OwnerRepairProjectDisclosurePanel({ disclosure, decision
                 有效报价不足说明：{plan.selectedSupplier.insufficientQuoteReason}
               </Text>
             )}
-            {(plan.selectedSupplier.quoteLines?.length ?? 0) > 0 && (
+
+            {plan.selectedSupplier.quoteLines.length > 0 && (
               <View style={{ marginTop: '18rpx', paddingTop: '18rpx', borderTop: '1rpx solid #DDE6F2' }}>
                 <Text style={{ display: 'block', fontSize: '23rpx', fontWeight: 700, color: '#303947' }}>中选报价明细</Text>
-                {plan.selectedSupplier.quoteLines?.map((line, index) => (
-                  <View key={`${line.projectItemId}-${line.lineNo}`} style={{ marginTop: '16rpx', paddingTop: index === 0 ? 0 : '16rpx', borderTop: index === 0 ? 'none' : '1rpx solid #E5EBF3' }}>
+                {plan.selectedSupplier.quoteLines.map((line, index) => (
+                  <View
+                    key={`${line.workPointId ?? 'general'}-${line.lineNo}`}
+                    style={{ marginTop: '16rpx', paddingTop: index === 0 ? 0 : '16rpx', borderTop: index === 0 ? 'none' : '1rpx solid #E5EBF3' }}
+                  >
                     <View className="flex items-start justify-between" style={{ gap: '14rpx' }}>
                       <View className="flex-1" style={{ minWidth: 0 }}>
-                        <Text style={{ display: 'block', fontSize: '23rpx', fontWeight: 600, color: '#303947' }}>
-                          {projectItemOrdinalById.has(line.projectItemId)
-                            ? `第 ${projectItemOrdinalById.get(line.projectItemId)} 项 · ${line.itemName}`
-                            : line.itemName}
+                        <Text style={{ display: 'block', fontSize: '23rpx', fontWeight: 600, lineHeight: 1.55, color: '#303947' }}>
+                          {line.lineNo}. {line.itemName}
                         </Text>
-                        <Text style={{ display: 'block', marginTop: '5rpx', fontSize: '21rpx', color: '#687384', lineHeight: 1.55 }}>
-                          {[line.specificationModel, line.brand].filter(Boolean).join(' · ') || '按报价原件执行'}
+                        <Text style={{ display: 'block', marginTop: '5rpx', fontSize: '20rpx', color: '#687384' }}>
+                          {quoteLineAssociation(line)} · {QUOTE_LINE_TYPE_LABEL[line.lineType]}
                         </Text>
+                        {line.workDescription && (
+                          <Text style={{ display: 'block', marginTop: '5rpx', fontSize: '21rpx', lineHeight: 1.55, color: '#687384' }}>
+                            {line.workDescription}
+                          </Text>
+                        )}
+                        {uniqueText([line.specificationModel, line.brand, line.procurementMethod]).length > 0 && (
+                          <Text style={{ display: 'block', marginTop: '5rpx', fontSize: '21rpx', lineHeight: 1.55, color: '#687384' }}>
+                            {uniqueText([line.specificationModel, line.brand, line.procurementMethod]).join(' · ')}
+                          </Text>
+                        )}
                         <Text style={{ display: 'block', marginTop: '4rpx', fontSize: '21rpx', color: '#8A93A2' }}>
-                          {line.quantity} {line.unit} × ¥{money(line.taxIncludedUnitPrice)} · 税率 {line.taxRate}%
+                          {line.quantity} {line.unit} × ¥{money(line.taxIncludedUnitPrice)}（含税） · 税率 {line.taxRate}%
+                        </Text>
+                        <Text style={{ display: 'block', marginTop: '3rpx', fontSize: '20rpx', color: '#8A93A2' }}>
+                          不含税单价 ¥{money(line.unitPriceExcludingTax)} · 不含税金额 ¥{money(line.amountExcludingTax)}
                         </Text>
                       </View>
-                      <Text style={{ fontSize: '23rpx', fontWeight: 700, color: '#1B4F9C', whiteSpace: 'nowrap' }}>¥{money(line.taxIncludedAmount)}</Text>
+                      <Text style={{ fontSize: '23rpx', fontWeight: 700, color: '#1B4F9C', whiteSpace: 'nowrap' }}>
+                        ¥{money(line.taxIncludedAmount)}
+                      </Text>
                     </View>
-                    {line.remark && <Text style={{ display: 'block', marginTop: '5rpx', fontSize: '21rpx', color: '#8A93A2', lineHeight: 1.55 }}>{line.remark}</Text>}
+                    {line.remark && (
+                      <Text style={{ display: 'block', marginTop: '5rpx', fontSize: '21rpx', color: '#8A93A2', lineHeight: 1.55 }}>
+                        {line.remark}
+                      </Text>
+                    )}
                   </View>
                 ))}
               </View>
             )}
           </View>
         )}
-        {plan.supplierSelectionReason && (
-          <Text style={{ display: 'block', marginTop: '10rpx', fontSize: '23rpx', lineHeight: 1.65, color: '#5A6677' }}>
-            选择理由：{plan.supplierSelectionReason}
-          </Text>
-        )}
-        <RichTextBlock title="施工管理要求" html={plan.constructionManagementRequirements} />
-        <RichTextBlock title="安全要求" html={plan.safetyRequirements} />
-        {plan.evidenceRequirements.length > 0 && (
-          <View style={{ marginTop: '22rpx' }}>
-            <Text style={{ display: 'block', fontSize: '23rpx', fontWeight: 600, color: '#5A6677' }}>过程资料要求</Text>
-            <View className="flex" style={{ flexWrap: 'wrap', gap: '12rpx', marginTop: '12rpx' }}>
-              {plan.evidenceRequirements.map((requirement) => (
-                <Text
-                  key={`${requirement.stage}-${requirement.description}`}
-                  style={{ padding: '7rpx 12rpx', borderRadius: '8rpx', fontSize: '21rpx', color: '#425069', backgroundColor: '#F1F4F8' }}
-                >
-                  {EVIDENCE_STAGE_LABEL[requirement.stage]}{requirement.required ? ' · 必须' : ''}
-                </Text>
-              ))}
-            </View>
-          </View>
-        )}
-      </View>
-
-      <View style={{ marginTop: '30rpx', paddingTop: '28rpx', borderTop: '1rpx solid #ECEEF2' }}>
-        <SectionTitle>验收与质保</SectionTitle>
-        <Text style={{ display: 'block', marginTop: '18rpx', fontSize: '24rpx', lineHeight: 1.7, color: '#303947' }}>
-          {plan.acceptanceMethod}
-        </Text>
-        {plan.affectedOwnerScopeDescription && (
-          <Text style={{ display: 'block', marginTop: '12rpx', fontSize: '23rpx', lineHeight: 1.65, color: '#5A6677' }}>
-            受影响业主范围：{plan.affectedOwnerScopeDescription}
-          </Text>
-        )}
-        {ownerAcceptanceRule && (
-          <Text style={{ display: 'block', marginTop: '8rpx', fontSize: '23rpx', lineHeight: 1.65, color: '#5A6677' }}>
-            通过规则：{ownerAcceptanceRule}
-          </Text>
-        )}
-        <Text style={{ display: 'block', marginTop: '8rpx', fontSize: '23rpx', color: '#5A6677' }}>
-          质保期：{plan.warrantyDays} 天
-        </Text>
-      </View>
-
-      <View style={{ marginTop: '30rpx', paddingTop: '28rpx', borderTop: '1rpx solid #ECEEF2' }}>
-        <SectionTitle>结算与付款</SectionTitle>
-        <View className="flex" style={{ flexWrap: 'wrap', marginTop: '10rpx' }}>
-          <InfoCell label="结算方式" value={plan.settlementMethod === 'ACTUAL_QUANTITY' ? '按实际工程量' : '固定总价'} />
-          <InfoCell label="审价要求" value={plan.priceReviewRequired ? '签约或完工需审价' : '本方案未要求审价'} />
-        </View>
-        {plan.paymentMilestones.map((milestone, index) => (
-          <View key={milestone.type} className="flex items-start" style={{ gap: '16rpx', marginTop: '16rpx' }}>
-            <View
-              className="flex items-center justify-center"
-              style={{ width: '42rpx', height: '42rpx', flexShrink: 0, borderRadius: '21rpx', backgroundColor: '#EAF1FB' }}
-            >
-              <Text style={{ fontSize: '21rpx', fontWeight: 700, color: '#1B4F9C' }}>{index + 1}</Text>
-            </View>
-            <View className="flex-1">
-              <Text style={{ display: 'block', fontSize: '24rpx', fontWeight: 600, color: '#303947' }}>
-                {PAYMENT_LABEL[milestone.type]} · 累计不超过 {ratio(milestone.maximumContractRatio)}
-              </Text>
-              <Text style={{ display: 'block', marginTop: '5rpx', fontSize: '21rpx', color: '#8A93A2', lineHeight: 1.55 }}>
-                资料：{milestone.requiredEvidenceCodes.map((code) => EVIDENCE_CODE_LABEL[code] ?? code).join('、')}
-              </Text>
-            </View>
-          </View>
-        ))}
       </View>
 
       {plan.attachments.length > 0 && (

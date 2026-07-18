@@ -1,10 +1,24 @@
-// 关联业务：读取业主本人可见报修所关联的已锁定维修工程方案及受控附件。
+// 关联业务：读取业主本人可见的已锁定维修方案、维修点位、可信资金切片及受控附件。
 import { apiGet } from './api'
 
 export type RepairProjectWorkflowType = 'BUILDING_REPAIR' | 'COMMUNITY_PUBLIC_REPAIR'
 export type RepairProjectScopeType = 'BUILDING' | 'BUILDING_UNIT' | 'COMMUNITY'
 export type RepairProjectFundSource = 'BUILDING_MAINTENANCE_FUND' | 'COMMUNITY_MAINTENANCE_FUND'
 export type RepairProjectGovernancePath = 'BUILDING_REPAIR_DECISION' | 'COMMUNITY_ASSEMBLY_DECISION'
+export type RepairProjectFundingSourceType =
+  | 'SPECIAL_MAINTENANCE_LEDGER'
+  | 'PUBLIC_REVENUE_LEDGER'
+  | 'LIABLE_PARTY'
+  | 'DEVELOPER_WARRANTY'
+  | 'OWNER_SELF_FUNDING'
+export type RepairWorkPointLocationType = 'REFERENCE_ROOM' | 'COMMON_AREA'
+export type RepairWorkPointCauseStatus = 'PENDING_INVESTIGATION' | 'CONFIRMED' | 'UNCONFIRMED'
+export type RepairQuoteLineType =
+  | 'MATERIAL_EQUIPMENT'
+  | 'LABOR_SERVICE'
+  | 'CONSTRUCTION_MEASURE'
+  | 'TRANSPORT_CLEANUP'
+  | 'OTHER'
 export type RepairProjectStatus =
   | 'DRAFT'
   | 'PLAN_LOCKED'
@@ -18,25 +32,17 @@ export type RepairProjectStatus =
   | 'ARCHIVED'
   | 'CANCELLED'
 
-export type RepairProjectEvidenceStage =
-  | 'BEFORE_CONSTRUCTION'
-  | 'MATERIAL_ENTRY'
-  | 'DURING_CONSTRUCTION'
-  | 'CONCEALED_WORK'
-  | 'COMPLETION'
-  | 'ACCEPTANCE'
-
 export interface OwnerRepairProjectDisclosure {
-  workOrderId?: number | null
+  workOrderId: number | null
   projectId: number
   projectNo: string
   projectName: string
   workflowType: RepairProjectWorkflowType
   scopeType: RepairProjectScopeType
-  buildingId?: number | null
-  unitName?: string | null
-  fundSource: RepairProjectFundSource
-  governancePath: RepairProjectGovernancePath
+  buildingId: number | null
+  unitName: string | null
+  fundSource: RepairProjectFundSource | null
+  governancePath: RepairProjectGovernancePath | null
   status: RepairProjectStatus
   plan: OwnerRepairPublishedPlan
 }
@@ -46,74 +52,69 @@ export interface OwnerRepairPublishedPlan {
   versionNo: number
   planDescription: string
   budgetTotal: number
-  allocationRuleType: 'BY_BUILDING_AREA' | 'EQUAL_BY_ROOM'
-  allocationRuleDescription: string
   supplierSelectionMethod: 'COMPETITIVE_QUOTATION' | 'FRAMEWORK_SUPPLIER' | 'DIRECT_AWARD' | 'EMERGENCY_APPOINTMENT'
-  supplierSelectionReason?: string | null
-  selectedSupplier?: {
+  supplierSelectionReason: string | null
+  selectedSupplier: {
     quoteId: number
     supplierDeptId: number
     supplierName: string
+    amountExcludingTax: number
+    taxRate: number
+    taxAmount: number
     quoteAmount: number
-    quoteSummary?: string | null
+    quoteSummary: string | null
     quoteAttachmentId: number
-    constructionPeriodDays?: number | null
-    warrantyDays?: number | null
+    constructionPeriodDays: number | null
+    warrantyDays: number | null
     selectionMethod: 'COMPETITIVE_QUOTATION' | 'FRAMEWORK_SUPPLIER' | 'DIRECT_AWARD' | 'EMERGENCY_APPOINTMENT'
-    recommendationReason?: string | null
-    insufficientQuoteReason?: string | null
-    quoteLines?: Array<{
-      projectItemId: number
-      projectItemNo: string
+    recommendationReason: string | null
+    insufficientQuoteReason: string | null
+    quoteLines: Array<{
+      workPointId: number | null
+      workPointName: string | null
       lineNo: number
       itemName: string
-      specificationModel?: string | null
-      brand?: string | null
+      lineType: RepairQuoteLineType
+      workDescription: string | null
+      specificationModel: string | null
+      brand: string | null
+      procurementMethod: string | null
       quantity: number
       unit: string
+      unitPriceExcludingTax: number
+      amountExcludingTax: number
       taxIncludedUnitPrice: number
       taxRate: number
       taxIncludedAmount: number
-      remark?: string | null
+      remark: string | null
     }>
   } | null
-  constructionManagementRequirements: string
-  evidenceRequirements: Array<{
-    stage: RepairProjectEvidenceStage
-    description: string
-    required: boolean
+  workPoints: Array<{
+    workPointId: number
+    businessName: string
+    buildingId: number | null
+    unitName: string | null
+    locationType: RepairWorkPointLocationType
+    referenceRoomId: number | null
+    commonAreaName: string | null
+    spaceName: string | null
+    orientation: string | null
+    component: string | null
+    specificPart: string | null
+    symptom: string
+    causeStatus: RepairWorkPointCauseStatus
+    causeBasis: string | null
+    proposedMeasure: string
+    technicalRequirements: string | null
+    quantity: number | null
+    unit: string | null
+    preliminaryEstimatedAmount: number | null
+    estimateSource: string | null
   }>
-  safetyRequirements: string
-  acceptanceMethod: string
-  affectedOwnerScopeDescription?: string | null
-  minimumAffectedOwnerAcceptors?: number | null
-  affectedOwnerPassRule?: 'ALL' | 'AT_LEAST_RATIO' | null
-  affectedOwnerApprovalRatio?: number | null
-  settlementMethod: 'ACTUAL_QUANTITY' | 'FIXED_TOTAL'
-  plannedStartDate: string
-  plannedCompletionDate: string
-  warrantyDays: number
-  priceReviewRequired: boolean
-  paymentMilestones: Array<{
-    type: 'ADVANCE' | 'PROGRESS' | 'COMPLETION' | 'WARRANTY_RELEASE'
-    maximumContractRatio: number
-    requiredEvidenceCodes: string[]
+  fundingSlices: Array<{
+    sourceType: RepairProjectFundingSourceType
+    approvedAmount: number
   }>
-  items: Array<{
-    itemId: number
-    itemNo: string
-    locationText: string
-    workContent: string
-    quantity: number
-    unit: string
-    estimatedUnitPrice: number
-    estimatedAmount: number
-  }>
-  allocationSummary: {
-    roomCount: number
-    ownerCount: number
-    totalBuildArea: number
-  }
   attachments: Array<{
     attachmentId: number
     purpose: 'ORIGINAL_QUOTE' | 'SITE_PHOTO' | 'OFFICIAL_DOCUMENT' | 'OTHER'
