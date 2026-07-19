@@ -1,86 +1,106 @@
-// 关联业务：费用承担范围内业主查看锁定维修工程方案，并以本人身份提交楼栋维修在线表决。
+// 关联业务：相关业主查看冻结维修方案，以本人专有部分在线表决或申请纸质协助。
 import { Button, ScrollView, Text, View } from '@tarojs/components'
 import Taro, { useDidShow, useRouter } from '@tarojs/taro'
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import MiniIcon from '@/components/common/MiniIcon'
+import { MiniappRichText } from '@/components/common/MiniappRichText'
 import OwnerNavHeader from '@/components/common/OwnerNavHeader'
-import OwnerRepairProjectDisclosurePanel from '@/components/repair/OwnerRepairProjectDisclosure'
 import {
-  getMyRepairProjectDecisionTask,
-  submitMyRepairProjectDecisionVote,
-  type RepairProjectDecisionTask
+  acknowledgeMyRepairProjectVoting,
+  getMyRepairProjectVoting,
+  getMyRepairProjectVotingAttachmentTicket,
+  requestMyRepairPaperAssistance,
+  submitMyRepairProjectVoting,
+  type RepairProjectVotingDisclosure
 } from '@/lib/repair'
-import {
-  getMyRepairProjectDecisionDisclosure,
-  type OwnerRepairProjectDisclosure
-} from '@/lib/repair-project-disclosure'
 
 type DecisionChoice = 'AGREE' | 'DISAGREE' | 'ABSTAIN'
 
 const CHOICES: Array<{ value: DecisionChoice; label: string; detail: string; color: string }> = [
-  { value: 'AGREE', label: '同意', detail: '同意按当前锁定方案实施', color: '#237A46' },
-  { value: 'DISAGREE', label: '不同意', detail: '不同意按当前锁定方案实施', color: '#B93838' },
-  { value: 'ABSTAIN', label: '弃权', detail: '参与本次表决但不选择同意或不同意', color: '#8A5A12' }
+  { value: 'AGREE', label: '同意', detail: '同意按本次公示的维修方案实施', color: '#237A46' },
+  { value: 'DISAGREE', label: '不同意', detail: '不同意按本次公示的维修方案实施', color: '#B93838' },
+  { value: 'ABSTAIN', label: '弃权', detail: '参与本次表决，但不选择同意或不同意', color: '#8A5A12' }
 ]
 
-function choiceLabel(choice?: DecisionChoice | null): string {
-  return CHOICES.find((item) => item.value === choice)?.label ?? '尚未表决'
+const MODE_LABEL: Record<RepairProjectVotingDisclosure['collectionMode'], string> = {
+  PAPER: '纸质书面表决',
+  ONLINE_WITH_PAPER_ASSISTANCE: '线上实名表决（可申请纸质协助）',
+  PAPER_AND_ONLINE: '纸质与线上并行'
 }
 
 export default function OwnerRepairDecision() {
   const router = useRouter()
-  const decisionId = Number(router.params.decisionId)
-  const [task, setTask] = useState<RepairProjectDecisionTask | null>(null)
-  const [disclosure, setDisclosure] = useState<OwnerRepairProjectDisclosure | null>(null)
+  const projectId = Number(router.params.projectId)
+  const [disclosure, setDisclosure] = useState<RepairProjectVotingDisclosure | null>(null)
+  const [selectedOpid, setSelectedOpid] = useState<number | null>(null)
   const [choice, setChoice] = useState<DecisionChoice | null>(null)
   const [loading, setLoading] = useState(true)
   const [submitting, setSubmitting] = useState(false)
+  const [paperBusy, setPaperBusy] = useState(false)
+
+  const selectedProperty = useMemo(
+    () => disclosure?.properties.find((item) => item.opid === selectedOpid) ?? disclosure?.properties[0] ?? null,
+    [disclosure, selectedOpid]
+  )
+  const propertyProgress = disclosure?.progress.properties.find((item) => item.opid === selectedProperty?.opid)
+  const receipt = propertyProgress?.receipt
+  const canVoteOnline = disclosure?.status === 'VOTING' && disclosure.collectionMode !== 'PAPER'
+  const canRequestPaper = disclosure?.status === 'VOTING'
+    && disclosure.collectionMode === 'ONLINE_WITH_PAPER_ASSISTANCE'
+    && !receipt
+    && !propertyProgress?.paperAssistance
 
   async function reload() {
-    if (!Number.isSafeInteger(decisionId) || decisionId <= 0) {
+    if (!Number.isSafeInteger(projectId) || projectId <= 0) {
       Taro.showToast({ title: '表决任务参数无效', icon: 'none' })
       setLoading(false)
       return
     }
     setLoading(true)
     try {
-      const [nextTask, nextDisclosure] = await Promise.all([
-        getMyRepairProjectDecisionTask(decisionId),
-        getMyRepairProjectDecisionDisclosure(decisionId)
-      ])
-      if (!nextDisclosure) throw new Error('锁定维修方案暂不可见')
-      setTask(nextTask)
-      setDisclosure(nextDisclosure)
-      setChoice(nextTask.myChoice ?? null)
+      const next = await getMyRepairProjectVoting(projectId)
+      setDisclosure(next)
+      setSelectedOpid((current) => next.properties.some((item) => item.opid === current)
+        ? current
+        : next.properties[0]?.opid ?? null)
     } catch (error) {
-      Taro.showToast({ title: error instanceof Error ? error.message : '表决任务加载失败', icon: 'none' })
-      setTask(null)
       setDisclosure(null)
+      Taro.showToast({ title: error instanceof Error ? error.message : '表决任务加载失败', icon: 'none' })
     } finally {
       setLoading(false)
     }
   }
 
   useDidShow(() => {
-    reload()
+    void reload()
   })
 
   async function submit() {
-    if (!task || !choice) return
+    if (!disclosure || !selectedProperty || !choice || receipt) return
     const confirmation = await Taro.showModal({
-      title: `确认选择“${choiceLabel(choice)}”`,
-      content: '系统将以本人账号记录本次选择；征询结束前再次提交可更新选择。',
+      title: `确认选择“${CHOICES.find((item) => item.value === choice)?.label}”`,
+      content: `本次将以房屋 ${selectedProperty.roomId} 的表决权提交。提交后不能修改，请确认已经阅读完整方案。`,
       confirmText: '确认提交'
     })
     if (!confirmation.confirm) return
     setSubmitting(true)
     try {
-      const updated = await submitMyRepairProjectDecisionVote(task.decisionId, {
-        roomId: task.roomId,
-        choice
+      await acknowledgeMyRepairProjectVoting(projectId, {
+        opid: selectedProperty.opid,
+        packageHash: disclosure.packageHash,
+        confirmed: true
       })
-      setTask(updated)
-      setChoice(updated.myChoice ?? choice)
+      await submitMyRepairProjectVoting(
+        projectId,
+        `repair-${projectId}-${selectedProperty.opid}-${Date.now()}`,
+        {
+          opid: selectedProperty.opid,
+          packageHash: disclosure.packageHash,
+          confirmed: true,
+          decisions: [{ subjectId: disclosure.subject.subjectId, choice }]
+        }
+      )
+      await reload()
       Taro.showToast({ title: '表决已提交', icon: 'success' })
     } catch (error) {
       Taro.showToast({ title: error instanceof Error ? error.message : '表决提交失败', icon: 'none' })
@@ -89,12 +109,52 @@ export default function OwnerRepairDecision() {
     }
   }
 
-  if (loading || !task || !disclosure) {
+  async function requestPaper() {
+    if (!disclosure || !selectedProperty || !canRequestPaper) return
+    const confirmation = await Taro.showModal({
+      title: '申请纸质表决票',
+      content: `将为房屋 ${selectedProperty.roomId} 改为纸质办理。物业送达纸质表决票后，本房屋不能再在线提交。`,
+      confirmText: '确认申请'
+    })
+    if (!confirmation.confirm) return
+    setPaperBusy(true)
+    try {
+      await requestMyRepairPaperAssistance(projectId, {
+        opid: selectedProperty.opid,
+        packageHash: disclosure.packageHash
+      })
+      await reload()
+      Taro.showToast({ title: '纸质表决票申请已提交', icon: 'success' })
+    } catch (error) {
+      Taro.showToast({ title: error instanceof Error ? error.message : '申请失败', icon: 'none' })
+    } finally {
+      setPaperBusy(false)
+    }
+  }
+
+  async function openAttachment(attachmentId: number, contentType: string) {
+    try {
+      const ticket = await getMyRepairProjectVotingAttachmentTicket(projectId, attachmentId)
+      if (contentType.startsWith('image/')) {
+        await Taro.previewImage({ urls: [ticket.downloadUrl], current: ticket.downloadUrl })
+        return
+      }
+      Taro.showLoading({ title: '正在打开' })
+      const downloaded = await Taro.downloadFile({ url: ticket.downloadUrl })
+      await Taro.openDocument({ filePath: downloaded.tempFilePath, showMenu: true })
+    } catch (error) {
+      Taro.showToast({ title: error instanceof Error ? error.message : '材料暂时无法打开', icon: 'none' })
+    } finally {
+      Taro.hideLoading()
+    }
+  }
+
+  if (loading || !disclosure || !selectedProperty) {
     return (
       <View className="min-h-screen flex flex-col" style={{ backgroundColor: '#F4F6FA' }}>
-        <OwnerNavHeader title="楼栋维修表决" />
+        <OwnerNavHeader title="维修方案表决" />
         <View className="flex-1 flex items-center justify-center">
-          <Text style={{ color: '#8A93A2' }}>{loading ? '加载中…' : '任务不存在或征询已结束'}</Text>
+          <Text style={{ color: '#8A93A2' }}>{loading ? '加载中…' : '任务不存在或您不在本次表决范围内'}</Text>
         </View>
       </View>
     )
@@ -102,57 +162,61 @@ export default function OwnerRepairDecision() {
 
   return (
     <View className="min-h-screen flex flex-col" style={{ backgroundColor: '#F4F6FA' }}>
-      <OwnerNavHeader title="楼栋维修表决" />
+      <OwnerNavHeader title="维修方案表决" />
       <ScrollView scrollY className="flex-1" style={{ minHeight: 0 }}>
         <View style={{ padding: '24rpx 32rpx calc(56rpx + env(safe-area-inset-bottom))' }}>
-          <View className="bg-white" style={{ padding: '30rpx', borderRadius: '24rpx' }}>
-            <View className="flex items-start justify-between" style={{ gap: '18rpx' }}>
-              <View className="flex-1" style={{ minWidth: 0 }}>
-                <Text style={{ display: 'block', fontSize: '34rpx', fontWeight: 700, color: '#1A2230', lineHeight: 1.45 }}>{task.projectName}</Text>
-                <Text style={{ display: 'block', marginTop: '8rpx', fontSize: '22rpx', color: '#7A8595' }}>{task.projectNo}</Text>
+          <View className="bg-white" style={{ padding: '30rpx', borderRadius: '18rpx' }}>
+            <Text style={{ display: 'block', fontSize: '34rpx', fontWeight: 700, color: '#1A2230', lineHeight: 1.45 }}>{disclosure.projectName}</Text>
+            <Text style={{ display: 'block', marginTop: '8rpx', fontSize: '22rpx', color: '#7A8595' }}>{disclosure.projectNo}</Text>
+            <View style={{ marginTop: '22rpx', padding: '20rpx', borderRadius: '12rpx', backgroundColor: '#F7F9FC' }}>
+              <Text style={{ display: 'block', fontSize: '23rpx', color: '#5A6677' }}>{MODE_LABEL[disclosure.collectionMode]}</Text>
+              <Text style={{ display: 'block', marginTop: '8rpx', fontSize: '23rpx', color: '#5A6677' }}>表决时间：{new Date(disclosure.voteStartAt).toLocaleString()} 至 {new Date(disclosure.voteEndAt).toLocaleString()}</Text>
+              <Text style={{ display: 'block', marginTop: '8rpx', fontSize: '23rpx', color: '#5A6677' }}>方案预算：¥{Number(disclosure.plan.budgetTotal).toLocaleString('zh-CN', { minimumFractionDigits: 2 })}</Text>
+            </View>
+          </View>
+
+          {disclosure.properties.length > 1 && (
+            <View className="bg-white" style={{ padding: '26rpx', borderRadius: '18rpx', marginTop: '20rpx' }}>
+              <Text style={{ display: 'block', fontSize: '27rpx', fontWeight: 700, color: '#1A2230' }}>选择本人表决房屋</Text>
+              <View className="flex flex-wrap" style={{ gap: '12rpx', marginTop: '18rpx' }}>
+                {disclosure.properties.map((item) => <View key={item.opid} onClick={() => { setSelectedOpid(item.opid); setChoice(null) }} style={{ padding: '14rpx 18rpx', borderRadius: '10rpx', border: item.opid === selectedProperty.opid ? '2rpx solid #1B4F9C' : '1rpx solid #DDE5EF', color: item.opid === selectedProperty.opid ? '#1B4F9C' : '#5A6677' }}><Text>房屋 {item.roomId}</Text></View>)}
               </View>
-              <Text style={{ fontSize: '23rpx', fontWeight: 700, color: task.myChoice ? '#237A46' : '#8A5A12', whiteSpace: 'nowrap' }}>{choiceLabel(task.myChoice)}</Text>
             </View>
-            <View style={{ marginTop: '22rpx', padding: '20rpx', borderRadius: '16rpx', backgroundColor: '#F7F9FC' }}>
-              <Text style={{ display: 'block', fontSize: '23rpx', color: '#5A6677', lineHeight: 1.7 }}>征询范围：{task.scopeLabel}</Text>
-              <Text style={{ display: 'block', marginTop: '8rpx', fontSize: '23rpx', color: '#5A6677', lineHeight: 1.7 }}>本人费用承担房屋：{task.roomName || `房屋 ${task.roomId}`}</Text>
-              <Text style={{ display: 'block', marginTop: '8rpx', fontSize: '23rpx', color: '#5A6677' }}>计票建筑面积：{Number(task.buildArea).toLocaleString('zh-CN', { maximumFractionDigits: 2 })} ㎡</Text>
-            </View>
+          )}
+
+          <View className="bg-white" style={{ padding: '28rpx', borderRadius: '18rpx', marginTop: '20rpx' }}>
+            <Text style={{ display: 'block', fontSize: '29rpx', fontWeight: 700, color: '#1A2230' }}>维修方案</Text>
+            <View style={{ marginTop: '18rpx' }}><MiniappRichText html={disclosure.plan.description || disclosure.subject.content} /></View>
+            {disclosure.workPoints.length > 0 && <View style={{ marginTop: '20rpx', borderTop: '1rpx solid #E7ECF2' }}>{disclosure.workPoints.map((item) => <View key={item.workPointId} style={{ padding: '18rpx 0', borderBottom: '1rpx solid #E7ECF2' }}><Text style={{ display: 'block', fontSize: '25rpx', fontWeight: 600, color: '#303947' }}>{item.businessName}</Text>{item.proposedMeasure && <Text style={{ display: 'block', marginTop: '6rpx', fontSize: '22rpx', color: '#6E7988', lineHeight: 1.6 }}>{item.proposedMeasure}</Text>}</View>)}</View>}
+            {disclosure.attachments.map((item) => <View key={item.attachmentId} className="motion-press flex items-center" onClick={() => void openAttachment(item.attachmentId, item.contentType)} style={{ marginTop: '14rpx', padding: '17rpx 0', gap: '12rpx', borderTop: '1rpx solid #E7ECF2' }}><MiniIcon name="file" size={25} color="#1B4F9C" /><Text className="flex-1" style={{ fontSize: '23rpx', color: '#31547F' }}>{item.originalFileName}</Text><MiniIcon name="chevron-right" size={22} color="#8792A2" /></View>)}
           </View>
 
-          <View className="bg-white" style={{ padding: '28rpx', borderRadius: '24rpx', marginTop: '22rpx' }}>
-            <Text style={{ display: 'block', fontSize: '29rpx', fontWeight: 700, color: '#1A2230' }}>我的选择</Text>
-            <Text style={{ display: 'block', marginTop: '8rpx', fontSize: '22rpx', lineHeight: 1.65, color: '#7A8595' }}>请先阅读下方锁定方案。管理端默认只展示是否参与，个人选择仅本人和有审计权限的角色可见。</Text>
-            <View className="flex flex-col" style={{ gap: '14rpx', marginTop: '22rpx' }}>
-              {CHOICES.map((item) => {
-                const selected = choice === item.value
-                return (
-                  <View
-                    key={item.value}
-                    className="motion-press flex items-center"
-                    onClick={() => setChoice(item.value)}
-                    style={{ gap: '16rpx', padding: '20rpx', borderRadius: '16rpx', border: selected ? `2rpx solid ${item.color}` : '1rpx solid #DDE5EF', backgroundColor: selected ? '#F7FAFD' : '#FFFFFF' }}
-                  >
-                    <View className="flex items-center justify-center" style={{ width: '42rpx', height: '42rpx', borderRadius: '50%', border: `2rpx solid ${selected ? item.color : '#AAB4C2'}`, backgroundColor: selected ? item.color : '#FFFFFF', flexShrink: 0 }}>
-                      {selected && <MiniIcon name="check" size={24} color="#FFFFFF" />}
-                    </View>
-                    <View className="flex-1" style={{ minWidth: 0 }}>
-                      <Text style={{ display: 'block', fontSize: '27rpx', fontWeight: 700, color: selected ? item.color : '#303947' }}>{item.label}</Text>
-                      <Text style={{ display: 'block', marginTop: '5rpx', fontSize: '21rpx', color: '#7A8595', lineHeight: 1.55 }}>{item.detail}</Text>
-                    </View>
-                  </View>
-                )
-              })}
-            </View>
-            <Button
-              disabled={submitting || !choice}
-              loading={submitting}
-              onClick={() => void submit()}
-              style={{ margin: '24rpx 0 0', width: '100%', borderRadius: '14rpx', backgroundColor: '#1B4F9C', color: '#FFFFFF' }}
-            >{task.myChoice ? '更新表决选择' : '提交表决'}</Button>
+          <View className="bg-white" style={{ padding: '28rpx', borderRadius: '18rpx', marginTop: '20rpx' }}>
+            <Text style={{ display: 'block', fontSize: '29rpx', fontWeight: 700, color: '#1A2230' }}>房屋 {selectedProperty.roomId} 的表决</Text>
+            {receipt ? (
+              <View style={{ marginTop: '20rpx', padding: '22rpx', borderRadius: '12rpx', backgroundColor: '#EDF8F2' }}>
+                <View className="flex items-center" style={{ gap: '10rpx' }}><MiniIcon name="check" size={26} color="#237A46" /><Text style={{ fontSize: '27rpx', fontWeight: 700, color: '#237A46' }}>已完成表决</Text></View>
+                <Text style={{ display: 'block', marginTop: '10rpx', fontSize: '22rpx', color: '#557263' }}>回执编号：{receipt.submissionId} · {new Date(receipt.submittedAt).toLocaleString()}</Text>
+              </View>
+            ) : propertyProgress?.paperAssistance ? (
+              <View style={{ marginTop: '20rpx', padding: '22rpx', borderRadius: '12rpx', backgroundColor: '#FFF6E8' }}><Text style={{ fontSize: '25rpx', color: '#8A5A12' }}>已申请纸质表决票，请等待物业联系送达。</Text></View>
+            ) : disclosure.collectionMode === 'PAPER' ? (
+              <View style={{ marginTop: '20rpx', padding: '22rpx', borderRadius: '12rpx', backgroundColor: '#F7F9FC' }}><Text style={{ fontSize: '25rpx', color: '#5A6677', lineHeight: 1.7 }}>本次采用纸质书面表决，请按物业送达的正式表决票办理。</Text></View>
+            ) : disclosure.status !== 'VOTING' ? (
+              <View style={{ marginTop: '20rpx', padding: '22rpx', borderRadius: '12rpx', backgroundColor: '#F7F9FC' }}><Text style={{ fontSize: '25rpx', color: '#5A6677' }}>表决尚未开始或已经结束。</Text></View>
+            ) : (
+              <>
+                <View className="flex flex-col" style={{ gap: '14rpx', marginTop: '22rpx' }}>
+                  {CHOICES.map((item) => {
+                    const selected = choice === item.value
+                    return <View key={item.value} className="motion-press flex items-center" onClick={() => setChoice(item.value)} style={{ gap: '16rpx', padding: '20rpx', borderRadius: '12rpx', border: selected ? `2rpx solid ${item.color}` : '1rpx solid #DDE5EF', backgroundColor: selected ? '#F7FAFD' : '#FFFFFF' }}><View className="flex items-center justify-center" style={{ width: '42rpx', height: '42rpx', borderRadius: '50%', border: `2rpx solid ${selected ? item.color : '#AAB4C2'}`, backgroundColor: selected ? item.color : '#FFFFFF', flexShrink: 0 }}>{selected && <MiniIcon name="check" size={24} color="#FFFFFF" />}</View><View className="flex-1"><Text style={{ display: 'block', fontSize: '27rpx', fontWeight: 700, color: selected ? item.color : '#303947' }}>{item.label}</Text><Text style={{ display: 'block', marginTop: '5rpx', fontSize: '21rpx', color: '#7A8595' }}>{item.detail}</Text></View></View>
+                  })}
+                </View>
+                <Button disabled={submitting || !choice || !canVoteOnline} loading={submitting} onClick={() => void submit()} style={{ margin: '24rpx 0 0', width: '100%', borderRadius: '12rpx', backgroundColor: '#1B4F9C', color: '#FFFFFF' }}>确认提交</Button>
+                {canRequestPaper && <Button disabled={paperBusy} loading={paperBusy} onClick={() => void requestPaper()} style={{ margin: '14rpx 0 0', width: '100%', borderRadius: '12rpx', backgroundColor: '#FFFFFF', color: '#31547F', border: '1rpx solid #B9C8DA' }}>申请纸质表决票</Button>}
+              </>
+            )}
           </View>
-
-          <OwnerRepairProjectDisclosurePanel disclosure={disclosure} decisionId={decisionId} />
         </View>
       </ScrollView>
     </View>

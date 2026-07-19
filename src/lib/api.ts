@@ -89,10 +89,11 @@ interface RequestOptions {
   method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
   data?: unknown
   auth?: boolean
+  headers?: Record<string, string>
 }
 
 async function request<T>(path: string, opts: RequestOptions = {}): Promise<T> {
-  const { method = 'GET', data, auth = true } = opts
+  const { method = 'GET', data, auth = true, headers = {} } = opts
   const managedSession = auth
   let token = getToken()
   if (managedSession && isAccessTokenExpiringSoon()) {
@@ -100,7 +101,7 @@ async function request<T>(path: string, opts: RequestOptions = {}): Promise<T> {
   }
 
   const send = (currentToken: string | null) => {
-    const header: Record<string, string> = { 'Content-Type': 'application/json' }
+    const header: Record<string, string> = { 'Content-Type': 'application/json', ...headers }
     if (auth && currentToken) header.Authorization = `Bearer ${currentToken}`
     return Taro.request({
       url: `${env.API_BASE_URL}${path}`,
@@ -148,8 +149,8 @@ async function request<T>(path: string, opts: RequestOptions = {}): Promise<T> {
 export function apiGet<T>(path: string): Promise<T> {
   return request<T>(path, { method: 'GET' })
 }
-export function apiPost<T>(path: string, data?: unknown, opts?: { auth?: boolean }): Promise<T> {
-  return request<T>(path, { method: 'POST', data, auth: opts?.auth })
+export function apiPost<T>(path: string, data?: unknown, opts?: { auth?: boolean; headers?: Record<string, string> }): Promise<T> {
+  return request<T>(path, { method: 'POST', data, auth: opts?.auth, headers: opts?.headers })
 }
 export function apiPatch<T>(path: string, data?: unknown): Promise<T> {
   return request<T>(path, { method: 'PATCH', data })

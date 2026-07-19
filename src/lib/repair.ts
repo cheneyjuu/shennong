@@ -125,18 +125,48 @@ export interface RepairOwnerLocalDecision {
   myChoice?: 'AGREE' | 'DISAGREE' | 'ABSTAIN' | null
 }
 
-/** 锁定维修工程方案进入在线征询后，费用承担范围内业主收到的 C 端表决任务。 */
-export interface RepairProjectDecisionTask {
-  decisionId: number
+/** 统一维修表决任务；一个项目可因业主名下多个专有部分返回多条本人权利记录。 */
+export interface RepairProjectVotingTask {
   projectId: number
   planId: number
   projectNo: string
   projectName: string
-  scopeLabel: string
+  subjectId: number
+  executionPackageId: number
   roomId: number
-  roomName: string
-  buildArea: number
-  myChoice?: 'AGREE' | 'DISAGREE' | 'ABSTAIN' | null
+  opid: number
+  collectionMode: 'PAPER' | 'ONLINE_WITH_PAPER_ASSISTANCE' | 'PAPER_AND_ONLINE'
+  status: 'PREPARED' | 'VOTING' | 'SETTLED' | 'VOIDED'
+  result?: 'PASSED' | 'FAILED' | null
+  packageHash: string
+  voteStartAt: string
+  voteEndAt: string
+}
+
+export interface RepairProjectVotingDisclosure {
+  projectId: number
+  projectNo: string
+  projectName: string
+  plan: { planId: number; versionNo: number; description: string; budgetTotal: number }
+  subject: { subjectId: number; title: string; content: string }
+  collectionMode: RepairProjectVotingTask['collectionMode']
+  status: 'FROZEN' | 'VOTING' | 'CLOSED' | 'SETTLED' | 'VOIDED'
+  packageHash: string
+  voteStartAt: string
+  voteEndAt: string
+  properties: RepairProjectVotingTask[]
+  progress: {
+    collectionMode: RepairProjectVotingTask['collectionMode']
+    packageHash: string
+    properties: Array<{
+      opid: number
+      acknowledged: boolean
+      receipt?: { submissionId: number; confirmationHash: string; submittedAt: string } | null
+      paperAssistance?: { requestId: number; status: string } | null
+    }>
+  }
+  workPoints: Array<{ workPointId: number; businessName: string; proposedMeasure?: string | null }>
+  attachments: Array<{ attachmentId: number; purpose: string; originalFileName: string; contentType: string; fileSize: number }>
 }
 
 export interface RepairAttachmentPreviewTicket {
@@ -321,19 +351,48 @@ export function submitMyRepairLocalDecisionVote(
   return apiPost<RepairOwnerLocalDecision>(`/me/repair-local-decisions/${decisionId}/votes`, input)
 }
 
-export function listMyRepairProjectDecisionTasks(): Promise<RepairProjectDecisionTask[]> {
-  return apiGet<RepairProjectDecisionTask[]>('/me/repair-projects/decisions')
+export function listMyRepairProjectVotingTasks(): Promise<RepairProjectVotingTask[]> {
+  return apiGet<RepairProjectVotingTask[]>('/me/repair-projects/voting-tasks')
 }
 
-export function getMyRepairProjectDecisionTask(decisionId: number): Promise<RepairProjectDecisionTask> {
-  return apiGet<RepairProjectDecisionTask>(`/me/repair-projects/decisions/${decisionId}`)
+export function getMyRepairProjectVoting(projectId: number): Promise<RepairProjectVotingDisclosure> {
+  return apiGet<RepairProjectVotingDisclosure>(`/me/repair-projects/${projectId}/voting`)
 }
 
-export function submitMyRepairProjectDecisionVote(
-  decisionId: number,
-  input: { roomId: number; choice: 'AGREE' | 'DISAGREE' | 'ABSTAIN' }
-): Promise<RepairProjectDecisionTask> {
-  return apiPost<RepairProjectDecisionTask>(`/me/repair-projects/decisions/${decisionId}/votes`, input)
+export function acknowledgeMyRepairProjectVoting(
+  projectId: number,
+  input: { opid: number; packageHash: string; confirmed: boolean }
+): Promise<unknown> {
+  return apiPost(`/me/repair-projects/${projectId}/voting/acknowledgements`, input)
+}
+
+export function submitMyRepairProjectVoting(
+  projectId: number,
+  idempotencyKey: string,
+  input: {
+    opid: number
+    packageHash: string
+    confirmed: boolean
+    decisions: Array<{ subjectId: number; choice: 'AGREE' | 'DISAGREE' | 'ABSTAIN' }>
+  }
+): Promise<{ submissionId: number; confirmationHash: string; submittedAt: string }> {
+  return apiPost(`/me/repair-projects/${projectId}/voting/ballots`, input, {
+    headers: { 'Idempotency-Key': idempotencyKey }
+  })
+}
+
+export function requestMyRepairPaperAssistance(
+  projectId: number,
+  input: { opid: number; packageHash: string }
+): Promise<{ requestId: number; status: string }> {
+  return apiPost(`/me/repair-projects/${projectId}/voting/paper-assistance`, input)
+}
+
+export function getMyRepairProjectVotingAttachmentTicket(
+  projectId: number,
+  attachmentId: number
+): Promise<{ attachmentId: number; downloadUrl: string; expiresAt: string }> {
+  return apiGet(`/me/repair-projects/${projectId}/voting/attachments/${attachmentId}/download-ticket`)
 }
 
 export function getMyRepairDecisionQuotePreview(

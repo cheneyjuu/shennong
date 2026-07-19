@@ -6,12 +6,12 @@ import {
   formatRepairPlace,
   isRepairClosed,
   listMyRepairLocalDecisions,
-  listMyRepairProjectDecisionTasks,
+  listMyRepairProjectVotingTasks,
   listMyRepairProjectAcceptanceTasks,
   listMyRepairs,
   REPAIR_STATUS_LABEL,
   type RepairOwnerLocalDecision,
-  type RepairProjectDecisionTask,
+  type RepairProjectVotingTask,
   type RepairProjectAcceptanceTask,
   type RepairWorkOrder
 } from '@/lib/repair'
@@ -36,6 +36,23 @@ const FILTERS: { key: RepairFilter; label: string }[] = [
   { key: 'CLOSED', label: '已结束' }
 ]
 
+const VOTING_MODE_LABEL: Record<RepairProjectVotingTask['collectionMode'], string> = {
+  PAPER: '纸质书面表决',
+  ONLINE_WITH_PAPER_ASSISTANCE: '线上实名表决，可申请纸质协助',
+  PAPER_AND_ONLINE: '纸质与线上并行表决'
+}
+
+function votingTaskStatus(task: RepairProjectVotingTask): { label: string; color: string } {
+  if (task.status === 'SETTLED') {
+    return task.result === 'PASSED'
+      ? { label: '表决通过', color: '#197A5A' }
+      : { label: '未通过', color: '#A33A3A' }
+  }
+  if (task.status === 'VOIDED') return { label: '已终止', color: '#667184' }
+  if (task.status === 'PREPARED') return { label: '尚未开始', color: '#667184' }
+  return { label: '查看办理', color: '#8A430A' }
+}
+
 function isOwnerRepairActive(order: RepairWorkOrder): boolean {
   return !isRepairClosed(order.status) && order.status !== 'EVALUATED'
 }
@@ -46,7 +63,7 @@ export default function OwnerRepairList() {
   const tenantName = useStore((state) => state.user?.tenant_name?.trim() || null)
   const [items, setItems] = useState<RepairWorkOrder[]>([])
   const [localDecisions, setLocalDecisions] = useState<RepairOwnerLocalDecision[]>([])
-  const [projectDecisionTasks, setProjectDecisionTasks] = useState<RepairProjectDecisionTask[]>([])
+  const [projectVotingTasks, setProjectVotingTasks] = useState<RepairProjectVotingTask[]>([])
   const [acceptanceTasks, setAcceptanceTasks] = useState<RepairProjectAcceptanceTask[]>([])
   const [loading, setLoading] = useState(true)
   const [refreshing, setRefreshing] = useState(false)
@@ -62,20 +79,20 @@ export default function OwnerRepairList() {
     if (firstLoad) setLoading(true)
     else setRefreshing(true)
     try {
-      const [repairs, decisions, projectDecisions, projectAcceptances] = await Promise.allSettled([
+      const [repairs, decisions, projectVotes, projectAcceptances] = await Promise.allSettled([
         listMyRepairs(),
         listMyRepairLocalDecisions(),
-        isOwner ? listMyRepairProjectDecisionTasks() : Promise.resolve([]),
+        isOwner ? listMyRepairProjectVotingTasks() : Promise.resolve([]),
         isOwner ? listMyRepairProjectAcceptanceTasks() : Promise.resolve([])
       ])
       if (repairs.status === 'fulfilled') setItems(repairs.value)
       if (decisions.status === 'fulfilled') setLocalDecisions(decisions.value)
-      if (projectDecisions.status === 'fulfilled') setProjectDecisionTasks(projectDecisions.value)
+      if (projectVotes.status === 'fulfilled') setProjectVotingTasks(projectVotes.value)
       if (projectAcceptances.status === 'fulfilled') setAcceptanceTasks(projectAcceptances.value)
 
       const repairsFailed = repairs.status === 'rejected'
       const auxiliaryFailed = decisions.status === 'rejected'
-        || projectDecisions.status === 'rejected'
+        || projectVotes.status === 'rejected'
         || projectAcceptances.status === 'rejected'
       const repairsMessage = repairsFailed && repairs.reason instanceof Error
         ? repairs.reason.message
@@ -112,7 +129,11 @@ export default function OwnerRepairList() {
 
   const activeCount = items.filter(isOwnerRepairActive).length
   const pendingWorkOrderIds = new Set(localDecisions.map((decision) => decision.workOrderId))
-  const visibleProjectDecisionTasks = filter === 'CLOSED' ? [] : projectDecisionTasks
+  const visibleProjectVotingTasks = filter === 'CLOSED'
+    ? projectVotingTasks.filter((task) => task.status === 'SETTLED' || task.status === 'VOIDED')
+    : filter === 'ACTIVE'
+      ? projectVotingTasks.filter((task) => task.status === 'PREPARED' || task.status === 'VOTING')
+      : projectVotingTasks
   const visibleAcceptanceTasks = filter === 'CLOSED' ? [] : acceptanceTasks
   const filteredItems = items.filter((item) => {
     if (filter === 'ACTIVE') return isOwnerRepairActive(item)
@@ -127,7 +148,7 @@ export default function OwnerRepairList() {
         ? activeCount
         : items.length - activeCount
   }))
-  const hasAnyRepairData = items.length > 0 || localDecisions.length > 0 || projectDecisionTasks.length > 0 || acceptanceTasks.length > 0
+  const hasAnyRepairData = items.length > 0 || localDecisions.length > 0 || projectVotingTasks.length > 0 || acceptanceTasks.length > 0
   const emptyActionLabel = filter === 'ALL' || items.length === 0
       ? undefined
       : `查看全部 ${items.length} 项`
@@ -212,34 +233,37 @@ export default function OwnerRepairList() {
                 />
               ) : (
                 <>
-                  {visibleProjectDecisionTasks.length > 0 && (
+                  {visibleProjectVotingTasks.length > 0 && (
                     <View style={{ marginBottom: '26rpx' }}>
                       <View className="flex items-center justify-between" style={{ margin: '0 2rpx 13rpx' }}>
                         <View className="flex items-center" style={{ gap: '9rpx' }}>
                           <MiniIcon name="vote" size={26} color="#1B4F9C" />
-                          <Text style={{ fontSize: '28rpx', fontWeight: 700, color: '#172238' }}>待我表决</Text>
+                          <Text style={{ fontSize: '28rpx', fontWeight: 700, color: '#172238' }}>维修方案表决</Text>
                         </View>
-                        <Text style={{ color: '#8A430A', fontSize: '21rpx', fontWeight: 600 }}>{visibleProjectDecisionTasks.length} 项</Text>
+                        <Text style={{ color: '#8A430A', fontSize: '21rpx', fontWeight: 600 }}>{visibleProjectVotingTasks.length} 项</Text>
                       </View>
                       <View className="flex flex-col" style={{ gap: '14rpx' }}>
-                        {visibleProjectDecisionTasks.map((task) => (
+                        {visibleProjectVotingTasks.map((task) => {
+                          const taskStatus = votingTaskStatus(task)
+                          return (
                           <View
-                            key={task.decisionId}
+                            key={`${task.projectId}-${task.opid}`}
                             className="motion-card bg-white"
-                            onClick={() => Taro.navigateTo({ url: `/pages/owner/repair-decision/index?decisionId=${task.decisionId}` })}
+                            onClick={() => Taro.navigateTo({ url: `/pages/owner/repair-decision/index?projectId=${task.projectId}` })}
                             style={{ padding: '22rpx 24rpx', border: '1rpx solid #D9E3F1', borderLeft: '6rpx solid #1B4F9C', borderRadius: '16rpx' }}
                           >
                             <View className="flex items-start justify-between" style={{ gap: '14rpx' }}>
                               <Text className="flex-1" style={{ fontSize: '28rpx', fontWeight: 700, color: '#172238', lineHeight: 1.45 }}>{task.projectName}</Text>
                               <View className="flex items-center" style={{ gap: '8rpx', flexShrink: 0 }}>
-                                <Text style={{ fontSize: '21rpx', fontWeight: 700, color: task.myChoice ? '#197A5A' : '#8A430A' }}>{task.myChoice ? '已表决' : '待处理'}</Text>
+                                <Text style={{ fontSize: '21rpx', fontWeight: 700, color: taskStatus.color }}>{taskStatus.label}</Text>
                                 <MiniIcon name="chevron-right" size={24} color="#748094" />
                               </View>
                             </View>
-                            <Text style={{ display: 'block', marginTop: '12rpx', fontSize: '22rpx', color: '#5A6677', lineHeight: 1.6 }}>{task.scopeLabel}</Text>
-                            <Text style={{ display: 'block', marginTop: '6rpx', fontSize: '21rpx', color: '#7A8595' }}>{task.roomName || `房屋 ${task.roomId}`} · {Number(task.buildArea).toLocaleString('zh-CN', { maximumFractionDigits: 2 })} ㎡</Text>
+                            <Text style={{ display: 'block', marginTop: '12rpx', fontSize: '22rpx', color: '#5A6677', lineHeight: 1.6 }}>{VOTING_MODE_LABEL[task.collectionMode]}</Text>
+                            <Text style={{ display: 'block', marginTop: '6rpx', fontSize: '21rpx', color: '#7A8595' }}>房屋 {task.roomId} · {task.projectNo}</Text>
                           </View>
-                        ))}
+                          )
+                        })}
                       </View>
                     </View>
                   )}
@@ -285,7 +309,7 @@ export default function OwnerRepairList() {
                 </>
               )}
 
-              {!loadError && filteredItems.length === 0 && visibleProjectDecisionTasks.length === 0 && visibleAcceptanceTasks.length === 0 ? (
+              {!loadError && filteredItems.length === 0 && visibleProjectVotingTasks.length === 0 && visibleAcceptanceTasks.length === 0 ? (
                 <OwnerEmptyState
                   icon="wrench"
                   title={filter === 'ALL' ? '暂无报修记录' : filter === 'ACTIVE' ? '暂无处理中的报修' : '暂无已结束的报修'}
