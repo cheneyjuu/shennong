@@ -350,7 +350,6 @@ export function createPrivateRepair(input: {
   title: string
   description?: string
   category?: string
-  evidenceText?: string
 }): Promise<RepairWorkOrder> {
   return apiPost<RepairWorkOrder>('/me/repairs/private', input)
 }
@@ -362,7 +361,6 @@ export function createPublicRepair(input: {
   title: string
   description?: string
   category?: string
-  evidenceText?: string
 }): Promise<RepairWorkOrder> {
   return apiPost<RepairWorkOrder>('/me/repairs/public', input)
 }

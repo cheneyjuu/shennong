@@ -1,3 +1,4 @@
+// 关联业务：业主在小程序登记私有或公共区域报修，提交标题、问题描述和现场照片供物业勘验。
 import { View, Text, ScrollView, Button, Textarea, Input, Image } from '@tarojs/components'
 import Taro, { useDidShow } from '@tarojs/taro'
 import { useState } from 'react'
@@ -63,6 +64,7 @@ export default function OwnerRepairSubmit() {
   const [publicScope, setPublicScope] = useState<PublicRepairScope>('BUILDING')
   const [category, setCategory] = useState<RepairCategoryOption | null>(null)
   const [locationText, setLocationText] = useState('')
+  const [title, setTitle] = useState('')
   const [description, setDescription] = useState('')
   const [photos, setPhotos] = useState<RepairPhoto[]>([])
   const [loading, setLoading] = useState(true)
@@ -123,6 +125,10 @@ export default function OwnerRepairSubmit() {
   }
 
   async function submit() {
+    if (!title.trim()) {
+      Taro.showToast({ title: '请填写报修标题', icon: 'none' })
+      return
+    }
     if (!category) {
       Taro.showToast({ title: '请选择维修专业', icon: 'none' })
       return
@@ -146,24 +152,21 @@ export default function OwnerRepairSubmit() {
     }
     setSubmitting(true)
     try {
-      const evidenceText = photos.length > 0 ? `业主端提交 ${photos.length} 张现场照片` : undefined
       const descriptionHtml = toMiniappRichText(description)
       const order = target === 'PRIVATE'
         ? await createPrivateRepair({
           opid: opid as number,
-          title: category.label,
+          title: title.trim(),
           description: descriptionHtml,
-          category: category.value,
-          evidenceText
+          category: category.value
         })
         : await createPublicRepair({
           publicAreaScope: publicScope,
           buildingId: publicScope === 'BUILDING' ? selectedProperty?.buildingId : null,
-          title: category.label,
+          title: title.trim(),
           description: descriptionHtml,
           category: category.value,
-          locationText: locationText.trim(),
-          evidenceText
+          locationText: locationText.trim()
         })
       for (const photo of photos.filter((item) => !item.uploaded)) {
         await uploadMyRepairAttachment(order.workOrderId, {
@@ -190,7 +193,7 @@ export default function OwnerRepairSubmit() {
   const targetReady = target === 'PRIVATE'
     ? opid != null
     : Boolean(locationText.trim()) && (publicScope === 'COMMUNITY' || Boolean(current?.buildingId))
-  const canSubmit = Boolean(category && description.trim() && targetReady)
+  const canSubmit = Boolean(title.trim() && category && description.trim() && targetReady)
   const categoryOptions = CATEGORY_OPTIONS[target]
 
   if (successNo) {
@@ -390,7 +393,25 @@ export default function OwnerRepairSubmit() {
             }}
           >
             <Text style={{ display: 'block', fontSize: '26rpx', color: '#5A6677', marginBottom: '16rpx' }}>
-              问题描述
+              报修标题 <Text style={{ color: '#C63D32' }}>*</Text>
+            </Text>
+            <Input
+              value={title}
+              maxlength={120}
+              placeholder="如：楼前大理石盖板破损"
+              onInput={(e) => setTitle(e.detail.value)}
+              style={{
+                boxSizing: 'border-box',
+                width: '100%',
+                height: '80rpx',
+                borderRadius: '16rpx',
+                backgroundColor: '#F4F6FA',
+                padding: '0 24rpx',
+                fontSize: '28rpx'
+              }}
+            />
+            <Text style={{ display: 'block', fontSize: '26rpx', color: '#5A6677', margin: '28rpx 0 16rpx' }}>
+              问题描述 <Text style={{ color: '#C63D32' }}>*</Text>
             </Text>
             <Textarea
               value={description}
