@@ -7,9 +7,9 @@
  *   GET  /me/voting-subjects/{id}/candidates       选举类候选人列表
  *   POST /me/voting-subjects/{id}/votes            普通议题投票提交
  *
- * 业主大会当前仅支持书面征求意见和纸质投票。业主大会的公示、附件、
- * 纸质投票说明与本人参与状态由 owner-assembly-disclosure 模块只读展示，
- * 不能复用普通议题的线上投票写接口。
+ * 业主大会按本次冻结规则支持纸质、线上实名或两者并行。业主大会的公示、
+ * 全部事项、材料、本人专有部分和整包提交由 owner-assembly-disclosure 模块办理，
+ * 不能复用普通单事项投票写接口。
  *
  * 投票枚举与后端一致（按 name 序列化）。
  */
@@ -25,7 +25,7 @@ export interface OwnerAssemblyPackage {
   packageId: number
   status: string
   /**
-   * 仅作为旧议题列表到业主大会只读披露页的跳转标识。
+   * 作为旧议题列表到业主大会统一办理页的跳转标识。
    * 正式展示内容必须以业主大会披露接口的已发布快照为准。
    */
   disclosurePublished?: boolean

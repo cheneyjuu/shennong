@@ -655,12 +655,12 @@ function AuthenticatedOwnerHome() {
       content: (
         <FocusActionCard
           title={nextVotingSubject.title}
-          detail={isOwnersAssembly ? '已发布材料 · 纸质投票办理' : `公开表决 · ${fmtDeadline(nextVotingSubject.voteEndAt)}`}
+          detail={isOwnersAssembly ? '正式材料与本人表决办理' : `公开表决 · ${fmtDeadline(nextVotingSubject.voteEndAt)}`}
           icon="vote"
           color={meta.color}
           soft={meta.soft}
           badge={meta.label}
-          actionLabel={isOwnersAssembly ? '查看材料' : '去表决'}
+          actionLabel={isOwnersAssembly ? '进入办理' : '去表决'}
           onClick={() => Taro.navigateTo({ url: subjectDetailUrl(nextVotingSubject) })}
         />
       )

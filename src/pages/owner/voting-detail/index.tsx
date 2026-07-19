@@ -1,8 +1,8 @@
 /**
  * 关联业务：普通公开议题的业主查看与线上表决页面。
  *
- * 业主大会的书面征求意见和纸质投票不在本页办理；识别到业主大会表决包后，
- * 页面会跳转至已发布材料的只读披露页。
+ * 业主大会按冻结表决包一次办理全部事项；识别到业主大会表决包后，
+ * 页面跳转至大会统一办理页。
  */
 import { View, Text, ScrollView, Button } from '@tarojs/components'
 import Taro, { useRouter, useDidShow } from '@tarojs/taro'
@@ -70,8 +70,7 @@ function fmtCountdown(iso: string | null): { text: string; urgent: boolean } {
  * - 底部投票面板（仅 VOTING 且未投）：表决房产蓝底 chip + 三选项 icon+label + 主按钮
  * - 不满足条件 → LockSheet 底部 Sheet 弹层（取代 toast），引导 L2/L3 认证
  *
- * 业主大会不复用本页：当前业务仅支持书面征求意见和纸质投票，识别到
- * 业主大会表决包后直接跳转到只读披露页。
+ * 业主大会不复用普通单事项页，识别到业主大会表决包后直接跳转到统一办理页。
  */
 export default function VotingDetail() {
   const router = useRouter()

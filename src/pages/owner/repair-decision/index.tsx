@@ -11,14 +11,15 @@ import {
   getMyRepairProjectVotingAttachmentTicket,
   requestMyRepairPaperAssistance,
   submitMyRepairProjectVoting,
+  withdrawMyRepairPaperAssistance,
   type RepairProjectVotingDisclosure
 } from '@/lib/repair'
 
-type DecisionChoice = 'AGREE' | 'DISAGREE' | 'ABSTAIN'
+type DecisionChoice = 'SUPPORT' | 'AGAINST' | 'ABSTAIN'
 
 const CHOICES: Array<{ value: DecisionChoice; label: string; detail: string; color: string }> = [
-  { value: 'AGREE', label: '同意', detail: '同意按本次公示的维修方案实施', color: '#237A46' },
-  { value: 'DISAGREE', label: '不同意', detail: '不同意按本次公示的维修方案实施', color: '#B93838' },
+  { value: 'SUPPORT', label: '同意', detail: '同意按本次公示的维修方案实施', color: '#237A46' },
+  { value: 'AGAINST', label: '不同意', detail: '不同意按本次公示的维修方案实施', color: '#B93838' },
   { value: 'ABSTAIN', label: '弃权', detail: '参与本次表决，但不选择同意或不同意', color: '#8A5A12' }
 ]
 
@@ -26,6 +27,10 @@ const MODE_LABEL: Record<RepairProjectVotingDisclosure['collectionMode'], string
   PAPER: '纸质书面表决',
   ONLINE_WITH_PAPER_ASSISTANCE: '线上实名表决（可申请纸质协助）',
   PAPER_AND_ONLINE: '纸质与线上并行'
+}
+
+function propertyLabel(property: RepairProjectVotingDisclosure['properties'][number]): string {
+  return [property.buildingName, property.unitName, property.roomName].filter(Boolean).join(' · ')
 }
 
 export default function OwnerRepairDecision() {
@@ -44,11 +49,19 @@ export default function OwnerRepairDecision() {
   )
   const propertyProgress = disclosure?.progress.properties.find((item) => item.opid === selectedProperty?.opid)
   const receipt = propertyProgress?.receipt
-  const canVoteOnline = disclosure?.status === 'VOTING' && disclosure.collectionMode !== 'PAPER'
+  const participated = propertyProgress?.participated === true
+  const canVoteOnline = disclosure?.status === 'VOTING'
+    && disclosure.collectionMode !== 'PAPER'
+    && !participated
+    && !propertyProgress?.paperAssistance
   const canRequestPaper = disclosure?.status === 'VOTING'
     && disclosure.collectionMode === 'ONLINE_WITH_PAPER_ASSISTANCE'
-    && !receipt
+    && !participated
     && !propertyProgress?.paperAssistance
+  const canWithdrawPaper = disclosure?.status === 'VOTING'
+    && propertyProgress?.paperAssistance?.status === 'REQUESTED'
+    && propertyProgress.paperDeliveryStatus === 'NOT_REGISTERED'
+    && propertyProgress.paperBallotStatus === 'NOT_RECEIVED'
 
   async function reload() {
     if (!Number.isSafeInteger(projectId) || projectId <= 0) {
@@ -76,10 +89,10 @@ export default function OwnerRepairDecision() {
   })
 
   async function submit() {
-    if (!disclosure || !selectedProperty || !choice || receipt) return
+    if (!disclosure || !selectedProperty || !choice || participated || !canVoteOnline) return
     const confirmation = await Taro.showModal({
       title: `确认选择“${CHOICES.find((item) => item.value === choice)?.label}”`,
-      content: `本次将以房屋 ${selectedProperty.roomId} 的表决权提交。提交后不能修改，请确认已经阅读完整方案。`,
+      content: `本次将以${propertyLabel(selectedProperty)}的表决权提交。提交后不能修改，请确认已经阅读完整方案。`,
       confirmText: '确认提交'
     })
     if (!confirmation.confirm) return
@@ -113,7 +126,7 @@ export default function OwnerRepairDecision() {
     if (!disclosure || !selectedProperty || !canRequestPaper) return
     const confirmation = await Taro.showModal({
       title: '申请纸质表决票',
-      content: `将为房屋 ${selectedProperty.roomId} 改为纸质办理。物业送达纸质表决票后，本房屋不能再在线提交。`,
+      content: `将为${propertyLabel(selectedProperty)}改为纸质办理。物业送达纸质表决票后，本房屋不能再在线提交。`,
       confirmText: '确认申请'
     })
     if (!confirmation.confirm) return
@@ -127,6 +140,29 @@ export default function OwnerRepairDecision() {
       Taro.showToast({ title: '纸质表决票申请已提交', icon: 'success' })
     } catch (error) {
       Taro.showToast({ title: error instanceof Error ? error.message : '申请失败', icon: 'none' })
+    } finally {
+      setPaperBusy(false)
+    }
+  }
+
+  async function withdrawPaper() {
+    if (!disclosure || !selectedProperty || !propertyProgress?.paperAssistance || !canWithdrawPaper) return
+    const confirmation = await Taro.showModal({
+      title: '撤回纸质办理申请',
+      content: `撤回后，${propertyLabel(selectedProperty)}可在投票期内恢复在线提交。`,
+      confirmText: '确认撤回'
+    })
+    if (!confirmation.confirm) return
+    setPaperBusy(true)
+    try {
+      await withdrawMyRepairPaperAssistance(projectId, propertyProgress.paperAssistance.requestId, {
+        opid: selectedProperty.opid,
+        packageHash: disclosure.packageHash
+      })
+      await reload()
+      Taro.showToast({ title: '纸质办理申请已撤回', icon: 'success' })
+    } catch (error) {
+      Taro.showToast({ title: error instanceof Error ? error.message : '撤回失败', icon: 'none' })
     } finally {
       setPaperBusy(false)
     }
@@ -179,7 +215,7 @@ export default function OwnerRepairDecision() {
             <View className="bg-white" style={{ padding: '26rpx', borderRadius: '18rpx', marginTop: '20rpx' }}>
               <Text style={{ display: 'block', fontSize: '27rpx', fontWeight: 700, color: '#1A2230' }}>选择本人表决房屋</Text>
               <View className="flex flex-wrap" style={{ gap: '12rpx', marginTop: '18rpx' }}>
-                {disclosure.properties.map((item) => <View key={item.opid} onClick={() => { setSelectedOpid(item.opid); setChoice(null) }} style={{ padding: '14rpx 18rpx', borderRadius: '10rpx', border: item.opid === selectedProperty.opid ? '2rpx solid #1B4F9C' : '1rpx solid #DDE5EF', color: item.opid === selectedProperty.opid ? '#1B4F9C' : '#5A6677' }}><Text>房屋 {item.roomId}</Text></View>)}
+                {disclosure.properties.map((item) => <View key={item.opid} onClick={() => { setSelectedOpid(item.opid); setChoice(null) }} style={{ padding: '14rpx 18rpx', borderRadius: '10rpx', border: item.opid === selectedProperty.opid ? '2rpx solid #1B4F9C' : '1rpx solid #DDE5EF', color: item.opid === selectedProperty.opid ? '#1B4F9C' : '#5A6677' }}><Text>{propertyLabel(item)}</Text></View>)}
               </View>
             </View>
           )}
@@ -191,17 +227,33 @@ export default function OwnerRepairDecision() {
             {disclosure.attachments.map((item) => <View key={item.attachmentId} className="motion-press flex items-center" onClick={() => void openAttachment(item.attachmentId, item.contentType)} style={{ marginTop: '14rpx', padding: '17rpx 0', gap: '12rpx', borderTop: '1rpx solid #E7ECF2' }}><MiniIcon name="file" size={25} color="#1B4F9C" /><Text className="flex-1" style={{ fontSize: '23rpx', color: '#31547F' }}>{item.originalFileName}</Text><MiniIcon name="chevron-right" size={22} color="#8792A2" /></View>)}
           </View>
 
+          {disclosure.status === 'SETTLED' && disclosure.result && (
+            <View className="bg-white" style={{ padding: '28rpx', borderRadius: '18rpx', marginTop: '20rpx' }}>
+              <Text style={{ display: 'block', fontSize: '29rpx', fontWeight: 700, color: '#1A2230' }}>表决结果</Text>
+              <Text style={{ display: 'block', marginTop: '16rpx', fontSize: '28rpx', fontWeight: 700, color: disclosure.result.passed ? '#237A46' : '#B93838' }}>
+                {disclosure.result.passed ? '本次维修方案表决通过' : disclosure.result.quorumSatisfied ? '本次维修方案表决未通过' : '参与人数或面积未达到规定比例'}
+              </Text>
+              <Text style={{ display: 'block', marginTop: '10rpx', fontSize: '23rpx', color: '#5A6677', lineHeight: 1.7 }}>
+                参与 {disclosure.result.participatingOwnerCount} / {disclosure.result.totalOwnerCount} 人，{disclosure.result.participatingArea} / {disclosure.result.totalArea} ㎡
+              </Text>
+              {disclosure.result.supportOwnerCount != null && <Text style={{ display: 'block', marginTop: '6rpx', fontSize: '23rpx', color: '#5A6677', lineHeight: 1.7 }}>同意 {disclosure.result.supportOwnerCount} 人 / {disclosure.result.supportArea} ㎡，不同意 {disclosure.result.againstOwnerCount} 人 / {disclosure.result.againstArea} ㎡，弃权 {disclosure.result.abstainOwnerCount} 人 / {disclosure.result.abstainArea} ㎡</Text>}
+            </View>
+          )}
+
           <View className="bg-white" style={{ padding: '28rpx', borderRadius: '18rpx', marginTop: '20rpx' }}>
-            <Text style={{ display: 'block', fontSize: '29rpx', fontWeight: 700, color: '#1A2230' }}>房屋 {selectedProperty.roomId} 的表决</Text>
-            {receipt ? (
+            <Text style={{ display: 'block', fontSize: '29rpx', fontWeight: 700, color: '#1A2230' }}>{propertyLabel(selectedProperty)}的表决</Text>
+            {participated ? (
               <View style={{ marginTop: '20rpx', padding: '22rpx', borderRadius: '12rpx', backgroundColor: '#EDF8F2' }}>
-                <View className="flex items-center" style={{ gap: '10rpx' }}><MiniIcon name="check" size={26} color="#237A46" /><Text style={{ fontSize: '27rpx', fontWeight: 700, color: '#237A46' }}>已完成表决</Text></View>
-                <Text style={{ display: 'block', marginTop: '10rpx', fontSize: '22rpx', color: '#557263' }}>回执编号：{receipt.submissionId} · {new Date(receipt.submittedAt).toLocaleString()}</Text>
+                <View className="flex items-center" style={{ gap: '10rpx' }}><MiniIcon name="check" size={26} color="#237A46" /><Text style={{ fontSize: '27rpx', fontWeight: 700, color: '#237A46' }}>{propertyProgress?.participationChannel === 'PAPER' ? '纸质表决票已完成核对' : '已完成在线表决'}</Text></View>
+                {receipt && <Text style={{ display: 'block', marginTop: '10rpx', fontSize: '22rpx', color: '#557263' }}>回执编号：{receipt.submissionId} · {new Date(receipt.submittedAt).toLocaleString()}</Text>}
               </View>
             ) : propertyProgress?.paperAssistance ? (
-              <View style={{ marginTop: '20rpx', padding: '22rpx', borderRadius: '12rpx', backgroundColor: '#FFF6E8' }}><Text style={{ fontSize: '25rpx', color: '#8A5A12' }}>已申请纸质表决票，请等待物业联系送达。</Text></View>
+              <View style={{ marginTop: '20rpx', padding: '22rpx', borderRadius: '12rpx', backgroundColor: '#FFF6E8' }}>
+                <Text style={{ fontSize: '25rpx', color: '#8A5A12', lineHeight: 1.7 }}>{propertyProgress.paperBallotStatus === 'IN_ENTRY' ? '纸质表决票已回收，正在进行录入核对。' : propertyProgress.paperBallotStatus === 'RECEIVED' ? '纸质表决票已回收，等待录入核对。' : propertyProgress.paperDeliveryStatus === 'CONFIRMED' ? '纸质表决票已送达，请按票面说明填写并交回。' : propertyProgress.paperDeliveryStatus === 'PENDING_REVIEW' ? '物业已登记送达，正在核对送达凭证。' : '已申请纸质表决票，请等待物业联系送达。'}</Text>
+                {canWithdrawPaper && <Button disabled={paperBusy} loading={paperBusy} onClick={() => void withdrawPaper()} style={{ margin: '16rpx 0 0', width: '100%', borderRadius: '12rpx', backgroundColor: '#FFFFFF', color: '#8A5A12', border: '1rpx solid #D8B77D' }}>撤回申请，改为在线办理</Button>}
+              </View>
             ) : disclosure.collectionMode === 'PAPER' ? (
-              <View style={{ marginTop: '20rpx', padding: '22rpx', borderRadius: '12rpx', backgroundColor: '#F7F9FC' }}><Text style={{ fontSize: '25rpx', color: '#5A6677', lineHeight: 1.7 }}>本次采用纸质书面表决，请按物业送达的正式表决票办理。</Text></View>
+              <View style={{ marginTop: '20rpx', padding: '22rpx', borderRadius: '12rpx', backgroundColor: '#F7F9FC' }}><Text style={{ fontSize: '25rpx', color: '#5A6677', lineHeight: 1.7 }}>{propertyProgress?.paperBallotStatus === 'IN_ENTRY' ? '纸质表决票已回收，正在进行录入核对。' : propertyProgress?.paperBallotStatus === 'RECEIVED' ? '纸质表决票已回收，等待录入核对。' : propertyProgress?.paperDeliveryStatus === 'CONFIRMED' ? '纸质表决票已送达，请按票面说明填写并交回。' : propertyProgress?.paperDeliveryStatus === 'PENDING_REVIEW' ? '物业已登记送达，正在核对送达凭证。' : '本次采用纸质书面表决，请按物业送达的正式表决票办理。'}</Text></View>
             ) : disclosure.status !== 'VOTING' ? (
               <View style={{ marginTop: '20rpx', padding: '22rpx', borderRadius: '12rpx', backgroundColor: '#F7F9FC' }}><Text style={{ fontSize: '25rpx', color: '#5A6677' }}>表决尚未开始或已经结束。</Text></View>
             ) : (

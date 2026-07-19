@@ -1,19 +1,21 @@
-/**
- * 关联业务：业主端只读查看已正式发布的业主大会材料与纸质投票办理状态。
- *
- * 当前业主大会只支持“书面征求意见 + 纸质投票”。本模块不承载线上表决、
- * 电子签名或其他住户的表决选择；所有披露内容和本人参与状态均由后端按
- * 当前业主、社区与正式发布状态校验后返回。
- */
-import { apiGet } from './api'
+// 关联业务：业主查看已发布的业主大会材料，并按冻结名册完成线上、纸质或混合表决。
+import { apiGet, apiPost } from './api'
 
-export type OwnersAssemblyDisclosureStage = 'PUBLIC_NOTICE' | 'PAPER_VOTING' | 'RESULT_FORMED'
+export type OwnersAssemblyDisclosureStage =
+  | 'PUBLIC_NOTICE'
+  | 'PAPER_VOTING'
+  | 'ONLINE_VOTING'
+  | 'PAPER_AND_ONLINE_VOTING'
+  | 'RESULT_FORMED'
+
+export type OwnersAssemblyVoteChoice = 'SUPPORT' | 'AGAINST' | 'ABSTAIN'
 
 export interface OwnersAssemblyDisclosureMaterial {
   materialId: number
   fileName: string
   contentType: string | null
   fileSize: number | null
+  contentSha256?: string | null
 }
 
 export interface OwnersAssemblyPublicNotice extends OwnersAssemblyDisclosureMaterial {
@@ -23,43 +25,87 @@ export interface OwnersAssemblyPublicNotice extends OwnersAssemblyDisclosureMate
 
 export interface OwnersAssemblyDisclosureSubject {
   subjectId: number
-  subjectType: 'GENERAL' | 'MAJOR' | 'ELECTION'
+  subjectType: 'GENERAL' | 'MAJOR'
   title: string
   content: string | null
   status: string
+  result: {
+    quorumSatisfied: boolean
+    passed: boolean
+    totalArea: number
+    totalOwnerCount: number
+    participatingArea: number
+    participatingOwnerCount: number
+    supportArea?: number | null
+    supportOwnerCount?: number | null
+    againstArea?: number | null
+    againstOwnerCount?: number | null
+    abstainArea?: number | null
+    abstainOwnerCount?: number | null
+  } | null
 }
 
 export interface OwnersAssemblyDisclosureRule {
-  meetingForm: 'WRITTEN_CONSULTATION'
-  votingChannel: 'PAPER_ONLY'
+  meetingForm: 'WRITTEN_CONSULTATION' | 'INTERNET' | 'ONLINE_AND_OFFLINE'
+  votingChannel: 'PAPER_ONLY' | 'ONLINE_ONLY' | 'PAPER_AND_ONLINE'
   planPublicityDays: number
-  nonResponsePolicy: string
+  meetingNoticeDays: number
+  resultAnnouncementDays: number
+  validDeliveryMethods: string[]
+  nonResponsePolicy: 'NOT_PARTICIPATED' | 'FOLLOW_MAJORITY' | 'ABSTAIN'
   paperBallotSealRequired: boolean
+}
+
+export interface OwnersAssemblyPropertyProgress {
+  opid: number
+  buildingId: number
+  roomId: number
+  buildingName: string
+  unitName: string | null
+  roomName: string
+  onlineAcknowledged: boolean
+  submitted: boolean
+  receiptId: number | null
+  confirmationHash: string | null
+  submittedAt: string | null
+  paperAssistanceRequestId: number | null
+  paperAssistanceStatus: 'NOT_REQUESTED' | 'REQUESTED' | 'FULFILLED' | 'WITHDRAWN'
+  participated: boolean
+  participationChannel: 'PAPER' | 'ONLINE' | null
+  paperDeliveryStatus: 'NOT_REGISTERED' | 'PENDING_REVIEW' | 'CONFIRMED' | 'REJECTED'
+  paperBallotStatus: 'NOT_RECEIVED' | 'RECEIVED' | 'IN_ENTRY' | 'COMPLETED' | 'VOIDED'
 }
 
 export interface OwnersAssemblyDisclosureParticipation {
   eligible: boolean
   participated: boolean
   participatedAt: string | null
+  eligiblePropertyCount: number
+  expectedDecisionCount: number
+  countedDecisionCount: number
+  packageHash: string | null
+  paper: {
+    deliveryStatus: string
+    ballotStatus: string
+  }
+  properties: OwnersAssemblyPropertyProgress[]
 }
 
-/**
- * 后端仅对正式发布后的表决包返回本 DTO。未发布、跨社区或无权查看时，
- * 后端按“资源不存在”处理，客户端不得以旧议题数据或静态内容兜底展示。
- */
+/** 所有材料、事项、规则口径和本人进度均来自服务端冻结的正式表决包。 */
 export interface OwnersAssemblyDisclosure {
   packageId: number
   assemblyTitle: string
   stage: OwnersAssemblyDisclosureStage
   publicNotice: OwnersAssemblyPublicNotice
   planAttachments: OwnersAssemblyDisclosureMaterial[]
+  paperBallotTemplate: OwnersAssemblyDisclosureMaterial
   subjects: OwnersAssemblyDisclosureSubject[]
   rule: OwnersAssemblyDisclosureRule
   publicNoticeStartAt: string | null
   publicNoticeEndAt: string | null
   voteStartAt: string | null
   voteEndAt: string | null
-  paperVotingInstruction: string
+  votingInstruction: string
   participation: OwnersAssemblyDisclosureParticipation
 }
 
@@ -72,18 +118,61 @@ export interface OwnersAssemblyMaterialDownloadTicket {
   expiresAt: string
 }
 
+export interface OwnersAssemblyOnlineReceipt {
+  submissionId: number
+  confirmationHash: string
+  submittedAt: string
+}
+
 export function getOwnerAssemblyDisclosure(packageId: number): Promise<OwnersAssemblyDisclosure> {
   return apiGet<OwnersAssemblyDisclosure>(`/me/owners-assembly-disclosures/${packageId}`)
 }
 
-/**
- * 附件不直接暴露对象存储地址；每次打开前由后端重新核验业主可见性并签发短期地址。
- */
 export function getOwnerAssemblyMaterialDownloadTicket(
   packageId: number,
   materialId: number
 ): Promise<OwnersAssemblyMaterialDownloadTicket> {
   return apiGet<OwnersAssemblyMaterialDownloadTicket>(
     `/me/owners-assembly-disclosures/${packageId}/materials/${materialId}/download-ticket`
+  )
+}
+
+export function acknowledgeOwnerAssemblyMaterials(
+  packageId: number,
+  input: { opid: number; packageHash: string; confirmed: boolean }
+): Promise<unknown> {
+  return apiPost(`/me/owners-assembly-disclosures/${packageId}/online-acknowledgements`, input)
+}
+
+export function submitOwnerAssemblyOnlineBallot(
+  packageId: number,
+  idempotencyKey: string,
+  input: {
+    opid: number
+    packageHash: string
+    confirmed: boolean
+    decisions: Array<{ subjectId: number; choice: OwnersAssemblyVoteChoice }>
+  }
+): Promise<OwnersAssemblyOnlineReceipt> {
+  return apiPost(`/me/owners-assembly-disclosures/${packageId}/online-ballots`, input, {
+    headers: { 'Idempotency-Key': idempotencyKey }
+  })
+}
+
+export function requestOwnerAssemblyPaperAssistance(
+  packageId: number,
+  input: { opid: number; packageHash: string }
+): Promise<{ requestId: number; status: string }> {
+  return apiPost(`/me/owners-assembly-disclosures/${packageId}/paper-assistance-requests`, input)
+}
+
+export function withdrawOwnerAssemblyPaperAssistance(
+  packageId: number,
+  requestId: number,
+  input: { opid: number; packageHash: string }
+): Promise<{ requestId: number; status: string }> {
+  return apiPost(
+    `/me/owners-assembly-disclosures/${packageId}/paper-assistance-requests/${requestId}/withdraw`,
+    input
   )
 }

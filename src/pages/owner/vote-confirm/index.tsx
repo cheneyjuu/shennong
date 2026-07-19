@@ -1,8 +1,8 @@
 /**
  * 关联业务：普通公开议题的业主线上确认投票页。
  *
- * 业主大会当前只允许书面征求意见和纸质投票；发现业主大会表决包时，
- * 必须跳转至只读披露页，不能在此提交线上投票或电子签名。
+ * 业主大会必须按冻结表决包一次办理全部事项；发现业主大会表决包时，
+ * 跳转至大会统一办理页，不能复用普通单事项写接口。
  */
 import { View, Text, Textarea, Button, ScrollView } from '@tarojs/components'
 import Taro, { useDidShow, useRouter } from '@tarojs/taro'
@@ -53,7 +53,7 @@ export default function VoteConfirm() {
     setLoading(true)
     try {
       const [s, props] = await Promise.all([getOwnerSubject(subjectId), listMyProperties()])
-      // 关联业务：业主大会当前仅办理纸质投票，不能进入普通议题的线上确认页。
+      // 关联业务：业主大会必须整包办理，不能进入普通单事项确认页。
       if (s.assemblyPackage?.packageId) {
         Taro.redirectTo({
           url: `/pages/owner/assembly-disclosure/index?packageId=${s.assemblyPackage.packageId}`

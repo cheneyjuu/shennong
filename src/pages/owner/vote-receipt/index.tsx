@@ -1,7 +1,7 @@
 /**
  * 关联业务：普通公开议题线上投票成功后的确认页。
  *
- * 业主大会的纸质投票不产生线上投票回执；其本人参与状态仅在大会只读披露页展示。
+ * 业主大会的整包线上回执和纸质办理状态在大会统一办理页展示。
  */
 import { View, Text, Button } from '@tarojs/components'
 import Taro, { useRouter } from '@tarojs/taro'
@@ -22,7 +22,7 @@ const CHOICE_META: Record<string, { label: string; color: string }> = {
  * - 「投票成功」大标题 + 副标题说明
  * - 底部「返回议事大厅」按钮
  *
- * 业主大会的纸质投票不进入本页；其本人参与状态由只读披露页展示。
+ * 业主大会不进入普通单事项回执页；其回执和办理状态由大会统一办理页展示。
  */
 export default function VoteReceipt() {
   const router = useRouter()

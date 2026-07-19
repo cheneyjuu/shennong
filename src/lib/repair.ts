@@ -135,6 +135,9 @@ export interface RepairProjectVotingTask {
   executionPackageId: number
   roomId: number
   opid: number
+  buildingName: string
+  unitName?: string | null
+  roomName: string
   collectionMode: 'PAPER' | 'ONLINE_WITH_PAPER_ASSISTANCE' | 'PAPER_AND_ONLINE'
   status: 'PREPARED' | 'VOTING' | 'SETTLED' | 'VOIDED'
   result?: 'PASSED' | 'FAILED' | null
@@ -149,6 +152,20 @@ export interface RepairProjectVotingDisclosure {
   projectName: string
   plan: { planId: number; versionNo: number; description: string; budgetTotal: number }
   subject: { subjectId: number; title: string; content: string }
+  result?: {
+    quorumSatisfied: boolean
+    passed: boolean
+    totalArea: number
+    totalOwnerCount: number
+    participatingArea: number
+    participatingOwnerCount: number
+    supportArea?: number | null
+    supportOwnerCount?: number | null
+    againstArea?: number | null
+    againstOwnerCount?: number | null
+    abstainArea?: number | null
+    abstainOwnerCount?: number | null
+  } | null
   collectionMode: RepairProjectVotingTask['collectionMode']
   status: 'FROZEN' | 'VOTING' | 'CLOSED' | 'SETTLED' | 'VOIDED'
   packageHash: string
@@ -163,6 +180,10 @@ export interface RepairProjectVotingDisclosure {
       acknowledged: boolean
       receipt?: { submissionId: number; confirmationHash: string; submittedAt: string } | null
       paperAssistance?: { requestId: number; status: string } | null
+      participated: boolean
+      participationChannel?: 'PAPER' | 'ONLINE' | null
+      paperDeliveryStatus: 'NOT_REGISTERED' | 'PENDING_REVIEW' | 'CONFIRMED' | 'REJECTED'
+      paperBallotStatus: 'NOT_RECEIVED' | 'RECEIVED' | 'IN_ENTRY' | 'COMPLETED' | 'VOIDED'
     }>
   }
   workPoints: Array<{ workPointId: number; businessName: string; proposedMeasure?: string | null }>
@@ -373,7 +394,7 @@ export function submitMyRepairProjectVoting(
     opid: number
     packageHash: string
     confirmed: boolean
-    decisions: Array<{ subjectId: number; choice: 'AGREE' | 'DISAGREE' | 'ABSTAIN' }>
+    decisions: Array<{ subjectId: number; choice: 'SUPPORT' | 'AGAINST' | 'ABSTAIN' }>
   }
 ): Promise<{ submissionId: number; confirmationHash: string; submittedAt: string }> {
   return apiPost(`/me/repair-projects/${projectId}/voting/ballots`, input, {
@@ -386,6 +407,14 @@ export function requestMyRepairPaperAssistance(
   input: { opid: number; packageHash: string }
 ): Promise<{ requestId: number; status: string }> {
   return apiPost(`/me/repair-projects/${projectId}/voting/paper-assistance`, input)
+}
+
+export function withdrawMyRepairPaperAssistance(
+  projectId: number,
+  requestId: number,
+  input: { opid: number; packageHash: string }
+): Promise<{ requestId: number; status: string }> {
+  return apiPost(`/me/repair-projects/${projectId}/voting/paper-assistance/${requestId}/withdraw`, input)
 }
 
 export function getMyRepairProjectVotingAttachmentTicket(

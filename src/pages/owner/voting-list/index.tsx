@@ -63,7 +63,7 @@ function subjectTimelineLabel(subject: OwnerSubject): string {
   // 业主大会的正式时间和材料必须以披露接口返回的已发布快照为准，列表不复用旧表决包字段。
   if (subject.assemblyPackage?.packageId) {
     if (subject.status === 'PUBLISHED') return '查看已发布公示材料'
-    if (subject.status === 'VOTING') return '查看纸质投票安排'
+    if (subject.status === 'VOTING') return '办理本次业主大会表决'
     if (subject.status === 'SETTLED') return '查看结果办理状态'
     return '查看业主大会材料'
   }
@@ -94,7 +94,7 @@ function subjectDetailUrl(subject: OwnerSubject): string {
 }
 
 function progressActionLabel(subject: OwnerSubject): string {
-  if (subject.assemblyPackage?.packageId) return '查看大会材料'
+  if (subject.assemblyPackage?.packageId) return subject.status === 'VOTING' ? '进入大会表决' : '查看大会材料'
   if (subject.voted) return '已完成表决'
   if (subject.status === 'VOTING') return '查看并表决'
   if (subject.status === 'PUBLISHED') return '查看公示'
