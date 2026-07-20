@@ -1,5 +1,6 @@
 // 关联业务：业主查看已发布的业主大会材料，并按冻结名册完成线上、纸质或混合表决。
 import { apiGet, apiPost } from './api'
+import type { VotingNonResponseSummary } from './voting-result'
 
 export type OwnersAssemblyDisclosureStage =
   | 'PUBLIC_NOTICE'
@@ -42,6 +43,7 @@ export interface OwnersAssemblyDisclosureSubject {
     againstOwnerCount?: number | null
     abstainArea?: number | null
     abstainOwnerCount?: number | null
+    nonResponse?: VotingNonResponseSummary | null
   } | null
 }
 

@@ -4,6 +4,7 @@ import Taro, { useDidShow, useRouter } from '@tarojs/taro'
 import { useMemo, useState } from 'react'
 import MiniIcon from '@/components/common/MiniIcon'
 import { MiniappRichText } from '@/components/common/MiniappRichText'
+import { NonResponseTallySummary } from '@/components/common/NonResponseTallySummary'
 import OwnerNavHeader from '@/components/common/OwnerNavHeader'
 import {
   acknowledgeMyRepairProjectVoting,
@@ -237,6 +238,7 @@ export default function OwnerRepairDecision() {
                 参与 {disclosure.result.participatingOwnerCount} / {disclosure.result.totalOwnerCount} 人，{disclosure.result.participatingArea} / {disclosure.result.totalArea} ㎡
               </Text>
               {disclosure.result.supportOwnerCount != null && <Text style={{ display: 'block', marginTop: '6rpx', fontSize: '23rpx', color: '#5A6677', lineHeight: 1.7 }}>同意 {disclosure.result.supportOwnerCount} 人 / {disclosure.result.supportArea} ㎡，不同意 {disclosure.result.againstOwnerCount} 人 / {disclosure.result.againstArea} ㎡，弃权 {disclosure.result.abstainOwnerCount} 人 / {disclosure.result.abstainArea} ㎡</Text>}
+              <NonResponseTallySummary summary={disclosure.result.nonResponse} />
             </View>
           )}
 

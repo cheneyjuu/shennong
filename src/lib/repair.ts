@@ -1,5 +1,6 @@
 // 关联业务：对接业主报修、楼栋维修征询及维修工程受影响业主验收接口。
 import { apiDelete, apiGet, apiPost, apiUpload } from './api'
+import type { VotingNonResponseSummary } from './voting-result'
 
 export type RepairSpaceScope = 'PRIVATE' | 'PUBLIC'
 export type RepairPublicAreaScope = 'BUILDING' | 'COMMUNITY'
@@ -165,6 +166,7 @@ export interface RepairProjectVotingDisclosure {
     againstOwnerCount?: number | null
     abstainArea?: number | null
     abstainOwnerCount?: number | null
+    nonResponse?: VotingNonResponseSummary | null
   } | null
   collectionMode: RepairProjectVotingTask['collectionMode']
   status: 'FROZEN' | 'VOTING' | 'CLOSED' | 'SETTLED' | 'VOIDED'

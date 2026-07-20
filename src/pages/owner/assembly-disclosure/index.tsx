@@ -5,6 +5,7 @@ import { useMemo, useState } from 'react'
 import OwnerNavHeader from '@/components/common/OwnerNavHeader'
 import MiniIcon from '@/components/common/MiniIcon'
 import { MiniappRichText } from '@/components/common/MiniappRichText'
+import { NonResponseTallySummary } from '@/components/common/NonResponseTallySummary'
 import {
   acknowledgeOwnerAssemblyMaterials,
   getOwnerAssemblyDisclosure,
@@ -299,7 +300,7 @@ export default function OwnerAssemblyDisclosurePage() {
               <View key={subject.subjectId} style={{ marginTop: '20rpx', paddingTop: index === 0 ? 0 : '20rpx', borderTop: index === 0 ? 'none' : `1rpx solid ${COLOR.line}` }}>
                 <Text style={{ display: 'block', color: COLOR.ink, fontSize: '27rpx', fontWeight: 700, lineHeight: 1.45 }}>{subject.title}</Text>
                 {subject.content && <View style={{ marginTop: '10rpx', color: COLOR.gray, fontSize: '24rpx', lineHeight: 1.7 }}><MiniappRichText html={subject.content} /></View>}
-                {subject.result && <View style={{ marginTop: '14rpx', padding: '16rpx', borderRadius: '10rpx', backgroundColor: subject.result.passed ? COLOR.greenSoft : COLOR.amberSoft }}><Text style={{ display: 'block', color: subject.result.passed ? COLOR.green : COLOR.amber, fontSize: '25rpx', fontWeight: 700 }}>{subject.result.passed ? '表决通过' : subject.result.quorumSatisfied ? '表决未通过' : '参与人数或面积未达到规定比例'}</Text><Text style={{ display: 'block', marginTop: '6rpx', color: COLOR.gray, fontSize: '22rpx' }}>参与 {subject.result.participatingOwnerCount} / {subject.result.totalOwnerCount} 人，{subject.result.participatingArea} / {subject.result.totalArea} ㎡</Text>{subject.result.supportOwnerCount != null && <Text style={{ display: 'block', marginTop: '6rpx', color: COLOR.gray, fontSize: '22rpx', lineHeight: 1.6 }}>同意 {subject.result.supportOwnerCount} 人 / {subject.result.supportArea} ㎡，不同意 {subject.result.againstOwnerCount} 人 / {subject.result.againstArea} ㎡，弃权 {subject.result.abstainOwnerCount} 人 / {subject.result.abstainArea} ㎡</Text>}</View>}
+                {subject.result && <View style={{ marginTop: '14rpx', padding: '16rpx', borderRadius: '10rpx', backgroundColor: subject.result.passed ? COLOR.greenSoft : COLOR.amberSoft }}><Text style={{ display: 'block', color: subject.result.passed ? COLOR.green : COLOR.amber, fontSize: '25rpx', fontWeight: 700 }}>{subject.result.passed ? '表决通过' : subject.result.quorumSatisfied ? '表决未通过' : '参与人数或面积未达到规定比例'}</Text><Text style={{ display: 'block', marginTop: '6rpx', color: COLOR.gray, fontSize: '22rpx' }}>参与 {subject.result.participatingOwnerCount} / {subject.result.totalOwnerCount} 人，{subject.result.participatingArea} / {subject.result.totalArea} ㎡</Text>{subject.result.supportOwnerCount != null && <Text style={{ display: 'block', marginTop: '6rpx', color: COLOR.gray, fontSize: '22rpx', lineHeight: 1.6 }}>同意 {subject.result.supportOwnerCount} 人 / {subject.result.supportArea} ㎡，不同意 {subject.result.againstOwnerCount} 人 / {subject.result.againstArea} ㎡，弃权 {subject.result.abstainOwnerCount} 人 / {subject.result.abstainArea} ㎡</Text>}<NonResponseTallySummary summary={subject.result.nonResponse} /></View>}
               </View>
             ))}
           </View>
