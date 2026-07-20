@@ -246,11 +246,33 @@ export interface PageResponse<T> {
 
 export type RepairProjectAcceptanceConclusion = 'PASSED' | 'RECTIFICATION_REQUIRED'
 
+export type RepairProjectAcceptanceRole =
+  | 'AFFECTED_OWNER'
+  | 'BUILDING_LEADER'
+  | 'COMMITTEE_EXECUTIVE_APPROVER'
+  | 'COMMITTEE_SEAL_OPERATOR'
+  | 'PROPERTY_TECHNICAL_COSIGNER'
+  | 'THIRD_PARTY_TECHNICAL_COSIGNER'
+
+export interface RepairProjectAcceptanceRequirement {
+  requirementCode: string
+  businessName: string
+  eligibleRoles: RepairProjectAcceptanceRole[]
+  minimumPassingCount: number
+  evidenceRequired: boolean
+}
+
 export interface RepairProjectAcceptancePolicy {
   policyId: number
   projectId: number
   planId: number
-  workflowType: 'BUILDING_REPAIR'
+  workflowType: 'BUILDING_REPAIR' | 'COMMUNITY_PUBLIC_REPAIR'
+  policyHash: string
+  acceptanceMethod: string
+  requirements: RepairProjectAcceptanceRequirement[]
+  finalizerRoles: RepairProjectAcceptanceRole[]
+  basisAttachmentIds: number[]
+  basisSummary: string
   affectedOwnerCount: number
   minimumAffectedOwnerParticipants: number
   affectedOwnerPassRule: 'ALL' | 'AT_LEAST_RATIO'
@@ -267,10 +289,12 @@ export interface RepairProjectAcceptanceRound {
 
 export interface RepairProjectAcceptanceParty {
   partyId: number
+  partyRole: RepairProjectAcceptanceRole
   roomId?: number | null
   participantName: string
   conclusion: RepairProjectAcceptanceConclusion
   opinion?: string | null
+  evidenceAttachmentId?: number | null
   submittedAt: string
 }
 
@@ -279,6 +303,17 @@ export interface RepairProjectAcceptanceSummary {
   passedAffectedOwnerCount: number
   rectificationCount: number
   buildingLeaderPassed: boolean
+  committeeExecutivePassed: boolean
+  committeeSealApplied: boolean
+  propertyTechnicalCosigned: boolean
+  thirdPartyTechnicalCosigned: boolean
+}
+
+export interface RepairProjectAcceptanceEvidence {
+  attachmentId: number
+  originalFileName: string
+  contentType: string
+  actualSize: number
 }
 
 export interface RepairProjectAcceptanceTask {
@@ -491,6 +526,19 @@ export function submitMyRepairProjectAcceptance(
   }
 ): Promise<RepairProjectAcceptanceParty> {
   return apiPost<RepairProjectAcceptanceParty>(`/me/repair-projects/${projectId}/acceptance`, input)
+}
+
+/** 关联业务：受影响业主按实施方案要求上传本人现场验收照片，作为验收结论的原始证据。 */
+export function uploadMyRepairProjectAcceptanceEvidence(
+  projectId: number,
+  filePath: string
+): Promise<RepairProjectAcceptanceEvidence> {
+  return apiUpload<RepairProjectAcceptanceEvidence>(
+    `/me/repair-projects/${projectId}/acceptance/attachments`,
+    filePath,
+    'file',
+    {}
+  )
 }
 
 export function pageRepairWorkOrders(params: {

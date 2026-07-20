@@ -1,5 +1,5 @@
-// 关联业务：受影响业主本人按维修方案锁定的房屋范围、最低人数及通过规则提交楼栋维修验收结论。
-import { Button, Picker, ScrollView, Text, Textarea, View } from '@tarojs/components'
+// 关联业务：受影响业主按已确认实施方案查看验收条件、上传现场证据并提交本人验收结论。
+import { Button, Image, Picker, ScrollView, Text, Textarea, View } from '@tarojs/components'
 import Taro, { useDidShow, useRouter } from '@tarojs/taro'
 import { useMemo, useState } from 'react'
 import MiniIcon from '@/components/common/MiniIcon'
@@ -8,7 +8,10 @@ import { listMyProperties, ownerPropertyTitle, type OwnerProperty } from '@/lib/
 import {
   getMyRepairProjectAcceptanceTask,
   submitMyRepairProjectAcceptance,
+  uploadMyRepairProjectAcceptanceEvidence,
   type RepairProjectAcceptanceConclusion,
+  type RepairProjectAcceptanceRequirement,
+  type RepairProjectAcceptanceRole,
   type RepairProjectAcceptanceTask
 } from '@/lib/repair'
 import useStore from '@/lib/store'
@@ -16,6 +19,29 @@ import useStore from '@/lib/store'
 function ruleText(task: RepairProjectAcceptanceTask): string {
   if (task.policy.affectedOwnerPassRule === 'ALL') return '有效参与的受影响业主须全部通过'
   return `有效参与业主的同意比例须达到 ${(Number(task.policy.affectedOwnerApprovalRatio) * 100).toFixed(0)}%`
+}
+
+const ROLE_LABEL: Record<RepairProjectAcceptanceRole, string> = {
+  AFFECTED_OWNER: '受影响业主',
+  BUILDING_LEADER: '楼组长或业主代表',
+  COMMITTEE_EXECUTIVE_APPROVER: '业委会主任或副主任',
+  COMMITTEE_SEAL_OPERATOR: '业委会用印经办人',
+  PROPERTY_TECHNICAL_COSIGNER: '物业项目专业人员',
+  THIRD_PARTY_TECHNICAL_COSIGNER: '第三方专业人员'
+}
+
+function rolePassedCount(task: RepairProjectAcceptanceTask, role: RepairProjectAcceptanceRole): number {
+  const summary = task.summary
+  if (role === 'AFFECTED_OWNER') return summary.passedAffectedOwnerCount
+  if (role === 'BUILDING_LEADER') return summary.buildingLeaderPassed ? 1 : 0
+  if (role === 'COMMITTEE_EXECUTIVE_APPROVER') return summary.committeeExecutivePassed ? 1 : 0
+  if (role === 'COMMITTEE_SEAL_OPERATOR') return summary.committeeSealApplied ? 1 : 0
+  if (role === 'PROPERTY_TECHNICAL_COSIGNER') return summary.propertyTechnicalCosigned ? 1 : 0
+  return summary.thirdPartyTechnicalCosigned ? 1 : 0
+}
+
+function requirementPassedCount(task: RepairProjectAcceptanceTask, requirement: RepairProjectAcceptanceRequirement): number {
+  return requirement.eligibleRoles.reduce((count, role) => count + rolePassedCount(task, role), 0)
 }
 
 export default function OwnerRepairAcceptance() {
@@ -26,6 +52,7 @@ export default function OwnerRepairAcceptance() {
   const [properties, setProperties] = useState<OwnerProperty[]>([])
   const [selectedRoomId, setSelectedRoomId] = useState<number | null>(null)
   const [opinion, setOpinion] = useState('')
+  const [evidencePath, setEvidencePath] = useState('')
   const [loading, setLoading] = useState(true)
   const [submitting, setSubmitting] = useState(false)
 
@@ -55,6 +82,7 @@ export default function OwnerRepairAcceptance() {
       setTask(nextTask)
       setProperties(nextProperties)
       setOpinion(nextTask.currentSubmission?.opinion ?? '')
+      setEvidencePath('')
       const currentRoomId = nextTask.currentSubmission?.roomId
       setSelectedRoomId(currentRoomId && nextTask.affectedRoomIds.includes(currentRoomId)
         ? currentRoomId
@@ -70,10 +98,26 @@ export default function OwnerRepairAcceptance() {
     reload()
   })
 
+  async function chooseEvidence() {
+    try {
+      const result = await Taro.chooseImage({ count: 1, sizeType: ['compressed'], sourceType: ['album', 'camera'] })
+      setEvidencePath(result.tempFilePaths[0] ?? '')
+    } catch (error) {
+      if ((error as { errMsg?: string } | undefined)?.errMsg?.includes('cancel')) return
+      Taro.showToast({ title: '选择现场照片失败，请重试', icon: 'none' })
+    }
+  }
+
   async function submit(conclusion: RepairProjectAcceptanceConclusion) {
     if (!task || !selectedRoomId || !verifiedName) return
     if (conclusion === 'RECTIFICATION_REQUIRED' && !opinion.trim()) {
       Taro.showToast({ title: '要求整改时必须填写具体问题', icon: 'none' })
+      return
+    }
+    const ownerEvidenceRequired = task.policy.requirements.some((requirement) =>
+      requirement.eligibleRoles.includes('AFFECTED_OWNER') && requirement.evidenceRequired)
+    if (ownerEvidenceRequired && !evidencePath && !task.currentSubmission?.evidenceAttachmentId) {
+      Taro.showToast({ title: '请先上传现场验收照片', icon: 'none' })
       return
     }
     const confirmation = await Taro.showModal({
@@ -86,11 +130,15 @@ export default function OwnerRepairAcceptance() {
     if (!confirmation.confirm) return
     setSubmitting(true)
     try {
+      const evidence = evidencePath
+        ? await uploadMyRepairProjectAcceptanceEvidence(task.projectId, evidencePath)
+        : null
       await submitMyRepairProjectAcceptance(task.projectId, {
         roomId: selectedRoomId,
         participantName: verifiedName,
         conclusion,
-        opinion: opinion.trim() || undefined
+        opinion: opinion.trim() || undefined,
+        evidenceAttachmentId: evidence?.attachmentId ?? task.currentSubmission?.evidenceAttachmentId ?? undefined
       })
       Taro.showToast({ title: conclusion === 'PASSED' ? '验收意见已提交' : '整改要求已提交', icon: 'success' })
       await reload()
@@ -115,10 +163,12 @@ export default function OwnerRepairAcceptance() {
   const progress = Math.min(100, Math.round(
     task.summary.participatingAffectedOwnerCount / task.policy.minimumAffectedOwnerParticipants * 100
   ))
+  const ownerEvidenceRequired = task.policy.requirements.some((requirement) =>
+    requirement.eligibleRoles.includes('AFFECTED_OWNER') && requirement.evidenceRequired)
 
   return (
     <View className="min-h-screen flex flex-col" style={{ backgroundColor: '#F4F6FA' }}>
-      <OwnerNavHeader title="楼栋维修验收" />
+      <OwnerNavHeader title="维修工程验收" />
       <ScrollView scrollY className="flex-1" style={{ minHeight: 0 }}>
         <View style={{ padding: '24rpx 32rpx calc(56rpx + env(safe-area-inset-bottom))' }}>
           <View className="bg-white" style={{ padding: '30rpx', borderRadius: '24rpx' }}>
@@ -127,10 +177,18 @@ export default function OwnerRepairAcceptance() {
               <Text style={{ fontSize: '23rpx', fontWeight: 600, color: '#1B4F9C', whiteSpace: 'nowrap' }}>第 {task.round.roundNo} 轮</Text>
             </View>
             <View style={{ marginTop: '24rpx', padding: '20rpx', borderRadius: '16rpx', backgroundColor: '#F7F9FC' }}>
-              <Text style={{ display: 'block', fontSize: '25rpx', fontWeight: 600, color: '#303947' }}>方案锁定的验收条件</Text>
+              <Text style={{ display: 'block', fontSize: '25rpx', fontWeight: 600, color: '#303947' }}>已确认的验收安排</Text>
+              <Text style={{ display: 'block', marginTop: '10rpx', fontSize: '23rpx', color: '#303947', lineHeight: 1.7 }}>
+                {task.policy.acceptanceMethod}
+              </Text>
               <Text style={{ display: 'block', marginTop: '10rpx', fontSize: '23rpx', color: '#5A6677', lineHeight: 1.7 }}>
                 受影响业主共 {task.policy.affectedOwnerCount} 名，最低有效参与 {task.policy.minimumAffectedOwnerParticipants} 名；{ruleText(task)}。
               </Text>
+              {task.policy.basisSummary && (
+                <Text style={{ display: 'block', marginTop: '10rpx', fontSize: '22rpx', color: '#8A93A2', lineHeight: 1.6 }}>
+                  验收依据：{task.policy.basisSummary}
+                </Text>
+              )}
             </View>
           </View>
 
@@ -141,13 +199,28 @@ export default function OwnerRepairAcceptance() {
             </View>
             <View className="flex justify-between" style={{ marginTop: '14rpx' }}>
               <Text style={{ fontSize: '23rpx', color: '#5A6677' }}>已参与 {task.summary.participatingAffectedOwnerCount} / 最低 {task.policy.minimumAffectedOwnerParticipants}</Text>
-              <Text style={{ fontSize: '23rpx', color: task.summary.buildingLeaderPassed ? '#2E9E5B' : '#D97706' }}>
-                {task.summary.buildingLeaderPassed ? '楼组长已验收通过' : '楼组长尚未验收通过'}
-              </Text>
+              <Text style={{ fontSize: '23rpx', color: '#5A6677' }}>当前为第 {task.round.roundNo} 轮</Text>
             </View>
             <Text style={{ display: 'block', marginTop: '10rpx', fontSize: '22rpx', color: '#8A93A2' }}>
               业主通过 {task.summary.passedAffectedOwnerCount} 名 · 要求整改 {task.summary.rectificationCount} 名
             </Text>
+            <View style={{ marginTop: '20rpx', borderTop: '1rpx solid #E9EDF3', paddingTop: '16rpx' }}>
+              {task.policy.requirements.map((requirement) => {
+                const passedCount = requirementPassedCount(task, requirement)
+                const passed = passedCount >= requirement.minimumPassingCount
+                return (
+                  <View key={requirement.requirementCode} style={{ marginTop: '12rpx' }}>
+                    <View className="flex items-center justify-between" style={{ gap: '16rpx' }}>
+                      <Text className="flex-1" style={{ fontSize: '23rpx', color: '#303947', lineHeight: 1.5 }}>{requirement.businessName}</Text>
+                      <Text style={{ fontSize: '22rpx', color: passed ? '#2E9E5B' : '#D97706', whiteSpace: 'nowrap' }}>{passed ? '已满足' : `${passedCount}/${requirement.minimumPassingCount}`}</Text>
+                    </View>
+                    <Text style={{ display: 'block', marginTop: '4rpx', fontSize: '21rpx', color: '#8A93A2', lineHeight: 1.5 }}>
+                      {requirement.eligibleRoles.map((role) => ROLE_LABEL[role]).join('、')}{requirement.evidenceRequired ? '，需附现场证据' : ''}
+                    </Text>
+                  </View>
+                )
+              })}
+            </View>
           </View>
 
           {task.currentSubmission && (
@@ -187,6 +260,28 @@ export default function OwnerRepairAcceptance() {
               style={{ width: '100%', minHeight: '180rpx', marginTop: '18rpx', padding: '20rpx', boxSizing: 'border-box', backgroundColor: '#F7F8FA', borderRadius: '14rpx', fontSize: '25rpx' }}
             />
 
+            <View style={{ marginTop: '22rpx' }}>
+              <Text style={{ display: 'block', fontSize: '25rpx', fontWeight: 600, color: '#303947' }}>
+                现场验收照片{ownerEvidenceRequired ? '（必填）' : '（选填）'}
+              </Text>
+              <Text style={{ display: 'block', marginTop: '8rpx', fontSize: '22rpx', color: '#8A93A2', lineHeight: 1.5 }}>
+                拍摄维修完成后的现场状态，照片会随本人的验收结论留存。
+              </Text>
+              {evidencePath ? (
+                <View className="flex items-center" style={{ gap: '18rpx', marginTop: '16rpx' }}>
+                  <Image src={evidencePath} mode="aspectFill" style={{ width: '144rpx', height: '144rpx', borderRadius: '14rpx', backgroundColor: '#EEF1F5' }} />
+                  <View>
+                    <Text style={{ display: 'block', fontSize: '23rpx', color: '#2E9E5B' }}>已选择现场照片</Text>
+                    <Button size="mini" onClick={chooseEvidence} style={{ margin: '12rpx 0 0', color: '#1B4F9C', borderColor: '#B9CAE4' }}>重新选择</Button>
+                  </View>
+                </View>
+              ) : task.currentSubmission?.evidenceAttachmentId ? (
+                <Text style={{ display: 'block', marginTop: '14rpx', fontSize: '23rpx', color: '#2E9E5B' }}>本人上次提交的现场证据已留存</Text>
+              ) : (
+                <Button onClick={chooseEvidence} style={{ margin: '16rpx 0 0', color: '#1B4F9C', borderColor: '#B9CAE4', borderRadius: '14rpx' }}>拍照或从相册选择</Button>
+              )}
+            </View>
+
             {!verifiedName ? (
               <View style={{ marginTop: '20rpx', padding: '22rpx', borderRadius: '16rpx', backgroundColor: '#FFF7E8' }}>
                 <Text style={{ display: 'block', fontSize: '23rpx', color: '#9A5B00', lineHeight: 1.6 }}>验收意见以业主本人实名身份留痕，请先完成 L2 实名认证。</Text>
@@ -198,13 +293,13 @@ export default function OwnerRepairAcceptance() {
 
             <View className="flex" style={{ gap: '16rpx', marginTop: '24rpx' }}>
               <Button
-                disabled={submitting || !verifiedName || !selectedRoomId}
+                disabled={submitting || !verifiedName || !selectedRoomId || (ownerEvidenceRequired && !evidencePath && !task.currentSubmission?.evidenceAttachmentId)}
                 loading={submitting}
                 onClick={() => submit('RECTIFICATION_REQUIRED')}
                 style={{ flex: 1, margin: 0, color: '#D14343', borderColor: '#E9B7B7', borderRadius: '14rpx' }}
               >要求整改</Button>
               <Button
-                disabled={submitting || !verifiedName || !selectedRoomId}
+                disabled={submitting || !verifiedName || !selectedRoomId || (ownerEvidenceRequired && !evidencePath && !task.currentSubmission?.evidenceAttachmentId)}
                 loading={submitting}
                 onClick={() => submit('PASSED')}
                 style={{ flex: 1, margin: 0, backgroundColor: '#1B4F9C', color: '#FFFFFF', borderRadius: '14rpx' }}
