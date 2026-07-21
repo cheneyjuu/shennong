@@ -64,11 +64,11 @@ const config = {
 }
 
 export default function (merge: any) {
-  if (process.env.TARO_APP_ENV === 'preview') {
+  if (buildTarget === 'preview') {
     return merge({}, config, require('./preview').default)
   }
-  if (process.env.NODE_ENV === 'development') {
-    return merge({}, config, require('./dev').default)
+  if (buildTarget === 'prod') {
+    return merge({}, config, require('./prod').default)
   }
-  return merge({}, config, require('./prod').default)
+  return merge({}, config, require('./dev').default)
 }

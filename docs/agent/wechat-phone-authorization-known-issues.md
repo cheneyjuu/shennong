@@ -16,13 +16,13 @@
 
 ## 未认证主体的开发体验
 
-微信主体未认证、尚未开通手机号验证能力时，只允许在明确的 `preview` / `development` 构建中启用手工手机号模拟：
+项目尚处于开发阶段时，默认在 `preview` / `development` 构建中启用手工手机号登录；不以微信主体是否已认证作为开关条件：
 
 1. 体验版输入手机号后调用现有开发短信登录接口，由服务端使用开发验证码建立或查找 C 端基础账户。
 2. 手工手机号入口由 `PHONE_AUTH_MODE=manual-dev` 控制；生产构建固定为 `wechat`，不得根据接口报错自动降级到手工输入。
 3. 模拟取号只能建立基础账户和匹配既有服务，不能直接生成房产、实名、表决资格或微信身份记录。
 4. 手工登录没有微信身份记录，体验版不得继续展示微信头像、昵称授权入口。
-5. 体验版上传前必须执行 `npm run build:weapp:preview`；正式发布仍执行 `npm run build:weapp` 并验证官方授权链路。
+5. 开发阶段上传前默认执行 `npm run build:weapp`（等同 `build:weapp:preview`）；只有明确进入正式发布时才执行 `npm run build:weapp:prod` 并验证官方授权链路。
 
 ## 体验版误连开发机复盘
 
@@ -39,12 +39,12 @@
 1. Taro 配置层只向客户端注入当前目标环境，未选中的 API 地址不得进入 bundle。
 2. 每个制品必须且只能包含一个构建哨兵：`__PANGU_BUILD_DEV__`、`__PANGU_BUILD_PREVIEW__` 或 `__PANGU_BUILD_PROD__`。
 3. `scripts/verify-build-environment.mjs` 必须在上传前通过；体验版和正式版中一旦出现开发机局域网地址立即阻断发布。
-4. 体验版只使用 `npm run build:weapp:preview` 产物；上传后以新预览码或已切换的体验版本完成真机登录验收。
+4. 开发阶段只使用 `npm run build:weapp` 或 `npm run build:weapp:preview` 产物；上传后以新预览码或已切换的体验版本完成真机登录验收。
 
 ## 固定验证
 
 - `npm run type-check`
-- `npm run build:weapp`
+- `npm run build:weapp:prod`
 - `npm run build:weapp:preview`
 - `node scripts/verify-build-environment.mjs preview`
 - 检查生产包中同时存在 `getPhoneNumber|agreePrivacyAuthorization`、`onGetPhoneNumber`、`onAgreePrivacyAuthorization`。
