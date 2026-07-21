@@ -6,6 +6,7 @@ import MiniIcon from '@/components/common/MiniIcon'
 import { MiniappRichText } from '@/components/common/MiniappRichText'
 import { NonResponseTallySummary } from '@/components/common/NonResponseTallySummary'
 import OwnerNavHeader from '@/components/common/OwnerNavHeader'
+import { downloadAndOpenOwnerDocument } from '@/lib/owner-document-preview'
 import {
   acknowledgeMyRepairProjectVoting,
   getMyRepairProjectVoting,
@@ -169,16 +170,19 @@ export default function OwnerRepairDecision() {
     }
   }
 
-  async function openAttachment(attachmentId: number, contentType: string) {
+  async function openAttachment(attachment: RepairProjectVotingDisclosure['attachments'][number]) {
     try {
-      const ticket = await getMyRepairProjectVotingAttachmentTicket(projectId, attachmentId)
-      if (contentType.startsWith('image/')) {
+      const ticket = await getMyRepairProjectVotingAttachmentTicket(projectId, attachment.attachmentId)
+      if (attachment.contentType.startsWith('image/')) {
         await Taro.previewImage({ urls: [ticket.downloadUrl], current: ticket.downloadUrl })
         return
       }
       Taro.showLoading({ title: '正在打开' })
-      const downloaded = await Taro.downloadFile({ url: ticket.downloadUrl })
-      await Taro.openDocument({ filePath: downloaded.tempFilePath, showMenu: true })
+      await downloadAndOpenOwnerDocument({
+        downloadUrl: ticket.downloadUrl,
+        fileName: attachment.originalFileName,
+        contentType: attachment.contentType
+      })
     } catch (error) {
       Taro.showToast({ title: error instanceof Error ? error.message : '材料暂时无法打开', icon: 'none' })
     } finally {
@@ -225,7 +229,7 @@ export default function OwnerRepairDecision() {
             <Text style={{ display: 'block', fontSize: '29rpx', fontWeight: 700, color: '#1A2230' }}>维修方案</Text>
             <View style={{ marginTop: '18rpx' }}><MiniappRichText html={disclosure.plan.description || disclosure.subject.content} /></View>
             {disclosure.workPoints.length > 0 && <View style={{ marginTop: '20rpx', borderTop: '1rpx solid #E7ECF2' }}>{disclosure.workPoints.map((item) => <View key={item.workPointId} style={{ padding: '18rpx 0', borderBottom: '1rpx solid #E7ECF2' }}><Text style={{ display: 'block', fontSize: '25rpx', fontWeight: 600, color: '#303947' }}>{item.businessName}</Text>{item.proposedMeasure && <Text style={{ display: 'block', marginTop: '6rpx', fontSize: '22rpx', color: '#6E7988', lineHeight: 1.6 }}>{item.proposedMeasure}</Text>}</View>)}</View>}
-            {disclosure.attachments.map((item) => <View key={item.attachmentId} className="motion-press flex items-center" onClick={() => void openAttachment(item.attachmentId, item.contentType)} style={{ marginTop: '14rpx', padding: '17rpx 0', gap: '12rpx', borderTop: '1rpx solid #E7ECF2' }}><MiniIcon name="file" size={25} color="#1B4F9C" /><Text className="flex-1" style={{ fontSize: '23rpx', color: '#31547F' }}>{item.originalFileName}</Text><MiniIcon name="chevron-right" size={22} color="#8792A2" /></View>)}
+            {disclosure.attachments.map((item) => <View key={item.attachmentId} className="motion-press flex items-center" onClick={() => void openAttachment(item)} style={{ marginTop: '14rpx', padding: '17rpx 0', gap: '12rpx', borderTop: '1rpx solid #E7ECF2' }}><MiniIcon name="file" size={25} color="#1B4F9C" /><Text className="flex-1" style={{ fontSize: '23rpx', color: '#31547F' }}>{item.originalFileName}</Text><MiniIcon name="chevron-right" size={22} color="#8792A2" /></View>)}
           </View>
 
           {disclosure.status === 'SETTLED' && disclosure.result && (

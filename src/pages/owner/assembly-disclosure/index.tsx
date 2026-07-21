@@ -3,6 +3,7 @@ import { Button, ScrollView, Text, View } from '@tarojs/components'
 import Taro, { useDidShow, useRouter } from '@tarojs/taro'
 import { useMemo, useState } from 'react'
 import OwnerNavHeader from '@/components/common/OwnerNavHeader'
+import { downloadAndOpenOwnerDocument } from '@/lib/owner-document-preview'
 import MiniIcon from '@/components/common/MiniIcon'
 import { MiniappRichText } from '@/components/common/MiniappRichText'
 import { NonResponseTallySummary } from '@/components/common/NonResponseTallySummary'
@@ -193,9 +194,11 @@ export default function OwnerAssemblyDisclosurePage() {
       if (ticket.contentType?.startsWith('image/')) {
         await Taro.previewImage({ current: ticket.downloadUrl, urls: [ticket.downloadUrl] })
       } else {
-        const downloaded = await Taro.downloadFile({ url: ticket.downloadUrl })
-        if (downloaded.statusCode < 200 || downloaded.statusCode >= 300) throw new Error('材料下载失败')
-        await Taro.openDocument({ filePath: downloaded.tempFilePath, showMenu: true })
+        await downloadAndOpenOwnerDocument({
+          downloadUrl: ticket.downloadUrl,
+          fileName: ticket.originalFileName || material.fileName,
+          contentType: ticket.contentType || material.contentType
+        })
       }
     } catch (error) {
       Taro.showToast({ title: error instanceof Error ? error.message : '材料暂时无法打开', icon: 'none' })

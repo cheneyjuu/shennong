@@ -3,6 +3,7 @@ import { Button, Text, View } from '@tarojs/components'
 import Taro from '@tarojs/taro'
 import { useState } from 'react'
 import { MiniappRichText } from '@/components/common/MiniappRichText'
+import { downloadAndOpenOwnerDocument } from '@/lib/owner-document-preview'
 import MiniIcon from '@/components/common/MiniIcon'
 import {
   getMyRepairProjectAttachmentTicket,
@@ -181,11 +182,11 @@ export default function OwnerRepairProjectDisclosurePanel({ disclosure, decision
         await Taro.previewImage({ current: ticket.downloadUrl, urls: [ticket.downloadUrl] })
         return
       }
-      const downloaded = await Taro.downloadFile({ url: ticket.downloadUrl })
-      if (downloaded.statusCode < 200 || downloaded.statusCode >= 300) {
-        throw new Error('资料下载失败')
-      }
-      await Taro.openDocument({ filePath: downloaded.tempFilePath, showMenu: true })
+      await downloadAndOpenOwnerDocument({
+        downloadUrl: ticket.downloadUrl,
+        fileName: attachment.originalFileName,
+        contentType: attachment.contentType
+      })
     } catch (error) {
       Taro.showToast({ title: error instanceof Error ? error.message : '资料暂时无法打开', icon: 'none' })
     } finally {
