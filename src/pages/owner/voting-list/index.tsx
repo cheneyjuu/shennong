@@ -3,6 +3,14 @@ import { View, Text } from '@tarojs/components'
 import Taro, { useDidShow, usePageScroll, usePullDownRefresh } from '@tarojs/taro'
 import { useRef, useState } from 'react'
 import { listOwnerSubjects, type OwnerSubject, type SubjectStatus } from '@/lib/owner-voting'
+import { listMyRepairProjectVotingTasks, type RepairProjectVotingTask } from '@/lib/repair'
+import {
+  groupRepairVotingTasks,
+  repairVotingPropertyLabel,
+  repairVotingStage,
+  type OwnerVotingStage,
+  type RepairVotingTaskGroup
+} from '@/lib/owner-voting-center'
 import { getSubjectProgress, type SubjectProgress } from '@/lib/voting-progress'
 import MiniIcon from '@/components/common/MiniIcon'
 import { CardListSkeleton } from '@/components/common/CardListSkeleton'
@@ -101,6 +109,67 @@ function progressActionLabel(subject: OwnerSubject): string {
   return '查看结果'
 }
 
+function repairTimelineLabel(task: RepairProjectVotingTask, stage: OwnerVotingStage): string {
+  if (task.status === 'VOIDED') return '已终止'
+  if (stage === 'VOTING') return fmtDeadline(task.voteEndAt)
+  if (stage === 'PUBLISHED') {
+    const voteStart = formatMonthDayTime(task.voteStartAt)
+    return voteStart ? `${voteStart} 开始表决` : '开始时间待确定'
+  }
+  if (stage === 'SETTLED') return task.result === 'PASSED' ? '表决通过' : '表决未通过'
+  const voteEnd = formatMonthDayTime(task.voteEndAt)
+  return voteEnd ? `已于 ${voteEnd} 截止` : '已截止'
+}
+
+function repairActionLabel(stage: OwnerVotingStage): string {
+  if (stage === 'VOTING') return '查看并表决'
+  if (stage === 'PUBLISHED') return '查看方案'
+  if (stage === 'SETTLED') return '查看结果'
+  return '查看办理记录'
+}
+
+function RepairVotingCard({ group, stage }: { group: RepairVotingTaskGroup; stage: OwnerVotingStage }) {
+  const { task } = group
+  const detailUrl = `/pages/owner/repair-decision/index?projectId=${task.projectId}`
+  const actionLabel = repairActionLabel(stage)
+  return (
+    <View
+      onClick={() => Taro.navigateTo({ url: detailUrl })}
+      className="motion-card bg-white"
+      style={{
+        padding: '25rpx 24rpx',
+        borderRadius: '16rpx',
+        border: '1rpx solid #E1E7EF',
+        borderLeft: '5rpx solid #B75C12',
+        boxShadow: '0 14rpx 34rpx -28rpx rgba(24,50,84,0.5)'
+      }}
+    >
+      <View className="flex items-center" style={{ minWidth: 0, gap: '10rpx' }}>
+        <Text style={{ display: 'inline-block', padding: '5rpx 11rpx', borderRadius: '8rpx', backgroundColor: '#FFF0DF', fontSize: '20rpx', color: '#A9500D', fontWeight: 700, lineHeight: 1.2 }}>
+          维修方案
+        </Text>
+        <Text style={{ color: '#748094', fontSize: '21rpx' }}>{repairVotingPropertyLabel(group)}</Text>
+      </View>
+      <Text style={{ display: 'block', marginTop: '14rpx', color: '#172238', fontSize: '29rpx', fontWeight: 700, lineHeight: 1.45 }}>
+        {task.projectName}
+      </Text>
+      <View className="flex items-center" style={{ marginTop: '15rpx', gap: '7rpx' }}>
+        <MiniIcon name="clock" size={20} color={stage === 'VOTING' ? '#A9500D' : '#748094'} />
+        <Text style={{ color: stage === 'VOTING' ? '#8A430A' : '#647184', fontSize: '22rpx' }}>
+          {repairTimelineLabel(task, stage)}
+        </Text>
+      </View>
+      <View className="flex items-center justify-between" style={{ marginTop: '18rpx', paddingTop: '16rpx', borderTop: '1rpx solid #E7EBF1', gap: '12rpx' }}>
+        <Text className="flex-1" style={{ minWidth: 0, color: '#748094', fontSize: '20rpx' }}>{task.projectNo}</Text>
+        <View ariaRole="button" ariaLabel={actionLabel} className="motion-press flex items-center" style={{ minHeight: '54rpx', padding: '0 13rpx 0 16rpx', borderRadius: '10rpx', backgroundColor: '#FFF0DF', gap: '4rpx' }}>
+          <Text style={{ color: '#A9500D', fontSize: '22rpx', fontWeight: 700 }}>{actionLabel}</Text>
+          <MiniIcon name="chevron-right" size={21} color="#A9500D" stroke={2.3} />
+        </View>
+      </View>
+    </View>
+  )
+}
+
 function ratioPercent(value: number): number {
   return Math.max(0, Math.min(100, Math.round(value * 100)))
 }
@@ -143,6 +212,7 @@ export default function VotingList() {
   const tenantName = useStore((state) => state.user?.tenant_name?.trim() || null)
   const [tab, setTab] = useState<SubjectStatus>('VOTING')
   const [allSubjects, setAllSubjects] = useState<OwnerSubject[]>([])
+  const [repairVotingTasks, setRepairVotingTasks] = useState<RepairProjectVotingTask[]>([])
   const [progressById, setProgressById] = useState<Record<number, SubjectProgress>>({})
   const [progressErrorIds, setProgressErrorIds] = useState<Set<number>>(new Set())
   const [loading, setLoading] = useState(true)
@@ -158,9 +228,14 @@ export default function VotingList() {
     if (firstLoad) setLoading(true)
     else setRefreshing(true)
     try {
-      // 一次拉所有状态供 Tab 计数；列表按当前 tab 过滤
-      const list = await listOwnerSubjects({ size: 50 })
-      setAllSubjects(list)
+      // 投票是业主的统一任务中心：普通议题和维修方案保留各自可审计的后端事实，在读侧合并展示。
+      const [subjectResult, repairResult] = await Promise.allSettled([
+        listOwnerSubjects({ size: 50 }),
+        listMyRepairProjectVotingTasks()
+      ])
+      const list = subjectResult.status === 'fulfilled' ? subjectResult.value : []
+      if (subjectResult.status === 'fulfilled') setAllSubjects(list)
+      if (repairResult.status === 'fulfilled') setRepairVotingTasks(repairResult.value)
       const progressSubjects = list.filter((subject) => (
         !subject.assemblyPackage && (
           subject.status === 'VOTING' || subject.status === 'SETTLED' || subject.status === 'CLOSED'
@@ -184,8 +259,16 @@ export default function VotingList() {
         return { ...retained, ...next }
       })
       setProgressErrorIds(failedProgressIds)
-      setLoadError(null)
-      setDataNotice(failedProgressIds.size > 0 ? '部分议题的参与进度暂未更新，议题阶段和本人表决状态仍可正常查看。' : null)
+      const bothFailed = subjectResult.status === 'rejected' && repairResult.status === 'rejected'
+      setLoadError(bothFailed
+        ? (subjectResult.reason instanceof Error ? subjectResult.reason.message : '表决任务加载失败')
+        : null)
+      const partialFailure = subjectResult.status === 'rejected' || repairResult.status === 'rejected'
+      setDataNotice(partialFailure
+        ? '部分表决任务暂未更新，当前已加载的议题和维修方案仍可正常办理。'
+        : failedProgressIds.size > 0
+          ? '部分议题的参与进度暂未更新，议题阶段和本人表决状态仍可正常查看。'
+          : null)
     } catch (e) {
       const message = e instanceof Error ? e.message : '议题加载失败'
       setLoadError(message)
@@ -214,17 +297,21 @@ export default function VotingList() {
     setFilterStuck((current) => current === next ? current : next)
   })
 
+  const repairTaskGroups = groupRepairVotingTasks(repairVotingTasks)
   const filtered = allSubjects.filter((s) => s.status === tab)
+  const filteredRepairTasks = repairTaskGroups.filter((group) => repairVotingStage(group.task) === tab)
+  const visibleCount = filtered.length + filteredRepairTasks.length
   const tabOptions = TABS.map((item) => ({
     ...item,
     count: allSubjects.filter((subject) => subject.status === item.key).length
+      + repairTaskGroups.filter((group) => repairVotingStage(group.task) === item.key).length
   }))
   const alternateTab = tabOptions.find((item) => item.key !== tab && item.count > 0)
 
   return (
     <View className="min-h-screen flex flex-col" style={{ backgroundColor: '#F4F6FA' }}>
       <OwnerTabPageHeader
-        title="社区议事"
+        title="投票与公示"
         eyebrow={tenantName || '当前小区'}
         tone="service"
       />
@@ -234,7 +321,7 @@ export default function VotingList() {
 
       <View className="flex-1" style={{ minHeight: 0 }}>
         <View style={{ padding: '14rpx 32rpx 200rpx' }}>
-          {refreshing && allSubjects.length > 0 && (
+          {refreshing && (allSubjects.length > 0 || repairTaskGroups.length > 0) && (
             <View className="motion-skeleton" style={{ height: '4rpx', marginBottom: '12rpx', borderRadius: '999rpx', backgroundColor: '#B9CBE3' }} />
           )}
           {dataNotice && !loading && (
@@ -242,7 +329,7 @@ export default function VotingList() {
           )}
           {loading ? (
             <CardListSkeleton count={3} cardHeight="254rpx" />
-          ) : loadError && allSubjects.length === 0 ? (
+          ) : loadError && allSubjects.length === 0 && repairTaskGroups.length === 0 ? (
             <OwnerEmptyState
               icon="alert"
               title="议题暂时无法加载"
@@ -253,7 +340,7 @@ export default function VotingList() {
               onAction={() => void reload()}
               variant="error"
             />
-          ) : filtered.length === 0 ? (
+          ) : visibleCount === 0 ? (
             <OwnerEmptyState
               icon="vote"
               title={`暂无${STATUS_EMPTY_LABEL[tab]}的议题`}
@@ -267,6 +354,9 @@ export default function VotingList() {
             />
           ) : (
             <View className="flex flex-col" style={{ gap: '18rpx' }}>
+              {filteredRepairTasks.map((group) => (
+                <RepairVotingCard key={`repair-${group.task.projectId}`} group={group} stage={repairVotingStage(group.task)} />
+              ))}
               {filtered.map((s) => {
                 const meta = s.assemblyPackage
                   ? { label: '业主大会', color: '#1B4F9C', soft: '#EAF1FB' }

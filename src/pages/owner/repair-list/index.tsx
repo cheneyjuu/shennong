@@ -16,6 +16,12 @@ import {
   type RepairWorkOrder
 } from '@/lib/repair'
 import { formatRepairDate, REPAIR_STATUS_COLOR } from '@/lib/repair-view'
+import {
+  groupRepairVotingTasks,
+  repairVotingPropertyLabel,
+  repairVotingStage,
+  type OwnerVotingStage
+} from '@/lib/owner-voting-center'
 import useStore from '@/lib/store'
 import MiniIcon from '@/components/common/MiniIcon'
 import OwnerRepairProgress from '@/components/common/OwnerRepairProgress'
@@ -49,8 +55,14 @@ function votingTaskStatus(task: RepairProjectVotingTask): { label: string; color
       : { label: '未通过', color: '#A33A3A' }
   }
   if (task.status === 'VOIDED') return { label: '已终止', color: '#667184' }
-  if (task.status === 'PREPARED') return { label: '尚未开始', color: '#667184' }
-  return { label: '查看办理', color: '#8A430A' }
+  if (task.status === 'PREPARED') return { label: '待公示', color: '#667184' }
+  return { label: '投票中', color: '#8A430A' }
+}
+
+function votingShortcutActionLabel(stage: OwnerVotingStage): string {
+  if (stage === 'VOTING') return '前往投票'
+  if (stage === 'PUBLISHED') return '查看方案'
+  return '查看结果'
 }
 
 function isOwnerRepairActive(order: RepairWorkOrder): boolean {
@@ -129,11 +141,12 @@ export default function OwnerRepairList() {
 
   const activeCount = items.filter(isOwnerRepairActive).length
   const pendingWorkOrderIds = new Set(localDecisions.map((decision) => decision.workOrderId))
+  const projectVotingTaskGroups = groupRepairVotingTasks(projectVotingTasks)
   const visibleProjectVotingTasks = filter === 'CLOSED'
-    ? projectVotingTasks.filter((task) => task.status === 'SETTLED' || task.status === 'VOIDED')
+    ? projectVotingTaskGroups.filter(({ task }) => task.status === 'SETTLED' || task.status === 'VOIDED')
     : filter === 'ACTIVE'
-      ? projectVotingTasks.filter((task) => task.status === 'PREPARED' || task.status === 'VOTING')
-      : projectVotingTasks
+      ? projectVotingTaskGroups.filter(({ task }) => task.status === 'PREPARED' || task.status === 'VOTING')
+      : projectVotingTaskGroups
   const visibleAcceptanceTasks = filter === 'CLOSED' ? [] : acceptanceTasks
   const filteredItems = items.filter((item) => {
     if (filter === 'ACTIVE') return isOwnerRepairActive(item)
@@ -235,19 +248,24 @@ export default function OwnerRepairList() {
                 <>
                   {visibleProjectVotingTasks.length > 0 && (
                     <View style={{ marginBottom: '26rpx' }}>
-                      <View className="flex items-center justify-between" style={{ margin: '0 2rpx 13rpx' }}>
+                      <View className="flex items-center justify-between" style={{ margin: '0 2rpx 8rpx' }}>
                         <View className="flex items-center" style={{ gap: '9rpx' }}>
                           <MiniIcon name="vote" size={26} color="#1B4F9C" />
-                          <Text style={{ fontSize: '28rpx', fontWeight: 700, color: '#172238' }}>维修方案表决</Text>
+                          <Text style={{ fontSize: '28rpx', fontWeight: 700, color: '#172238' }}>维修项目待办</Text>
                         </View>
                         <Text style={{ color: '#8A430A', fontSize: '21rpx', fontWeight: 600 }}>{visibleProjectVotingTasks.length} 项</Text>
                       </View>
+                      <Text style={{ display: 'block', margin: '0 2rpx 13rpx', color: '#647184', fontSize: '21rpx', lineHeight: 1.5 }}>
+                        表决统一在“投票”中办理；这里保留与维修项目关联的快捷入口。
+                      </Text>
                       <View className="flex flex-col" style={{ gap: '14rpx' }}>
-                        {visibleProjectVotingTasks.map((task) => {
+                        {visibleProjectVotingTasks.map((group) => {
+                          const { task } = group
                           const taskStatus = votingTaskStatus(task)
+                          const actionLabel = votingShortcutActionLabel(repairVotingStage(task))
                           return (
                           <View
-                            key={`${task.projectId}-${task.opid}`}
+                            key={task.projectId}
                             className="motion-card bg-white"
                             onClick={() => Taro.navigateTo({ url: `/pages/owner/repair-decision/index?projectId=${task.projectId}` })}
                             style={{ padding: '22rpx 24rpx', border: '1rpx solid #D9E3F1', borderLeft: '6rpx solid #1B4F9C', borderRadius: '16rpx' }}
@@ -255,12 +273,15 @@ export default function OwnerRepairList() {
                             <View className="flex items-start justify-between" style={{ gap: '14rpx' }}>
                               <Text className="flex-1" style={{ fontSize: '28rpx', fontWeight: 700, color: '#172238', lineHeight: 1.45 }}>{task.projectName}</Text>
                               <View className="flex items-center" style={{ gap: '8rpx', flexShrink: 0 }}>
-                                <Text style={{ fontSize: '21rpx', fontWeight: 700, color: taskStatus.color }}>{taskStatus.label}</Text>
+                                <Text style={{ fontSize: '21rpx', fontWeight: 700, color: taskStatus.color }}>{actionLabel}</Text>
                                 <MiniIcon name="chevron-right" size={24} color="#748094" />
                               </View>
                             </View>
-                            <Text style={{ display: 'block', marginTop: '12rpx', fontSize: '22rpx', color: '#5A6677', lineHeight: 1.6 }}>{VOTING_MODE_LABEL[task.collectionMode]}</Text>
-                            <Text style={{ display: 'block', marginTop: '6rpx', fontSize: '21rpx', color: '#7A8595' }}>房屋 {task.roomId} · {task.projectNo}</Text>
+                            <View className="flex items-center" style={{ marginTop: '12rpx', gap: '10rpx' }}>
+                              <Text style={{ fontSize: '21rpx', fontWeight: 700, color: taskStatus.color }}>{taskStatus.label}</Text>
+                              <Text style={{ fontSize: '22rpx', color: '#5A6677', lineHeight: 1.6 }}>{VOTING_MODE_LABEL[task.collectionMode]}</Text>
+                            </View>
+                            <Text style={{ display: 'block', marginTop: '6rpx', fontSize: '21rpx', color: '#7A8595' }}>{repairVotingPropertyLabel(group)} · {task.projectNo}</Text>
                           </View>
                           )
                         })}

@@ -18,8 +18,19 @@ import {
   type OwnerMaintenanceFundSummary
 } from '@/lib/owner-finance'
 import { listOwnerSubjects, type OwnerSubject } from '@/lib/owner-voting'
+import {
+  groupRepairVotingTasks,
+  repairVotingStage,
+  type RepairVotingTaskGroup
+} from '@/lib/owner-voting-center'
 import { OWNER_TAB_INDEX, useOwnerTabSelection } from '@/lib/owner-tab'
-import { isRepairClosed, listMyRepairs, type RepairWorkOrder } from '@/lib/repair'
+import {
+  isRepairClosed,
+  listMyRepairProjectVotingTasks,
+  listMyRepairs,
+  type RepairProjectVotingTask,
+  type RepairWorkOrder
+} from '@/lib/repair'
 import { repairStep } from '@/lib/repair-view'
 import useStore from '@/lib/store'
 
@@ -166,6 +177,17 @@ function findNextVotingSubject(subjects: OwnerSubject[]): OwnerSubject | null {
       const leftTime = left.voteEndAt ? Date.parse(left.voteEndAt) : Number.MAX_SAFE_INTEGER
       const rightTime = right.voteEndAt ? Date.parse(right.voteEndAt) : Number.MAX_SAFE_INTEGER
       return leftTime - rightTime
+    })[0] ?? null
+}
+
+function findNextRepairVotingTask(groups: RepairVotingTaskGroup[]): RepairVotingTaskGroup | null {
+  return groups
+    .slice()
+    .sort((left, right) => {
+      const leftTime = Date.parse(left.task.voteEndAt)
+      const rightTime = Date.parse(right.task.voteEndAt)
+      return (Number.isFinite(leftTime) ? leftTime : Number.MAX_SAFE_INTEGER)
+        - (Number.isFinite(rightTime) ? rightTime : Number.MAX_SAFE_INTEGER)
     })[0] ?? null
 }
 
@@ -404,6 +426,7 @@ function AuthenticatedOwnerHome() {
   const setSession = useStore((state) => state.setSession)
   const [portfolio, setPortfolio] = useState<RemoteValue<OwnerProperty[]>>(initialRemote([]))
   const [subjects, setSubjects] = useState<RemoteValue<OwnerSubject[]>>(initialRemote([]))
+  const [repairVotingTasks, setRepairVotingTasks] = useState<RemoteValue<RepairProjectVotingTask[]>>(initialRemote([]))
   const [repairs, setRepairs] = useState<RemoteValue<RepairWorkOrder[]>>(initialRemote([]))
   const [finance, setFinance] = useState<RemoteValue<OwnerMaintenanceFundSummary | null>>(initialRemote(null))
   const [refreshing, setRefreshing] = useState(false)
@@ -447,11 +470,12 @@ function AuthenticatedOwnerHome() {
       setPortfolio((current) => ({ ...current, error: portfolioResult.error }))
     }
 
-    const [subjectResult, repairResult, financeResult] = await Promise.all([
+    const [subjectResult, repairVotingResult, repairResult, financeResult] = await Promise.all([
       settle(async () => {
         const items = await listOwnerSubjects({ size: 100 })
         return items.filter((item) => item.status === 'VOTING')
       }),
+      settle(listMyRepairProjectVotingTasks),
       settle(listMyRepairs),
       activeTenantId == null
         ? Promise.resolve<LoadResult<OwnerMaintenanceFundSummary | null>>({ ok: true, data: null })
@@ -462,6 +486,12 @@ function AuthenticatedOwnerHome() {
       setSubjects({ data: subjectResult.data, loaded: true, error: null })
     } else {
       setSubjects((current) => ({ ...current, error: subjectResult.error }))
+    }
+
+    if (repairVotingResult.ok) {
+      setRepairVotingTasks({ data: repairVotingResult.data, loaded: true, error: null })
+    } else {
+      setRepairVotingTasks((current) => ({ ...current, error: repairVotingResult.error }))
     }
 
     if (repairResult.ok) {
@@ -507,8 +537,16 @@ function AuthenticatedOwnerHome() {
     counts[index] += 1
     return counts
   }, [0, 0, 0])
+  const activeRepairVotingGroups = groupRepairVotingTasks(repairVotingTasks.data)
+    .filter(({ task }) => repairVotingStage(task) === 'VOTING')
   const nextVotingSubject = subjects.loaded && !subjects.error ? findNextVotingSubject(subjects.data) : null
-  const hasDataIssue = Boolean(portfolio.error || subjects.error || repairs.error || finance.error)
+  const nextRepairVotingTask = repairVotingTasks.loaded && !repairVotingTasks.error
+    ? findNextRepairVotingTask(activeRepairVotingGroups)
+    : null
+  const votingTaskCount = subjects.data.length + activeRepairVotingGroups.length
+  const votingTasksLoaded = subjects.loaded && repairVotingTasks.loaded
+  const votingTasksError = Boolean(subjects.error || repairVotingTasks.error)
+  const hasDataIssue = Boolean(portfolio.error || subjects.error || repairVotingTasks.error || repairs.error || finance.error)
   const communityName = activeProperty
     ? ownerPropertyCommunity(activeProperty)
     : user?.tenant_name?.trim() || '当前小区'
@@ -532,13 +570,13 @@ function AuthenticatedOwnerHome() {
     : finance.error
       ? '点击重新加载正式公示数据'
       : '仅展示正式公示数据'
-  const subjectDetail = !subjects.loaded && !subjects.error
-    ? '正在同步公开议题'
-    : subjects.error
-      ? '公开议题暂不可用'
-      : subjects.data.length > 0
-        ? `${subjects.data.length} 项公开事项正在办理`
-        : '当前暂无进行中议题'
+  const subjectDetail = !votingTasksLoaded && !votingTasksError
+    ? '正在同步表决事项'
+    : votingTasksError
+      ? '部分表决事项暂不可用'
+      : votingTaskCount > 0
+        ? `${votingTaskCount} 项表决事项正在办理`
+        : '当前暂无进行中表决'
   async function selectCommunity() {
     if (!canSwitchCommunity) return
 
@@ -576,6 +614,7 @@ function AuthenticatedOwnerHome() {
       setActiveOpid(selectedProperty?.opid ?? switched.activeOpids[0] ?? null)
       // 切换 token 后先清空旧租户状态，避免新请求完成前短暂展示原小区数据。
       setSubjects(initialRemote([]))
+      setRepairVotingTasks(initialRemote([]))
       setRepairs(initialRemote([]))
       setFinance(initialRemote(null))
 
@@ -645,6 +684,24 @@ function AuthenticatedOwnerHome() {
     })
   }
 
+  if (nextRepairVotingTask) {
+    focusItems.push({
+      key: `repair-voting-${nextRepairVotingTask.task.projectId}`,
+      content: (
+        <FocusActionCard
+          title={nextRepairVotingTask.task.projectName}
+          detail={`维修方案表决 · ${fmtDeadline(nextRepairVotingTask.task.voteEndAt)}`}
+          icon="vote"
+          color="#A9500D"
+          soft="#FFF0DF"
+          badge="维修方案"
+          actionLabel="去表决"
+          onClick={() => Taro.navigateTo({ url: `/pages/owner/repair-decision/index?projectId=${nextRepairVotingTask.task.projectId}` })}
+        />
+      )
+    })
+  }
+
   if (nextVotingSubject) {
     const isOwnersAssembly = Boolean(nextVotingSubject.assemblyPackage?.packageId)
     const meta = isOwnersAssembly
@@ -686,7 +743,9 @@ function AuthenticatedOwnerHome() {
   }
 
   if (focusItems.length === 0) {
-    const syncing = (!subjects.loaded && !subjects.error) || (!repairs.loaded && !repairs.error)
+    const syncing = (!subjects.loaded && !subjects.error)
+      || (!repairVotingTasks.loaded && !repairVotingTasks.error)
+      || (!repairs.loaded && !repairs.error)
     focusItems.push({
       key: 'empty',
       content: (
@@ -821,7 +880,7 @@ function AuthenticatedOwnerHome() {
           }}
         >
           <ServiceMetric
-            value={subjects.loaded && !subjects.error ? String(subjects.data.length) : '--'}
+            value={votingTasksLoaded && !votingTasksError ? String(votingTaskCount) : '--'}
             label="待表决"
             icon="vote"
             color={HOME_COLOR.primary}
@@ -936,9 +995,9 @@ function AuthenticatedOwnerHome() {
             onClick={finance.data || finance.error ? openFinanceDisclosure : undefined}
           />
           <CommunityDisclosureRow
-            title="公开议题"
+            title="议事与表决"
             detail={subjectDetail}
-            caption="查看全部已公开事项及依法公开的结果"
+            caption="查看公开议题、维修方案表决与办理结果"
             icon="vote"
             color="#13876C"
             soft="#E8F7F2"
