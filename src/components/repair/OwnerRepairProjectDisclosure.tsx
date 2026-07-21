@@ -3,11 +3,9 @@ import { Button, Text, View } from '@tarojs/components'
 import Taro from '@tarojs/taro'
 import { useState } from 'react'
 import { MiniappRichText } from '@/components/common/MiniappRichText'
-import { downloadAndOpenOwnerDocument } from '@/lib/owner-document-preview'
+import { downloadAndOpenOwnerDocument, downloadOwnerFileToLocal } from '@/lib/owner-document-preview'
 import MiniIcon from '@/components/common/MiniIcon'
 import {
-  getMyRepairProjectAttachmentTicket,
-  getMyRepairProjectDecisionAttachmentTicket,
   type OwnerRepairProjectDisclosure,
   type OwnerRepairPublishedPlan,
   type RepairProjectFundingSourceType,
@@ -175,15 +173,20 @@ export default function OwnerRepairProjectDisclosurePanel({ disclosure, decision
     Taro.showLoading({ title: '正在打开资料' })
     try {
       if (!decisionId && !disclosure.workOrderId) throw new Error('当前方案缺少附件访问凭据')
-      const ticket = decisionId
-        ? await getMyRepairProjectDecisionAttachmentTicket(decisionId, attachment.attachmentId)
-        : await getMyRepairProjectAttachmentTicket(Number(disclosure.workOrderId), attachment.attachmentId)
+      const requestPath = decisionId
+        ? `/me/repair-projects/decisions/${decisionId}/attachments/${attachment.attachmentId}/content`
+        : `/me/repair-projects/by-work-order/${Number(disclosure.workOrderId)}/attachments/${attachment.attachmentId}/content`
       if (attachment.contentType.startsWith('image/')) {
-        await Taro.previewImage({ current: ticket.downloadUrl, urls: [ticket.downloadUrl] })
+        const localPath = await downloadOwnerFileToLocal({
+          requestPath,
+          fileName: attachment.originalFileName,
+          contentType: attachment.contentType
+        })
+        await Taro.previewImage({ current: localPath, urls: [localPath] })
         return
       }
       await downloadAndOpenOwnerDocument({
-        downloadUrl: ticket.downloadUrl,
+        requestPath,
         fileName: attachment.originalFileName,
         contentType: attachment.contentType
       })

@@ -6,11 +6,10 @@ import MiniIcon from '@/components/common/MiniIcon'
 import { MiniappRichText } from '@/components/common/MiniappRichText'
 import { NonResponseTallySummary } from '@/components/common/NonResponseTallySummary'
 import OwnerNavHeader from '@/components/common/OwnerNavHeader'
-import { downloadAndOpenOwnerDocument } from '@/lib/owner-document-preview'
+import { downloadAndOpenOwnerDocument, downloadOwnerFileToLocal } from '@/lib/owner-document-preview'
 import {
   acknowledgeMyRepairProjectVoting,
   getMyRepairProjectVoting,
-  getMyRepairProjectVotingAttachmentTicket,
   requestMyRepairPaperAssistance,
   submitMyRepairProjectVoting,
   withdrawMyRepairPaperAssistance,
@@ -172,14 +171,19 @@ export default function OwnerRepairDecision() {
 
   async function openAttachment(attachment: RepairProjectVotingDisclosure['attachments'][number]) {
     try {
-      const ticket = await getMyRepairProjectVotingAttachmentTicket(projectId, attachment.attachmentId)
+      const requestPath = `/me/repair-projects/${projectId}/voting/attachments/${attachment.attachmentId}/content`
       if (attachment.contentType.startsWith('image/')) {
-        await Taro.previewImage({ urls: [ticket.downloadUrl], current: ticket.downloadUrl })
+        const localPath = await downloadOwnerFileToLocal({
+          requestPath,
+          fileName: attachment.originalFileName,
+          contentType: attachment.contentType
+        })
+        await Taro.previewImage({ urls: [localPath], current: localPath })
         return
       }
       Taro.showLoading({ title: '正在打开' })
       await downloadAndOpenOwnerDocument({
-        downloadUrl: ticket.downloadUrl,
+        requestPath,
         fileName: attachment.originalFileName,
         contentType: attachment.contentType
       })

@@ -111,15 +111,6 @@ export interface OwnersAssemblyDisclosure {
   participation: OwnersAssemblyDisclosureParticipation
 }
 
-export interface OwnersAssemblyMaterialDownloadTicket {
-  materialId: number
-  originalFileName: string
-  contentType: string | null
-  fileSize: number | null
-  downloadUrl: string
-  expiresAt: string
-}
-
 export interface OwnersAssemblyOnlineReceipt {
   submissionId: number
   confirmationHash: string
@@ -128,15 +119,6 @@ export interface OwnersAssemblyOnlineReceipt {
 
 export function getOwnerAssemblyDisclosure(packageId: number): Promise<OwnersAssemblyDisclosure> {
   return apiGet<OwnersAssemblyDisclosure>(`/me/owners-assembly-disclosures/${packageId}`)
-}
-
-export function getOwnerAssemblyMaterialDownloadTicket(
-  packageId: number,
-  materialId: number
-): Promise<OwnersAssemblyMaterialDownloadTicket> {
-  return apiGet<OwnersAssemblyMaterialDownloadTicket>(
-    `/me/owners-assembly-disclosures/${packageId}/materials/${materialId}/download-ticket`
-  )
 }
 
 export function acknowledgeOwnerAssemblyMaterials(

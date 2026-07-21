@@ -3,14 +3,13 @@ import { Button, ScrollView, Text, View } from '@tarojs/components'
 import Taro, { useDidShow, useRouter } from '@tarojs/taro'
 import { useMemo, useState } from 'react'
 import OwnerNavHeader from '@/components/common/OwnerNavHeader'
-import { downloadAndOpenOwnerDocument } from '@/lib/owner-document-preview'
+import { downloadAndOpenOwnerDocument, downloadOwnerFileToLocal } from '@/lib/owner-document-preview'
 import MiniIcon from '@/components/common/MiniIcon'
 import { MiniappRichText } from '@/components/common/MiniappRichText'
 import { NonResponseTallySummary } from '@/components/common/NonResponseTallySummary'
 import {
   acknowledgeOwnerAssemblyMaterials,
   getOwnerAssemblyDisclosure,
-  getOwnerAssemblyMaterialDownloadTicket,
   requestOwnerAssemblyPaperAssistance,
   submitOwnerAssemblyOnlineBallot,
   withdrawOwnerAssemblyPaperAssistance,
@@ -190,14 +189,19 @@ export default function OwnerAssemblyDisclosurePage() {
     setOpeningMaterialId(material.materialId)
     Taro.showLoading({ title: '正在打开材料' })
     try {
-      const ticket = await getOwnerAssemblyMaterialDownloadTicket(disclosure.packageId, material.materialId)
-      if (ticket.contentType?.startsWith('image/')) {
-        await Taro.previewImage({ current: ticket.downloadUrl, urls: [ticket.downloadUrl] })
+      const requestPath = `/me/owners-assembly-disclosures/${disclosure.packageId}/materials/${material.materialId}/content`
+      if (material.contentType?.startsWith('image/')) {
+        const localPath = await downloadOwnerFileToLocal({
+          requestPath,
+          fileName: material.fileName,
+          contentType: material.contentType
+        })
+        await Taro.previewImage({ current: localPath, urls: [localPath] })
       } else {
         await downloadAndOpenOwnerDocument({
-          downloadUrl: ticket.downloadUrl,
-          fileName: ticket.originalFileName || material.fileName,
-          contentType: ticket.contentType || material.contentType
+          requestPath,
+          fileName: material.fileName,
+          contentType: material.contentType
         })
       }
     } catch (error) {

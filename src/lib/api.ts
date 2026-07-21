@@ -159,6 +159,69 @@ export function apiDelete<T>(path: string): Promise<T> {
   return request<T>(path, { method: 'DELETE' })
 }
 
+/**
+ * 从已备案的后端 API 域名读取受控原始文件。
+ *
+ * 文件仍经过与普通接口相同的登录续期和权限校验，但不按 Result 信封解析。
+ */
+export async function apiGetArrayBuffer(path: string): Promise<ArrayBuffer> {
+  let token = getToken()
+  if (isAccessTokenExpiringSoon()) {
+    token = (await refreshAccessToken()) ?? token
+  }
+
+  const send = (currentToken: string | null) => {
+    const header: Record<string, string> = { Accept: 'application/octet-stream' }
+    if (currentToken) header.Authorization = `Bearer ${currentToken}`
+    return Taro.request<ArrayBuffer>({
+      url: `${env.API_BASE_URL}${path}`,
+      method: 'GET',
+      header,
+      responseType: 'arraybuffer'
+    })
+  }
+
+  let resp
+  try {
+    resp = await send(token)
+  } catch {
+    throw new ApiError(-1, '材料下载失败，请检查网络连接', 'NETWORK', true)
+  }
+
+  if (resp.statusCode === 401) {
+    const renewedToken = await refreshAccessToken()
+    if (renewedToken) {
+      try {
+        resp = await send(renewedToken)
+      } catch {
+        throw new ApiError(-1, '材料下载失败，请检查网络连接', 'NETWORK', true)
+      }
+    }
+  }
+
+  if (resp.statusCode === 401) {
+    clearSession()
+    onUnauthorized?.()
+    throw new ApiError(401, '登录已失效，请重新登录', 'AUTH', false)
+  }
+  if (resp.statusCode === 403) {
+    throw new ApiError(403, '当前账号无权查看该材料', 'AUTH', false)
+  }
+  if (resp.statusCode === 404) {
+    throw new ApiError(404, '材料不存在或当前不可查看', 'BUSINESS', false)
+  }
+  if (resp.statusCode === 503) {
+    throw new ApiError(503, '材料存储暂不可用，请稍后重试', 'SYSTEM', true)
+  }
+  if (resp.statusCode < 200 || resp.statusCode >= 300) {
+    throw new ApiError(resp.statusCode, '材料下载失败，请稍后重试', 'NETWORK', true)
+  }
+  if (!(resp.data instanceof ArrayBuffer) || resp.data.byteLength === 0) {
+    throw new ApiError(resp.statusCode, '材料内容为空或格式异常', 'SYSTEM', true)
+  }
+  return resp.data
+}
+
 export async function apiUpload<T>(
   path: string,
   filePath: string,

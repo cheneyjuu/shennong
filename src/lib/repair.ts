@@ -454,13 +454,6 @@ export function withdrawMyRepairPaperAssistance(
   return apiPost(`/me/repair-projects/${projectId}/voting/paper-assistance/${requestId}/withdraw`, input)
 }
 
-export function getMyRepairProjectVotingAttachmentTicket(
-  projectId: number,
-  attachmentId: number
-): Promise<{ attachmentId: number; downloadUrl: string; expiresAt: string }> {
-  return apiGet(`/me/repair-projects/${projectId}/voting/attachments/${attachmentId}/download-ticket`)
-}
-
 export function getMyRepairDecisionQuotePreview(
   decisionId: number,
   opid: number
