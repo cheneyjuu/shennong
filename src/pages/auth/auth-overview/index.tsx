@@ -1,3 +1,4 @@
+// 关联业务：向业主说明 L1/L2/L3 身份核验等级及对应的线上办理范围。
 import { View, Text, ScrollView, Button } from '@tarojs/components'
 import Taro from '@tarojs/taro'
 import useStore from '@/lib/store'
@@ -29,7 +30,7 @@ const LEVELS: {
     color: '#2E9E5B',
     bg: '#E6F4EC',
     desc: '姓名 + 身份证 + OCR',
-    can: ['参与一般决议投票', '参与业委会选举', '绑定名下房产']
+    can: ['参与维修方案和业主大会表决', '参与一般或重大决议投票', '绑定名下房产']
   },
   {
     lv: 3,
@@ -38,7 +39,7 @@ const LEVELS: {
     color: '#1B4F9C',
     bg: '#EAF1FB',
     desc: '活体人脸核验',
-    can: ['参与重大决议投票', '大额维修资金动用表决', '最高等级法律效力']
+    can: ['参与业委会选举线上投票', '核验本次投票为本人操作']
   }
 ]
 
@@ -77,7 +78,7 @@ export default function AuthOverview() {
                   当前认证等级：L{authLevel}
                 </Text>
                 <Text style={{ display: 'block', color: 'rgba(255,255,255,0.8)', fontSize: '24rpx', marginTop: '4rpx' }}>
-                  认证等级越高，可参与的表决权利越完整
+                  L2 可参与共同决定，业委会选举线上投票需 L3
                 </Text>
               </View>
             </View>

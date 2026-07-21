@@ -21,6 +21,7 @@ import { SignaturePad } from '@/components/signature-pad/SignaturePad'
 import { ApiError } from '@/lib/api'
 import OwnerNavHeader from '@/components/common/OwnerNavHeader'
 import MiniIcon, { type MiniIconName } from '@/components/common/MiniIcon'
+import { hasRequiredOwnerVotingAuth, ownerVotingAuthPath } from '@/lib/owner-voting-auth'
 
 const TYPE_META: Record<SubjectType, { label: string; color: string; soft: string }> = {
   GENERAL: { label: '一般决议', color: '#1B4F9C', soft: '#EAF1FB' },
@@ -91,15 +92,14 @@ export default function VoteConfirm() {
       Taro.navigateTo({ url: '/pages/owner/property-list/index' })
       return false
     }
-    if (isMajor && authLevel < 3) {
+    if (!hasRequiredOwnerVotingAuth(authLevel, 'COMMON_DECISION')) {
       saveVoteDraft({ subjectId, choice })
-      const returnTo = encodeURIComponent(`/pages/owner/vote-confirm/index?id=${subjectId}&choice=${choice}`)
-      Taro.navigateTo({ url: `/pages/auth/auth-l3-face/index?return=${returnTo}` })
-      return false
-    }
-    if (!isMajor && authLevel < 2) {
-      saveVoteDraft({ subjectId, choice })
-      Taro.navigateTo({ url: '/pages/auth/auth-l2/index' })
+      Taro.navigateTo({
+        url: ownerVotingAuthPath(
+          'COMMON_DECISION',
+          `/pages/owner/vote-confirm/index?id=${subjectId}&choice=${choice}`
+        )
+      })
       return false
     }
     return true
@@ -272,9 +272,7 @@ export default function VoteConfirm() {
           <View className="flex items-center" style={{ gap: '16rpx' }}>
             <MiniIcon name="check" size={34} color="#2E9E5B" stroke={4} />
             <Text style={{ fontSize: '26rpx', color: '#2E9E5B', fontWeight: 600 }}>
-              {isMajor
-                ? 'L3 刷脸认证已通过，可对重大决议投票'
-                : `L${authLevel} 实名认证已通过`}
+              L{authLevel} 实名认证已通过
             </Text>
           </View>
         </View>

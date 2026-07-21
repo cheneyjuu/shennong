@@ -13,6 +13,7 @@ import { getSubjectProgress, type SubjectProgress } from '@/lib/voting-progress'
 import { MiniappRichText } from '@/components/common/MiniappRichText'
 import MiniIcon, { type MiniIconName } from '@/components/common/MiniIcon'
 import OwnerNavHeader from '@/components/common/OwnerNavHeader'
+import { hasRequiredOwnerVotingAuth, ownerVotingAuthPath } from '@/lib/owner-voting-auth'
 
 /* ─── 设计稿 tokens ─── */
 const COLOR = {
@@ -68,7 +69,7 @@ function fmtCountdown(iso: string | null): { text: string; urgent: boolean } {
  * - 结算结果横幅
  * - 议案正文
  * - 底部投票面板（仅 VOTING 且未投）：表决房产蓝底 chip + 三选项 icon+label + 主按钮
- * - 不满足条件 → LockSheet 底部 Sheet 弹层（取代 toast），引导 L2/L3 认证
+ * - 不满足条件 → LockSheet 底部 Sheet 弹层（取代 toast），引导 L2 实名认证
  *
  * 业主大会不复用普通单事项页，识别到业主大会表决包后直接跳转到统一办理页。
  */
@@ -87,7 +88,7 @@ export default function VotingDetail() {
     voteDraft?.subjectId === subjectId ? voteDraft.choice : null
   )
   // 不满足条件 LockSheet
-  const [lockSheet, setLockSheet] = useState<{ need: 'L2' | 'L3'; reason: string } | null>(null)
+  const [lockSheet, setLockSheet] = useState<{ reason: string } | null>(null)
 
   async function reload() {
     setLoading(true)
@@ -139,19 +140,12 @@ export default function VotingDetail() {
     )
   }
 
-  function checkConditions(): { ok: true } | { ok: false; need: 'L2' | 'L3'; reason: string } {
+  function checkConditions(): { ok: true } | { ok: false; reason: string } {
     if (!activeOpid) {
-      return { ok: false, need: 'L2', reason: '请先选择名下房产作为表决身份' }
+      return { ok: false, reason: '请先选择名下房产作为表决身份' }
     }
-    if (isMajor && authLevel < 3) {
-      return {
-        ok: false,
-        need: 'L3',
-        reason: '重大决议须完成 L3 刷脸认证后方可投票'
-      }
-    }
-    if (!isMajor && authLevel < 2) {
-      return { ok: false, need: 'L2', reason: '投票须完成 L2 实名认证（姓名 + 身份证）' }
+    if (!hasRequiredOwnerVotingAuth(authLevel, 'COMMON_DECISION')) {
+      return { ok: false, reason: '在线表决须完成 L2 实名认证（姓名 + 身份证）' }
     }
     return { ok: true }
   }
@@ -162,7 +156,7 @@ export default function VotingDetail() {
     if (!cond.ok) {
       // 设计稿要求：不满足条件用 LockSheet 弹层，而不是 toast
       saveVoteDraft({ subjectId, choice })
-      setLockSheet({ need: cond.need, reason: cond.reason })
+      setLockSheet({ reason: cond.reason })
       return
     }
     saveVoteDraft({ subjectId, choice })
@@ -173,20 +167,11 @@ export default function VotingDetail() {
 
   function onLockGo() {
     if (!lockSheet) return
-    const need = lockSheet.need
     setLockSheet(null)
-    if (need === 'L3') {
-      const returnTo = encodeURIComponent(
-        choice
-          ? `/pages/owner/vote-confirm/index?id=${subjectId}&choice=${choice}`
-          : `/pages/owner/voting-detail/index?id=${subjectId}`
-      )
-      Taro.navigateTo({
-        url: `/pages/auth/auth-l3-face/index?return=${returnTo}`
-      })
-    } else {
-      Taro.navigateTo({ url: '/pages/auth/auth-l2/index' })
-    }
+    const returnTo = choice
+      ? `/pages/owner/vote-confirm/index?id=${subjectId}&choice=${choice}`
+      : `/pages/owner/voting-detail/index?id=${subjectId}`
+    Taro.navigateTo({ url: ownerVotingAuthPath('COMMON_DECISION', returnTo) })
   }
 
   /** ThresholdBar：横条 + 橙色 2/3 门槛线 + 「% ✓ 已过半」label */
@@ -385,9 +370,9 @@ export default function VotingDetail() {
                 }}
               >
                 本议题为<Text style={{ fontWeight: 700 }}>重大决议</Text>
-                ，涉及大额维修资金动用。依《民法典》第二百七十八条，投票须完成{' '}
-                <Text style={{ fontWeight: 700 }}>L3 刷脸认证</Text>
-                ，且需专有面积与人数双过半、赞成方再过半方可通过。
+                ，涉及共有部分改建、重建或维修资金使用等重要事项。在线投票须完成{' '}
+                <Text style={{ fontWeight: 700 }}>L2 实名认证</Text>
+                ，最终结果按本议题已经公示并冻结的计票规则形成。
               </Text>
             </View>
           </View>
@@ -634,7 +619,7 @@ export default function VotingDetail() {
               lineHeight: '96rpx'
             }}
           >
-            {isMajor ? '刷脸确认投票' : '确认投票'}
+            确认投票
           </Button>
           </View>
         </View>
@@ -663,13 +648,13 @@ export default function VotingDetail() {
                 height: '112rpx',
                 borderRadius: '999rpx',
                 margin: '0 auto 24rpx',
-                backgroundColor: lockSheet.need === 'L3' ? COLOR.redSoft : COLOR.blueSoft
+                backgroundColor: COLOR.blueSoft
               }}
             >
               <MiniIcon
                 name="shield"
                 size={58}
-                color={lockSheet.need === 'L3' ? COLOR.red : COLOR.blue}
+                color={COLOR.blue}
                 stroke={4}
               />
             </View>
@@ -682,7 +667,7 @@ export default function VotingDetail() {
                 color: COLOR.ink
               }}
             >
-              {lockSheet.need === 'L3' ? '请完成 L3 认证' : '请先完成实名认证'}
+              请先完成实名认证
             </Text>
             <Text
               className="text-center"
@@ -702,14 +687,14 @@ export default function VotingDetail() {
                 marginTop: '40rpx',
                 height: '96rpx',
                 borderRadius: '16rpx',
-                backgroundColor: lockSheet.need === 'L3' ? COLOR.red : COLOR.blue,
+                backgroundColor: COLOR.blue,
                 color: '#FFFFFF',
                 fontSize: '30rpx',
                 fontWeight: 600,
                 lineHeight: '96rpx'
               }}
             >
-              {lockSheet.need === 'L3' ? '立即刷脸认证（L3）' : '去实名认证（L2）'}
+              去实名认证（L2）
             </Button>
             <View
               className="text-center"

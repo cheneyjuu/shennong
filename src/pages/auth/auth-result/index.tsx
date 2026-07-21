@@ -1,3 +1,4 @@
+// 关联业务：展示业主实名认证结果，并返回触发认证的原办理页面。
 import { View, Text, Button } from '@tarojs/components'
 import Taro, { useRouter } from '@tarojs/taro'
 import MockStatusBar from '@/components/common/MockStatusBar'
@@ -75,7 +76,7 @@ export default function AuthResult() {
           {meta.title}
         </Text>
         <Text style={{ display: 'block', fontSize: '30rpx', color: '#5A6677', marginTop: '24rpx', lineHeight: 1.7 }}>
-          {successWithReturn ? 'L3 刷脸认证已完成，现在可以对重大决议进行投票。' : meta.desc}
+          {successWithReturn ? '认证已完成，现在可以返回继续办理。' : meta.desc}
         </Text>
       </View>
       <View style={{ padding: '0 56rpx 80rpx' }}>

@@ -1,3 +1,4 @@
+// 关联业务：业主查看业委会候选人，并在完成 L3 活体实名认证后在线投票。
 import { View, Text, ScrollView, Button } from '@tarojs/components'
 import Taro, { useDidShow, useRouter } from '@tarojs/taro'
 import { useMemo, useState } from 'react'
@@ -13,6 +14,7 @@ import { listMyProperties, ownerPropertyTitle, type OwnerProperty } from '@/lib/
 import MockStatusBar from '@/components/common/MockStatusBar'
 import OwnerNavHeader from '@/components/common/OwnerNavHeader'
 import MiniIcon from '@/components/common/MiniIcon'
+import { hasRequiredOwnerVotingAuth, ownerVotingAuthPath } from '@/lib/owner-voting-auth'
 
 const COLOR = {
   ink: '#1A2230',
@@ -100,8 +102,13 @@ export default function OwnerElection() {
 
   async function submit() {
     if (!canSubmit || !currentOpid) return
-    if (authLevel < 2) {
-      Taro.navigateTo({ url: '/pages/auth/auth-l2/index' })
+    if (!hasRequiredOwnerVotingAuth(authLevel, 'COMMITTEE_ELECTION')) {
+      Taro.navigateTo({
+        url: ownerVotingAuthPath(
+          'COMMITTEE_ELECTION',
+          `/pages/owner/election/index?id=${subjectId}`
+        )
+      })
       return
     }
     setSubmitting(true)
@@ -294,9 +301,9 @@ export default function OwnerElection() {
         }}
       >
         <View className="flex items-center" style={{ gap: '12rpx', marginBottom: '20rpx' }}>
-          <MiniIcon name="shield" size={28} color={authLevel >= 2 ? COLOR.green : COLOR.amber} stroke={2} />
+          <MiniIcon name="shield" size={28} color={authLevel >= 3 ? COLOR.green : COLOR.amber} stroke={2} />
           <Text style={{ fontSize: '24rpx', color: COLOR.gray }}>
-            {authLevel >= 2 ? `L2 实名认证已通过 · ${propertyText}` : '选举需 L2 实名认证'}
+            {authLevel >= 3 ? `L3 活体实名认证已通过 · ${propertyText}` : '业委会选举线上投票需 L3 活体实名认证'}
           </Text>
         </View>
         <Button

@@ -7,6 +7,8 @@ import { MiniappRichText } from '@/components/common/MiniappRichText'
 import { NonResponseTallySummary } from '@/components/common/NonResponseTallySummary'
 import OwnerNavHeader from '@/components/common/OwnerNavHeader'
 import { downloadAndOpenOwnerDocument, downloadOwnerFileToLocal } from '@/lib/owner-document-preview'
+import useStore from '@/lib/store'
+import { hasRequiredOwnerVotingAuth, ownerVotingAuthPath } from '@/lib/owner-voting-auth'
 import {
   acknowledgeMyRepairProjectVoting,
   getMyRepairProjectVoting,
@@ -37,6 +39,7 @@ function propertyLabel(property: RepairProjectVotingDisclosure['properties'][num
 export default function OwnerRepairDecision() {
   const router = useRouter()
   const projectId = Number(router.params.projectId)
+  const authLevel = useStore((state) => state.user?.auth_level ?? 1)
   const [disclosure, setDisclosure] = useState<RepairProjectVotingDisclosure | null>(null)
   const [selectedOpid, setSelectedOpid] = useState<number | null>(null)
   const [choice, setChoice] = useState<DecisionChoice | null>(null)
@@ -91,6 +94,15 @@ export default function OwnerRepairDecision() {
 
   async function submit() {
     if (!disclosure || !selectedProperty || !choice || participated || !canVoteOnline) return
+    if (!hasRequiredOwnerVotingAuth(authLevel, 'COMMON_DECISION')) {
+      Taro.navigateTo({
+        url: ownerVotingAuthPath(
+          'COMMON_DECISION',
+          `/pages/owner/repair-decision/index?projectId=${projectId}`
+        )
+      })
+      return
+    }
     const confirmation = await Taro.showModal({
       title: `确认选择“${CHOICES.find((item) => item.value === choice)?.label}”`,
       content: `本次将以${propertyLabel(selectedProperty)}的表决权提交。提交后不能修改，请确认已经阅读完整方案。`,

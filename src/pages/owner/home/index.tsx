@@ -724,13 +724,13 @@ function AuthenticatedOwnerHome() {
     })
   }
 
-  if (authLevel < 3) {
+  if (authLevel < 2) {
     focusItems.push({
       key: 'authentication',
       content: (
         <FocusActionCard
-          title="完成高级实名认证"
-          detail="参与重大决议表决前，需要完成刷脸核验。"
+          title="完成实名认证"
+          detail="参与维修方案和业主共同决定前，需要先核验姓名与身份证。"
           icon="shield"
           color="#A45C10"
           soft="#FFF0D7"

@@ -4,6 +4,8 @@ import Taro, { useDidShow, useRouter } from '@tarojs/taro'
 import { useMemo, useState } from 'react'
 import OwnerNavHeader from '@/components/common/OwnerNavHeader'
 import { downloadAndOpenOwnerDocument, downloadOwnerFileToLocal } from '@/lib/owner-document-preview'
+import useStore from '@/lib/store'
+import { hasRequiredOwnerVotingAuth, ownerVotingAuthPath } from '@/lib/owner-voting-auth'
 import MiniIcon from '@/components/common/MiniIcon'
 import { MiniappRichText } from '@/components/common/MiniappRichText'
 import { NonResponseTallySummary } from '@/components/common/NonResponseTallySummary'
@@ -132,6 +134,7 @@ function MaterialRow({ material, opening, onOpen }: {
 export default function OwnerAssemblyDisclosurePage() {
   const router = useRouter()
   const packageId = Number(router.params.packageId)
+  const authLevel = useStore((state) => state.user?.auth_level ?? 1)
   const [disclosure, setDisclosure] = useState<OwnersAssemblyDisclosure | null>(null)
   const [selectedOpid, setSelectedOpid] = useState<number | null>(null)
   const [decisions, setDecisions] = useState<Record<number, OwnersAssemblyVoteChoice>>({})
@@ -214,6 +217,15 @@ export default function OwnerAssemblyDisclosurePage() {
 
   async function submitOnline() {
     if (!disclosure || !selectedProperty || !disclosure.participation.packageHash || !canVoteOnline || !allSubjectsDecided) return
+    if (!hasRequiredOwnerVotingAuth(authLevel, 'COMMON_DECISION')) {
+      Taro.navigateTo({
+        url: ownerVotingAuthPath(
+          'COMMON_DECISION',
+          `/pages/owner/assembly-disclosure/index?packageId=${packageId}`
+        )
+      })
+      return
+    }
     const summary = disclosure.subjects.map((subject) => `${subject.title}：${CHOICES.find((item) => item.value === decisions[subject.subjectId])?.label}`).join('\n')
     const confirmation = await Taro.showModal({
       title: '确认提交全部表决选择',

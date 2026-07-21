@@ -1,6 +1,6 @@
 // 关联业务：调用真实身份证 OCR 与实名认证接口，避免将固定测试身份写入当前业主会话。
 import { View, Text, Input, Button, ScrollView } from '@tarojs/components'
-import Taro from '@tarojs/taro'
+import Taro, { useRouter } from '@tarojs/taro'
 import { useState } from 'react'
 import OwnerNavHeader from '@/components/common/OwnerNavHeader'
 import MiniIcon from '@/components/common/MiniIcon'
@@ -18,6 +18,8 @@ import { loadSession, recognizeIdCard, verifyRealName } from '@/lib/auth'
  *
  */
 export default function AuthL2() {
+  const router = useRouter()
+  const returnTo = router.params.return ? decodeURIComponent(router.params.return) : ''
   const [name, setName] = useState('')
   const [idno, setIdno] = useState('')
   const [scanned, setScanned] = useState(false)
@@ -60,7 +62,8 @@ export default function AuthL2() {
       const user = await verifyRealName(name.trim(), idno.trim())
       const session = loadSession()
       if (session) setSession({ ...session, user })
-      Taro.redirectTo({ url: '/pages/auth/auth-result/index?state=success' })
+      const returnParam = returnTo ? `&return=${encodeURIComponent(returnTo)}` : ''
+      Taro.redirectTo({ url: `/pages/auth/auth-result/index?state=success${returnParam}` })
     } catch (e) {
       Taro.showToast({ title: e instanceof Error ? e.message : '认证失败', icon: 'none' })
     } finally {
